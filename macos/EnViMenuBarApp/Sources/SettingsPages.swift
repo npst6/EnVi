@@ -81,6 +81,7 @@ struct SettingsRoot: View {
                                 )
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(page.title(model))
                     }
                 }
                 .padding(3)

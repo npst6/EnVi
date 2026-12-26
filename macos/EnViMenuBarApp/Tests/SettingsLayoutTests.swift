@@ -48,7 +48,8 @@ enum Runner {
                     failures.insert("\(name): mở cửa sổ mà cài đặt tự đổi")
                 })
                 guard let window = controller.window else { continue }
-                if shots != nil { window.orderBack(nil) }
+                window.orderBack(nil)
+                window.layoutIfNeeded()
                 for tab in 1...SettingsPage.allCases.count {
                     if let key = NSEvent.keyEvent(
                         with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,

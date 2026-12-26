@@ -196,7 +196,6 @@ final class EnViPreferencesWindowController: NSWindowController, NSWindowDelegat
         self.onWindowClose = onWindowClose
         let host = NSHostingController(rootView: SettingsRoot(model: model))
         host.sizingOptions = []
-        if #available(macOS 14.0, *) { host.sceneBridgingOptions = [.title, .toolbars] }
         let window = EnViSettingsWindow(
             contentRect: NSRect(x: 0, y: 0, width: 584, height: 468),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -206,6 +205,7 @@ final class EnViPreferencesWindowController: NSWindowController, NSWindowDelegat
         window.title = "EnVi"
         window.setContentSize(NSSize(width: 584, height: 468))
         window.contentMinSize = NSSize(width: 560, height: 420)
+        window.layoutIfNeeded()
         window.center()
         super.init(window: window)
         window.delegate = self
