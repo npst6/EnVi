@@ -146,7 +146,13 @@ pub fn parse_config_json(raw: &str) -> EnViRuntimeConfig {
     // Luôn nạp danh sách gõ tắt kể cả khi đang tắt, để lưu cài đặt không làm mất từ của người dùng.
     out.macros = parse_json_string_map(raw, "macros");
     out.bypass_apps = parse_json_string_array(raw, "bypassApps");
-    out.remote_hosts = parse_json_string_array(raw, "remoteHosts");
+    let hosts = parse_json_string_array(raw, "remoteHosts");
+    out.remote_hosts = if hosts.is_empty() {
+        parse_json_string_array(raw, "knownRemoteHosts")
+    } else {
+        hosts
+    };
+    out.never_accent_words = parse_json_string_array(raw, "neverAccentWords");
     out.sealed = parse_json_string(raw, "sealed").unwrap_or_default();
     out
 }
@@ -172,6 +178,7 @@ const KNOWN_CONFIG_KEYS: &[&str] = &[
     "macros",
     "bypassApps",
     "remoteHosts",
+    "neverAccentWords",
     "uiLanguage",
     "appearanceMode",
     "macroInEnglish",
@@ -354,6 +361,7 @@ pub fn serialize_config(cfg: &EnViRuntimeConfig, existing_raw: Option<&str>) -> 
         ("macros".into(), format!("{{{}}}", macros.join(", "))),
         ("bypassApps".into(), list(&cfg.bypass_apps)),
         ("remoteHosts".into(), list(&cfg.remote_hosts)),
+        ("neverAccentWords".into(), list(&cfg.never_accent_words)),
     ];
     if !cfg.sealed.is_empty() {
         entries.push(("sealed".into(), json_escape(&cfg.sealed)));

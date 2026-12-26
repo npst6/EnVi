@@ -26,6 +26,7 @@ struct LoadedLinuxConfig {
     enabled: bool,
     macros: BTreeMap<String, String>,
     bypass_apps: Vec<String>,
+    never_accent_words: Vec<String>,
 }
 
 /// Nạp cấu hình `~/.config/ev/config.json` không phụ thuộc ngoài qua `envi_runtime`
@@ -41,6 +42,7 @@ fn load_linux_config() -> LoadedLinuxConfig {
                 enabled: true,
                 macros: BTreeMap::new(),
                 bypass_apps: Vec::new(),
+                never_accent_words: Vec::new(),
             }
         }
     }
@@ -68,6 +70,7 @@ fn load_linux_config_from(home: &std::path::Path) -> LoadedLinuxConfig {
             BTreeMap::new()
         },
         bypass_apps,
+        never_accent_words: rt.never_accent_words,
     }
 }
 
@@ -138,6 +141,9 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
         LinuxImeFrontend::IBus,
         LinuxDisplayServer::Wayland,
     );
+    session
+        .engine_mut()
+        .set_never_accent_words(&loaded.never_accent_words);
     apply_linux_macros(&mut session, &loaded.macros);
     let mut ts = 1u64;
     const MAX_IPC_LINE_BYTES: u64 = 16_384;
@@ -170,6 +176,9 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
                 LinuxImeFrontend::IBus,
                 LinuxDisplayServer::Wayland,
             );
+            session
+                .engine_mut()
+                .set_never_accent_words(&reloaded.never_accent_words);
             apply_linux_macros(&mut session, &reloaded.macros);
             if let Some((ref app, pw, remote)) = last_focus {
                 active_app_bypassed = bypass_apps.iter().any(|b| b.eq_ignore_ascii_case(app));
@@ -303,6 +312,7 @@ mod tests {
             enabled: true,
             macros,
             bypass_apps: vec!["kitty".to_owned()],
+            never_accent_words: vec!["SonTung".to_owned()],
         };
         let script = "\nFOCUS gedit 0 0\nCHAR v\nCHAR n\nSPACE\nCHAR c\nCHAR a\nBACKSPACE\nENTER\nRECALL chao\nCHAR f\nSPACE\nRESET\nFOCUS kitty 0 0\nCHAR a\nFOCUS firefox 1 0\nRECALL secret\nCHAR a\nFOCUS rustdesk 0 1\nCHAR a\nUNKNOWN\nRELOAD\nQUIT\n";
         let mut reader = std::io::Cursor::new(script.as_bytes());

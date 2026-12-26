@@ -76,7 +76,10 @@ pub struct EnViRuntimeConfig {
     /// Tự tắt bộ gõ tiếng Việt khác khi EnVi chạy (chủ dự án chốt 25/12).
     pub quit_rivals: bool,
     /// Tên máy điều khiển từ xa người dùng khai báo (vd: `MacBook`, `B660M`) để nhận diện tab web.
+    /// Các máy tính từ xa đã lưu (Windows/Linux/macOS dùng chung khóa `remoteHosts`).
     pub remote_hosts: Vec<String>,
+    /// Danh sách từ ngoại lệ riêng của người dùng: không bao giờ đặt dấu.
+    pub never_accent_words: Vec<String>,
     /// Ngôn ngữ cửa sổ Cài đặt và menu.
     pub ui_language: UiLanguage,
     /// Sáng / Tối của cửa sổ Cài đặt.
@@ -126,6 +129,7 @@ impl Default for EnViRuntimeConfig {
             bypass_apps: Vec::new(),
             quit_rivals: true,
             remote_hosts: Vec::new(),
+            never_accent_words: Vec::new(),
             ui_language: UiLanguage::Auto,
             appearance: Appearance::System,
             macro_in_english: false,
