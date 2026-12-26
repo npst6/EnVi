@@ -196,21 +196,25 @@ final class EnViPreferencesWindowController: NSWindowController, NSWindowDelegat
         self.onWindowClose = onWindowClose
         let host = NSHostingController(rootView: SettingsRoot(model: model))
         host.sizingOptions = []
-        if #available(macOS 14.0, *) { host.sceneBridgingOptions = [.title, .toolbars] }
         let window = EnViSettingsWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 776, height: 520),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            contentRect: NSRect(x: 0, y: 0, width: 584, height: 468),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false
         )
         window.contentViewController = host
-        window.title = "EnVi"
-        window.toolbarStyle = .unified
-        window.setContentSize(NSSize(width: 776, height: 520))
-        window.contentMinSize = NSSize(width: 660, height: 440)
+        window.title = "EnVi — \((model.page ?? .typing).title(model))"
+        window.setContentSize(NSSize(width: 584, height: 468))
+        window.contentMinSize = NSSize(width: 560, height: 420)
+        window.layoutIfNeeded()
         window.center()
         super.init(window: window)
         window.delegate = self
-        window.onSelectPage = { [weak self] in self?.model.page = SettingsPage.allCases[$0] }
+        window.onSelectPage = { [weak self] idx in
+            guard let self = self else { return }
+            let page = SettingsPage.allCases[idx]
+            self.model.page = page
+            self.window?.title = "EnVi — \(page.title(self.model))"
+        }
         model.onApply = onApply
         model.onSaveTypingReport = onSaveTypingReport
         model.onConvertClipboard = onConvertClipboard
