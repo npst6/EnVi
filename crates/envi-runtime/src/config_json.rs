@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use ime_protocol::{InputMethod, RemoteCommitPolicy, TonePlacement};
+use ime_protocol::{InputMethod, OutputCharset, RemoteCommitPolicy, TonePlacement};
 
 use crate::{Appearance, EnViRuntimeConfig, ToggleHotkey, UiLanguage};
 
@@ -88,6 +88,13 @@ pub fn parse_config_json(raw: &str) -> EnViRuntimeConfig {
             TonePlacement::Modern
         };
     }
+    if let Some(cs) = parse_json_int(raw, "outputCharset") {
+        out.engine.output_charset = match cs {
+            1 => OutputCharset::Tcvn3,
+            2 => OutputCharset::VniWindows,
+            _ => OutputCharset::Unicode,
+        };
+    }
     if let Some(sr) = parse_json_bool(raw, "smartRestore") {
         out.engine.smart_restore = sr;
     }
@@ -157,6 +164,7 @@ const KNOWN_CONFIG_KEYS: &[&str] = &[
     "vietnameseEnabled",
     "method",
     "modernTone",
+    "outputCharset",
     "smartRestore",
     "autoCorrect",
     "autoCapitalize",
@@ -292,6 +300,11 @@ pub fn serialize_config(cfg: &EnViRuntimeConfig, existing_raw: Option<&str>) -> 
         TonePlacement::Classic => 0,
         TonePlacement::Modern => 1,
     };
+    let charset_i = match cfg.engine.output_charset {
+        OutputCharset::Unicode => 0,
+        OutputCharset::Tcvn3 => 1,
+        OutputCharset::VniWindows => 2,
+    };
     let remote_i = match cfg.engine.remote_policy {
         RemoteCommitPolicy::LocalSafeCommit => 1,
         RemoteCommitPolicy::PassThroughToRemote => 0,
@@ -316,6 +329,7 @@ pub fn serialize_config(cfg: &EnViRuntimeConfig, existing_raw: Option<&str>) -> 
         ),
         ("method".into(), method_i.to_string()),
         ("modernTone".into(), tone_i.to_string()),
+        ("outputCharset".into(), charset_i.to_string()),
         ("smartRestore".into(), cfg.engine.smart_restore.to_string()),
         ("autoCorrect".into(), cfg.engine.auto_correct.to_string()),
         (

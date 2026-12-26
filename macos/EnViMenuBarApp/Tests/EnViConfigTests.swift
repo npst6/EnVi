@@ -27,6 +27,7 @@ enum Runner {
         var cfg = EnViMenuConfig()
         cfg.method = 1
         cfg.modernTone = 0
+        cfg.outputCharset = 1
         cfg.vietnameseEnabled = false
         cfg.smartRestore = false
         cfg.autoCorrect = false
@@ -55,6 +56,7 @@ enum Runner {
         let decoded = (try? JSONDecoder().decode(EnViMenuConfig.self, from: encoded)) ?? EnViMenuConfig()
         check("kieu go", decoded.method, 1)
         check("dau cu", decoded.modernTone, 0)
+        check("bang ma tcvn3", decoded.outputCharset, 1)
         check("bat tieng viet", decoded.vietnameseEnabled, false)
         check("viet hoa dau cau", decoded.autoCapitalize, true)
         check("go nhanh", decoded.quickTyping, true)

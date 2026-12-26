@@ -10,6 +10,7 @@ import Foundation
 struct EnViMenuConfig: Codable {
     var method: UInt8 = 0 // 0=Telex, 1=VNI, 2=VIQR
     var modernTone: UInt8 = 1
+    var outputCharset: UInt8 = 0 // 0=Unicode, 1=TCVN3, 2=VNI Windows
     var vietnameseEnabled: Bool = true
     var smartRestore: Bool = true
     var autoCorrect: Bool = true
@@ -46,7 +47,7 @@ struct EnViMenuConfig: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case method, modernTone, vietnameseEnabled, smartRestore, autoCorrect, autoCapitalize, quickTyping, escRestoreRaw, macroInEnglish, toggleSound, launchAtLogin, quitRivals, wStandaloneUHorn, macroEnabled
+        case method, modernTone, outputCharset, vietnameseEnabled, smartRestore, autoCorrect, autoCapitalize, quickTyping, escRestoreRaw, macroInEnglish, toggleSound, launchAtLogin, quitRivals, wStandaloneUHorn, macroEnabled
         case badgeStyle, remoteMode, knownRemoteHosts, autoUpdate, toggleHotkey, uiLanguage, appearanceMode
     }
 
@@ -56,6 +57,7 @@ struct EnViMenuConfig: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         method = try c.decodeIfPresent(UInt8.self, forKey: .method) ?? 0
         modernTone = try c.decodeIfPresent(UInt8.self, forKey: .modernTone) ?? 1
+        outputCharset = try c.decodeIfPresent(UInt8.self, forKey: .outputCharset) ?? 0
         vietnameseEnabled = try c.decodeIfPresent(Bool.self, forKey: .vietnameseEnabled) ?? true
         smartRestore = try c.decodeIfPresent(Bool.self, forKey: .smartRestore) ?? true
         autoCorrect = try c.decodeIfPresent(Bool.self, forKey: .autoCorrect) ?? true
@@ -82,6 +84,7 @@ struct EnViMenuConfig: Codable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(method, forKey: .method)
         try c.encode(modernTone, forKey: .modernTone)
+        try c.encode(outputCharset, forKey: .outputCharset)
         try c.encode(vietnameseEnabled, forKey: .vietnameseEnabled)
         try c.encode(smartRestore, forKey: .smartRestore)
         try c.encode(autoCorrect, forKey: .autoCorrect)

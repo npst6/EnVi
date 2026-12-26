@@ -266,6 +266,15 @@ impl EnViEngine {
         restored_by_last_key.then(|| before.clone())
     }
 
+    /// Chuyển chữ Unicode nội bộ sang bảng mã đầu ra mà người dùng đã chọn.
+    pub(super) fn encode_output(&self, text: &str) -> String {
+        match self.config.output_charset {
+            ime_protocol::OutputCharset::Unicode => text.to_owned(),
+            ime_protocol::OutputCharset::Tcvn3 => crate::charset::unicode_to_tcvn3(text),
+            ime_protocol::OutputCharset::VniWindows => crate::charset::unicode_to_vni_windows(text),
+        }
+    }
+
     /// Phát hành động cập nhật chữ phù hợp với chế độ chèn (`Composition` / `SafeCommit` / `LegacyInject`).
     pub(super) fn emit_delta(
         &mut self,
@@ -274,11 +283,14 @@ impl EnViEngine {
         prev_rendered: &str,
     ) -> ImeAction {
         match focus.commit_mode {
-            CommitMode::Composition => ImeAction::UpdatePreedit {
-                cursor_chars: self.rendered.chars().count(),
-                text: self.rendered.clone(),
-                epoch: event.epoch,
-            },
+            CommitMode::Composition => {
+                let encoded = self.encode_output(&self.rendered);
+                ImeAction::UpdatePreedit {
+                    cursor_chars: encoded.chars().count(),
+                    text: encoded,
+                    epoch: event.epoch,
+                }
+            }
             CommitMode::SafeCommit => ImeAction::NoOp,
             CommitMode::LegacyInject => self.emit_legacy_delta(event, prev_rendered),
             CommitMode::PassThrough => ImeAction::PassThrough,
@@ -302,9 +314,11 @@ impl EnViEngine {
         prev_rendered: &str,
         next_text: String,
     ) -> ImeAction {
+        let prev_out = self.encode_output(prev_rendered);
+        let next_out = self.encode_output(&next_text);
         let mut common = 0usize;
         let mut next_byte_offset = 0usize;
-        for (a, b) in prev_rendered.chars().zip(next_text.chars()) {
+        for (a, b) in prev_out.chars().zip(next_out.chars()) {
             if a == b {
                 common += 1;
                 next_byte_offset += b.len_utf8();
@@ -312,7 +326,7 @@ impl EnViEngine {
                 break;
             }
         }
-        let prev_char_count = prev_rendered.chars().count();
+        let prev_char_count = prev_out.chars().count();
         let backspaces = prev_char_count.saturating_sub(common);
 
         // Chốt chặn trần Backspace: tuyệt đối không phát xóa lùi vượt quá giới hạn an toàn.
@@ -324,7 +338,7 @@ impl EnViEngine {
             };
         }
 
-        let suffix_slice = &next_text[next_byte_offset..];
+        let suffix_slice = &next_out[next_byte_offset..];
         // Chỉ cho đi thẳng khi chữ cần thêm ĐÚNG là phím vừa bấm (`cc` → `ch` thì không phải).
         let is_typed_key =
             matches!(event.key, KeyCode::Char(c) if c.is_ascii() && suffix_slice.chars().eq([c]));

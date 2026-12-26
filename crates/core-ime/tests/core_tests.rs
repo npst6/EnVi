@@ -409,6 +409,51 @@ fn esc_restore_raw_restores_transformed_word_once_then_passes_through() {
 }
 
 #[test]
+fn output_charset_tcvn3_and_vni_windows_emit_exact_encoded_text() {
+    use ime_protocol::OutputCharset;
+    let focus = FocusContext {
+        focus_epoch: 1,
+        commit_mode: CommitMode::Composition,
+        ..FocusContext::default()
+    };
+    let mut tcvn3 = EnViEngine::new(LayoutConfig {
+        output_charset: OutputCharset::Tcvn3,
+        ..LayoutConfig::default()
+    });
+    let mut seq = 1u64;
+    let mut last_preedit = String::new();
+    for ch in "vieetj".chars() {
+        if let ImeAction::UpdatePreedit { text, .. } =
+            tcvn3.process_event(&focus, &make_event(1, seq, KeyCode::Char(ch), 5))
+        {
+            last_preedit = text;
+        }
+        seq += 1;
+    }
+    assert_eq!(last_preedit, core_ime::unicode_to_tcvn3("việt"));
+    let commit = tcvn3.process_event(&focus, &make_event(1, seq, KeyCode::Space, 5));
+    assert!(matches!(
+        commit,
+        ImeAction::CommitComposition { ref text, .. } if *text == format!("{} ", core_ime::unicode_to_tcvn3("việt"))
+    ));
+
+    let mut vni_win = EnViEngine::new(LayoutConfig {
+        output_charset: OutputCharset::VniWindows,
+        ..LayoutConfig::default()
+    });
+    seq = 1;
+    for ch in "vieetj".chars() {
+        let _ = vni_win.process_event(&focus, &make_event(1, seq, KeyCode::Char(ch), 5));
+        seq += 1;
+    }
+    let commit_vni = vni_win.process_event(&focus, &make_event(1, seq, KeyCode::Space, 5));
+    assert!(matches!(
+        commit_vni,
+        ImeAction::CommitComposition { ref text, .. } if *text == format!("{} ", core_ime::unicode_to_vni_windows("việt"))
+    ));
+}
+
+#[test]
 fn snapshot_backspace_and_epoch_and_backspace_cap_guards() {
     // 1. Exact snapshot backspace
     let comp_focus = FocusContext {

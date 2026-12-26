@@ -199,6 +199,14 @@ fn typing(lang: Lang) -> Vec<Block> {
                     Control::Switch(Toggle::EscRestoreRaw),
                 ),
                 row(
+                    text("Bảng mã", "Character Set"),
+                    text(
+                        "Giữ Unicode cho hầu hết ứng dụng; chỉ đổi khi dùng phông cũ",
+                        "Keep Unicode for modern apps; switch only for legacy fonts",
+                    ),
+                    Control::Dropdown(Choice::Charset),
+                ),
+                row(
                     text("Gõ W đứng riêng ra chữ ư", "Standalone W → ư (Telex)"),
                     text(
                         "Bật: gõ w hoặc tw ra ư/tư · Tắt: chỉ dùng uw",

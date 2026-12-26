@@ -339,6 +339,7 @@ extension EnViMenuBarAppDelegate {
             launchAtLogin: isLaunchAtLoginEnabled(),
             method: config.method,
             modernTone: config.modernTone != 0,
+            outputCharset: config.outputCharset,
             smartRestore: config.smartRestore,
             autoCorrect: config.autoCorrect,
             autoCapitalize: config.autoCapitalize,
@@ -379,6 +380,7 @@ extension EnViMenuBarAppDelegate {
                 }
                 self.config.method = st.method
                 self.config.modernTone = st.modernTone ? 1 : 0
+                self.config.outputCharset = st.outputCharset
                 self.config.smartRestore = st.smartRestore
                 self.config.autoCorrect = st.autoCorrect
                 self.config.autoCapitalize = st.autoCapitalize
@@ -415,6 +417,7 @@ extension EnViMenuBarAppDelegate {
                     envi_mac_set_auto_capitalize(h, st.autoCapitalize ? 1 : 0)
                     envi_mac_set_quick_typing(h, st.quickTyping ? 1 : 0)
                     envi_mac_set_esc_restore_raw(h, st.escRestoreRaw ? 1 : 0)
+                    envi_mac_set_output_charset(h, st.outputCharset)
                     envi_mac_set_w_standalone_u_horn(h, st.wStandaloneUHorn ? 1 : 0)
                     envi_mac_set_remote_policy(h, st.remoteMode)
                 }

@@ -592,20 +592,22 @@ impl EnViEngine {
 
         match focus.commit_mode {
             CommitMode::Composition => {
+                let mut out = self.encode_output(&final_text);
                 if let Some(s) = sep {
-                    final_text.push(s);
+                    out.push(s);
                 }
                 ImeAction::CommitComposition {
-                    text: final_text,
+                    text: out,
                     epoch: event.epoch,
                 }
             }
             CommitMode::SafeCommit => {
+                let mut out = self.encode_output(&final_text);
                 if let Some(s) = sep {
-                    final_text.push(s);
+                    out.push(s);
                 }
                 ImeAction::SafeCommitText {
-                    text: final_text,
+                    text: out,
                     epoch: event.epoch,
                 }
             }

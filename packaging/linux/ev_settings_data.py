@@ -117,6 +117,10 @@ TYPING_GROUPS: tuple[tuple[tuple[str, str], tuple[Row, ...]], ...] = (
         Row("escRestoreRaw", "switch", ("Bấm ESC khôi phục chữ gốc", "Press ESC to Restore Raw Text"),
             ("Hoàn tác 1 chạm về phím gốc khi đang gõ từ có dấu",
              "One-tap restore to raw ASCII while typing an accented word")),
+        Row("outputCharset", "choice", ("Bảng mã", "Character Set"),
+            ("Giữ Unicode cho hầu hết ứng dụng; chỉ đổi khi dùng phông cũ",
+             "Keep Unicode for modern apps; switch only for legacy fonts"),
+            (("Unicode (Mặc định)", "Unicode (Default)"), ("TCVN3 (ABC)", "TCVN3 (ABC)"), ("VNI Windows", "VNI Windows"))),
         Row("wStandaloneUHorn", "switch", ("Gõ W đứng riêng ra chữ ư", "Standalone W → ư (Telex)"),
             ("Bật: gõ w hoặc tw ra ư/tư · Tắt: chỉ dùng uw", "On: w / tw → ư / tư · Off: require uw")),
         Row("remoteMode", "choice", ("Điều khiển từ xa", "Remote Desktop"),
@@ -140,6 +144,7 @@ ALL_ROWS = (ENABLED, MACRO_ENABLED, APPEARANCE, LANGUAGE) + tuple(r for _, rows 
 # Mặc định trùng bộ lõi, để công tắc hiện đúng việc bộ gõ đang làm khi tệp chưa có khóa.
 DEFAULTS = {
     "vietnameseEnabled": True, "method": 0, "toggleHotkey": "ctrl+shift", "modernTone": 1,
+    "outputCharset": 0,
     "smartRestore": True, "autoCorrect": True, "autoCapitalize": False, "quickTyping": False,
     "escRestoreRaw": False,
     "wStandaloneUHorn": True, "remoteMode": 0, "macroEnabled": True, "appearanceMode": 0,

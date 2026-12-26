@@ -60,6 +60,18 @@ pub enum TonePlacement {
     Classic,
 }
 
+/// Bảng mã đầu ra khi gõ tiếng Việt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum OutputCharset {
+    /// Unicode dựng sẵn (NFC) — chuẩn hiện đại cho mọi ứng dụng.
+    #[default]
+    Unicode,
+    /// TCVN3 (ABC) cho văn bản cũ dùng phông `.VnTime` / `.VnArial`.
+    Tcvn3,
+    /// VNI Windows cho văn bản cũ dùng phông `VNI-Times`.
+    VniWindows,
+}
+
 /// Cách EnVi ứng xử khi cửa sổ đang mở là ứng dụng điều khiển từ xa / máy ảo / chia sẻ màn hình.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum RemoteCommitPolicy {
@@ -75,6 +87,8 @@ pub enum RemoteCommitPolicy {
 pub struct LayoutConfig {
     pub method: InputMethod,
     pub tone_placement: TonePlacement,
+    /// Bảng mã đầu ra (`Unicode` mặc định, `Tcvn3`, `VniWindows`).
+    pub output_charset: OutputCharset,
     /// Trần cứng số phím Backspace giả trong một lần `LegacyInject` để không xóa lan sang từ/dòng khác.
     pub max_backspaces_cap: usize,
     /// Tự khôi phục chuỗi ASCII gốc cho từ tiếng Anh, mã lệnh, địa chỉ web.
@@ -107,6 +121,7 @@ impl Default for LayoutConfig {
         Self {
             method: InputMethod::Telex,
             tone_placement: TonePlacement::Modern,
+            output_charset: OutputCharset::Unicode,
             max_backspaces_cap: 16,
             smart_restore: true,
             auto_correct: true,
