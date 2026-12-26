@@ -114,7 +114,7 @@ def _make_fake_gi():
         Bus = Factory = Component = EngineDesc = _NoopObj
         KEY_Control_L, KEY_Control_R, KEY_Shift_L, KEY_Shift_R = 0xFFE3, 0xFFE4, 0xFFE1, 0xFFE2
         KEY_Alt_L, KEY_Alt_R = 0xFFE9, 0xFFEA
-        KEY_BackSpace, KEY_space, KEY_Return, KEY_KP_Enter = 0xFF08, 0x0020, 0xFF0D, 0xFF8D
+        KEY_BackSpace, KEY_space, KEY_Return, KEY_KP_Enter, KEY_Escape = 0xFF08, 0x0020, 0xFF0D, 0xFF8D, 0xFF1B
         @staticmethod
         def init(): pass
         @staticmethod

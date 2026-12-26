@@ -616,11 +616,7 @@ def run_ibus_engine() -> None:
                 return False
 
             self._ctrl_shift_armed = False
-            if state & (
-                IBus.ModifierType.CONTROL_MASK
-                | IBus.ModifierType.MOD1_MASK
-                | IBus.ModifierType.SUPER_MASK
-            ):
+            if state & (IBus.ModifierType.CONTROL_MASK | IBus.ModifierType.MOD1_MASK | IBus.ModifierType.SUPER_MASK):
                 ctrl = bool(state & IBus.ModifierType.CONTROL_MASK)
                 alt = bool(state & IBus.ModifierType.MOD1_MASK)
                 shift = bool(state & IBus.ModifierType.SHIFT_MASK)
@@ -646,6 +642,17 @@ def run_ibus_engine() -> None:
                 resp = self._send("BACKSPACE")
             elif keyval == IBus.KEY_space:
                 resp = self._send("SPACE")
+            elif keyval == IBus.KEY_Escape:
+                if self._preedit:
+                    resp = self._send("ESCAPE")
+                    if not resp.startswith("PREEDIT|"):
+                        self.commit_text(IBus.Text.new_from_string(self._preedit))
+                        self._clear_preedit()
+                        self._send("RESET")
+                        return False
+                else:
+                    self._send("RESET")
+                    return False
             elif keyval in (IBus.KEY_Return, IBus.KEY_KP_Enter):
                 if self._preedit:
                     resp = self._send("ENTER")
