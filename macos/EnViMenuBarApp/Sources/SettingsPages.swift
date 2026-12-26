@@ -226,6 +226,14 @@ private struct TypingPage: View {
                     model.L("Hoàn tác 1 chạm về phím gốc khi đang gõ từ có dấu", "One-tap restore to raw ASCII while typing an accented word"),
                     $model.state.escRestoreRaw
                 )
+                Picker(selection: $model.state.outputCharset) {
+                    Text(model.L("Unicode (Mặc định)", "Unicode (Default)")).tag(UInt8(0))
+                    Text("TCVN3 (ABC)").tag(UInt8(1))
+                    Text("VNI Windows").tag(UInt8(2))
+                } label: {
+                    Text(model.L("Bảng mã", "Character Set"))
+                    Text(model.L("Giữ Unicode cho hầu hết ứng dụng; chỉ đổi khi dùng phông cũ", "Keep Unicode for modern apps; switch only for legacy fonts"))
+                }
                 Switch(
                     model.L("Gõ W đứng riêng ra chữ ư", "Standalone W → ư"),
                     model.L("Tắt thì chỉ uw mới ra ư", "Turn off to require uw"), $model.state.wStandaloneUHorn

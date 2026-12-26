@@ -10,6 +10,7 @@ struct EnViPrefsState: Equatable {
     var launchAtLogin: Bool
     var method: UInt8
     var modernTone: Bool
+    var outputCharset: UInt8
     var smartRestore: Bool
     var autoCorrect: Bool
     var autoCapitalize: Bool

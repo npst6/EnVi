@@ -4,7 +4,7 @@
 //! Từng cài đặt trên cửa sổ: số hiệu điều khiển, đọc và đổi giá trị trong cấu hình.
 
 use envi_runtime::{Appearance, EnViRuntimeConfig, ToggleHotkey, UiLanguage};
-use ime_protocol::{InputMethod, RemoteCommitPolicy, TonePlacement};
+use ime_protocol::{InputMethod, OutputCharset, RemoteCommitPolicy, TonePlacement};
 
 use super::text::{text, Text};
 
@@ -172,6 +172,7 @@ impl Toggle {
 pub enum Choice {
     Method,
     Hotkey,
+    Charset,
     Remote,
     Appearance,
     Language,
@@ -188,6 +189,11 @@ const HOTKEYS: [ToggleHotkey; 6] = [
     ToggleHotkey::CtrlAltE,
 ];
 const METHODS: [InputMethod; 3] = [InputMethod::Telex, InputMethod::Vni, InputMethod::Viqr];
+const CHARSETS: [OutputCharset; 3] = [
+    OutputCharset::Unicode,
+    OutputCharset::Tcvn3,
+    OutputCharset::VniWindows,
+];
 const REMOTES: [RemoteCommitPolicy; 2] = [
     RemoteCommitPolicy::PassThroughToRemote,
     RemoteCommitPolicy::LocalSafeCommit,
@@ -205,9 +211,10 @@ fn position<T: PartialEq>(items: &[T], value: &T) -> usize {
 
 impl Choice {
     #[cfg(test)]
-    pub const SAVED: [Self; 5] = [
+    pub const SAVED: [Self; 6] = [
         Self::Method,
         Self::Hotkey,
+        Self::Charset,
         Self::Remote,
         Self::Appearance,
         Self::Language,
@@ -219,6 +226,7 @@ impl Choice {
             Self::Method => 1910,
             Self::Appearance => 1930,
             Self::Hotkey => 2003,
+            Self::Charset => 2027,
             Self::Remote => 2024,
             Self::Language => 2025,
             Self::RunningApp => 2026,
@@ -233,9 +241,15 @@ impl Choice {
     }
 
     pub fn dropdown_from_id(id: u16) -> Option<Self> {
-        [Self::Hotkey, Self::Remote, Self::Language, Self::RunningApp]
-            .into_iter()
-            .find(|c| c.id() == id)
+        [
+            Self::Hotkey,
+            Self::Charset,
+            Self::Remote,
+            Self::Language,
+            Self::RunningApp,
+        ]
+        .into_iter()
+        .find(|c| c.id() == id)
     }
 
     pub const fn options(self) -> &'static [Text] {
@@ -251,6 +265,11 @@ impl Choice {
             text("Ctrl + Shift + Z", "Ctrl + Shift + Z"),
             text("Ctrl + Shift + E", "Ctrl + Shift + E"),
             text("Ctrl + Alt + E", "Ctrl + Alt + E"),
+        ];
+        const CHARSET: &[Text] = &[
+            text("Unicode (Mặc định)", "Unicode (Default)"),
+            text("TCVN3 (ABC)", "TCVN3 (ABC)"),
+            text("VNI Windows", "VNI Windows"),
         ];
         const REMOTE: &[Text] = &[
             text("Tự nhường máy từ xa", "Yield to remote IME"),
@@ -269,6 +288,7 @@ impl Choice {
         match self {
             Self::Method => METHOD,
             Self::Hotkey => HOTKEY,
+            Self::Charset => CHARSET,
             Self::Remote => REMOTE,
             Self::Appearance => APPEARANCE,
             Self::Language => LANGUAGE,
@@ -280,6 +300,7 @@ impl Choice {
         match self {
             Self::Method => position(&METHODS, &cfg.engine.method),
             Self::Hotkey => position(&HOTKEYS, &cfg.toggle_hotkey),
+            Self::Charset => position(&CHARSETS, &cfg.engine.output_charset),
             Self::Remote => position(&REMOTES, &cfg.engine.remote_policy),
             Self::Appearance => position(&APPEARANCES, &cfg.appearance),
             Self::Language => position(&LANGUAGES, &cfg.ui_language),
@@ -291,6 +312,7 @@ impl Choice {
         match self {
             Self::Method => assign(&mut cfg.engine.method, &METHODS, index),
             Self::Hotkey => assign(&mut cfg.toggle_hotkey, &HOTKEYS, index),
+            Self::Charset => assign(&mut cfg.engine.output_charset, &CHARSETS, index),
             Self::Remote => assign(&mut cfg.engine.remote_policy, &REMOTES, index),
             Self::Appearance => assign(&mut cfg.appearance, &APPEARANCES, index),
             Self::Language => assign(&mut cfg.ui_language, &LANGUAGES, index),

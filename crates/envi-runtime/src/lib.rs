@@ -100,6 +100,7 @@ impl EnViRuntimeConfig {
     pub fn apply_engine_settings(&self, cfg: &mut LayoutConfig) {
         cfg.method = self.engine.method;
         cfg.tone_placement = self.engine.tone_placement;
+        cfg.output_charset = self.engine.output_charset;
         cfg.smart_restore = self.engine.smart_restore;
         cfg.auto_correct = self.engine.auto_correct;
         cfg.auto_capitalize = self.engine.auto_capitalize;
