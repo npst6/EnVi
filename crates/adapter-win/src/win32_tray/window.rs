@@ -119,6 +119,9 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                                 .iter()
                                 .any(|b| b.eq_ignore_ascii_case(&st.last_proc_name));
                             st.session.set_config(loaded.cfg);
+                            st.session
+                                .engine_mut()
+                                .set_never_accent_words(&loaded.never_accent_words);
                             apply_macros(&mut st.session, &loaded.macros);
                             update_tray_tip(st);
                         }
@@ -382,6 +385,9 @@ pub fn run() {
 
         let init_method = loaded.cfg.method;
         let mut init_session = WinSession::new(loaded.cfg.clone());
+        init_session
+            .engine_mut()
+            .set_never_accent_words(&loaded.never_accent_words);
         apply_macros(&mut init_session, &loaded.macros);
         HOST.with(|cell| {
             *cell.borrow_mut() = Some(HostState {

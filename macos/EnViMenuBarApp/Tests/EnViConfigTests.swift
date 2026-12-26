@@ -42,6 +42,7 @@ enum Runner {
         cfg.badgeStyle = 1
         cfg.remoteMode = 1
         cfg.knownRemoteHosts = ["B660M"]
+        cfg.neverAccentWords = ["EnVi", "SonTung"]
         cfg.autoUpdate = false
         cfg.toggleHotkey = "opt+z"
         cfg.uiLanguage = "en"
@@ -63,6 +64,7 @@ enum Runner {
         check("am thanh", decoded.toggleSound, true)
         check("che do tu xa", decoded.remoteMode, 1)
         check("may tu xa da nho", decoded.knownRemoteHosts, ["B660M"])
+        check("tu ngoai le rieng", decoded.neverAccentWords, ["EnVi", "SonTung"])
         check("phim tat", decoded.toggleHotkey, "opt+z")
         check("ngon ngu", decoded.uiLanguage, "en")
         check("giao dien toi", decoded.appearanceMode, 2)
@@ -70,12 +72,14 @@ enum Runner {
         check("app bo qua giu nguyen", decoded.bypassApps, ["com.microsoft.VSCode"])
         check("trang thai theo app", decoded.appInputStates, ["com.apple.Terminal": false])
 
-        // 3. Tương thích ngược với tệp JSON tối giản của bản cũ (thiếu phần lớn khóa).
-        let minimal = Data(#"{"method":2,"uiLanguage":"vi"}"#.utf8)
+        // 3. Tương thích ngược với tệp JSON tối giản và khóa `remoteHosts` từ Windows/Linux.
+        let minimal = Data(#"{"method":2,"uiLanguage":"vi","remoteHosts":["WIN-PC"],"neverAccentWords":["EnVi"]}"#.utf8)
         let fromMin = (try? JSONDecoder().decode(EnViMenuConfig.self, from: minimal)) ?? EnViMenuConfig()
         check("ban cu giu method", fromMin.method, 2)
         check("ban cu giu mac dinh smartRestore", fromMin.smartRestore, true)
         check("ban cu giu mac dinh autoUpdate", fromMin.autoUpdate, true)
+        check("doc remoteHosts tu Win/Linux", fromMin.knownRemoteHosts, ["WIN-PC"])
+        check("doc neverAccentWords", fromMin.neverAccentWords, ["EnVi"])
 
         // 4. PriorityLock không khóa chết khi gọi tuần tự.
         let lock = PriorityLock()
