@@ -105,6 +105,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     /// Mốc sớm nhất được tự thử cài lại nếu lần trước lỗi mạng (tránh khóa vĩnh viễn một bản).
     var autoRetryAfter = Date.distantPast
     var autoUpdateTimer: Timer?
+    /// Chỉ chạy khi thực sự có bản cập nhật chờ cài (tránh đánh thức CPU 10s/lần lúc nhàn rỗi).
+    var pendingIdleUpdateTimer: Timer?
     var prefsWindow: EnViPreferencesWindowController?
     var activeBundleId: String = ""
     let launchTime = Date()
@@ -227,15 +229,29 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         }
         updTimer.tolerance = 90
         autoUpdateTimer = updTimer
-        // Timer độc lập với `eventTap` để tự cài bản mới ngay cả khi người dùng chưa cấp quyền Trợ năng.
-        let idleUpd = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: true) { [weak self] _ in
-            self?.installUpdateWhenIdle()
-        }
-        idleUpd.tolerance = 3.0
         // Reclaim one-time AppKit/CoreText startup scratch pages back to macOS after launch settles
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
             malloc_zone_pressure_relief(nil, 0)
         }
+    }
+
+    /// Chỉ bật bộ hẹn giờ kiểm tra rảnh 10 giây/lần khi thật sự có bản mới chờ cài (tự hủy sau khi cài).
+    func schedulePendingIdleUpdateTimer() {
+        guard !pendingUpdateTag.isEmpty else {
+            pendingIdleUpdateTimer?.invalidate()
+            pendingIdleUpdateTimer = nil
+            return
+        }
+        guard pendingIdleUpdateTimer == nil else { return }
+        let idleUpd = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: true) { [weak self] timer in
+            guard let self = self, !self.pendingUpdateTag.isEmpty else {
+                timer.invalidate()
+                return
+            }
+            self.installUpdateWhenIdle()
+        }
+        idleUpd.tolerance = 3.0
+        pendingIdleUpdateTimer = idleUpd
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
