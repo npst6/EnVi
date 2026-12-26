@@ -142,8 +142,9 @@ DEFAULTS = {
     "vietnameseEnabled": True, "method": 0, "toggleHotkey": "ctrl+shift", "modernTone": 1,
     "smartRestore": True, "autoCorrect": True, "autoCapitalize": False, "quickTyping": False,
     "escRestoreRaw": False,
-    "wStandaloneUHorn": True, "remoteMode": 0, "macroEnabled": True, "appearanceMode": 0,
-    "uiLanguage": "auto",
+    "wStandaloneUHorn": True, "remoteMode": 0, "macroEnabled": True, "macroInEnglish": False,
+    "toggleSound": False, "autoUpdate": True, "launchAtLogin": True, "quitRivals": True,
+    "appearanceMode": 0, "uiLanguage": "auto",
 }
 
 TEXT = {

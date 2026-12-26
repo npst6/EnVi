@@ -334,6 +334,16 @@ fn typing_options_survive_a_save_and_default_to_off() {
     );
     let off = parse_config_json("{}");
     assert!(!off.engine.auto_capitalize && !off.engine.quick_typing && !off.engine.esc_restore_raw);
+
+    // Đồng bộ khóa JSON đa nền tảng: đọc được `knownRemoteHosts` từ macOS và lưu bền `neverAccentWords`.
+    let mac_compat = parse_config_json(
+        r#"{"knownRemoteHosts": ["B660M"], "neverAccentWords": ["EnVi", "SonTung"]}"#,
+    );
+    assert_eq!(mac_compat.remote_hosts, vec!["B660M"]);
+    assert_eq!(mac_compat.never_accent_words, vec!["EnVi", "SonTung"]);
+    let roundtrip = parse_config_json(&serialize_config(&mac_compat, None));
+    assert_eq!(roundtrip.remote_hosts, vec!["B660M"]);
+    assert_eq!(roundtrip.never_accent_words, vec!["EnVi", "SonTung"]);
 }
 
 #[test]

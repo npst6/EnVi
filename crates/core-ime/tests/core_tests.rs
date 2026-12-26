@@ -409,6 +409,22 @@ fn esc_restore_raw_restores_transformed_word_once_then_passes_through() {
 }
 
 #[test]
+fn never_accent_words_whitelist_preserves_raw_case_and_never_corrupts_others() {
+    let focus = FocusContext {
+        focus_epoch: 1,
+        commit_mode: CommitMode::Composition,
+        ..FocusContext::default()
+    };
+    let mut eng = EnViEngine::new(LayoutConfig::default());
+    eng.set_never_accent_words(["envi", "SonTung", "  "]);
+    // Tên riêng trong danh sách ngoại lệ giữ nguyên chữ gốc (kể cả hoa/thường), không bị bỏ dấu.
+    assert_eq!(type_word(&mut eng, &focus, "SonTung"), "SonTung");
+    assert_eq!(type_word(&mut eng, &focus, "EnVi"), "EnVi");
+    // Từ tiếng Việt bình thường ngoài danh sách vẫn đặt dấu chuẩn.
+    assert_eq!(type_word(&mut eng, &focus, "vieetj"), "việt");
+}
+
+#[test]
 fn snapshot_backspace_and_epoch_and_backspace_cap_guards() {
     // 1. Exact snapshot backspace
     let comp_focus = FocusContext {
