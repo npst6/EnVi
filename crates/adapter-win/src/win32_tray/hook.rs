@@ -27,64 +27,6 @@ fn is_mod_down_tracked(vk: i32) -> bool {
     })
 }
 
-/// Xử lý phím tắt toàn cục (Panic Reset, lưu báo lỗi, phím tiện ích Clipboard/Cài đặt, phím chuyển Việt–Anh).
-/// Trả `true` nếu phím đã được tiêu thụ để không lọt sang ứng dụng đang mở.
-fn try_handle_global_shortcut(vk_code: u32, ctrl: bool, alt: bool, shift: bool) -> bool {
-    // Instant Panic Reset: Ctrl + Alt + Esc clears any stuck composing buffer
-    if ctrl && alt && !shift && vk_code as u16 == VK_ESCAPE {
-        HOST.with(|cell| {
-            if let Ok(mut guard) = cell.try_borrow_mut() {
-                if let Some(st) = guard.as_mut() {
-                    st.session.reset_word();
-                    st.last_title_check_ms = 0;
-                }
-            }
-        });
-        return true;
-    }
-
-    // Ctrl + Alt + L: lưu đoạn vừa gõ. Chừa Alt phải vì AltGr + L là chữ "ł" của bàn phím Ba Lan.
-    if ctrl
-        && alt
-        && !shift
-        && vk_code as u16 == VK_L
-        && unsafe { GetAsyncKeyState(VK_RMENU) } >= 0
-    {
-        let tray_hwnd = TRAY_HWND_G.load(Ordering::Acquire) as *mut c_void;
-        // SAFETY: tray_hwnd do chính app tạo; PostMessageW chịu được HWND đã hủy.
-        unsafe {
-            let _ = PostMessageW(tray_hwnd, WM_COMMAND, IDM_SAVE_TYPING, 0);
-        }
-        return true;
-    }
-
-    // Familiar global utility shortcuts (dispatched asynchronously via PostMessageW
-    // so the WH_KEYBOARD_LL hook returns in <0.05ms):
-    // - Ctrl + Shift + F5: Open Settings window
-    // - Ctrl + Shift + F6: Quick-convert Clipboard (TCVN3/VNI/NFD -> Unicode NFC)
-    // - Ctrl + Shift + F9: Quick-strip Vietnamese diacritics in Clipboard
-    if ctrl && shift && !alt {
-        let util_cmd = match vk_code as u16 {
-            VK_F5 => Some(IDM_SETTINGS),
-            VK_F6 => Some(IDM_CLIP_AUTO_UNI),
-            VK_F9 => Some(IDM_CLIP_STRIP),
-            _ => None,
-        };
-        if let Some(cmd) = util_cmd {
-            let tray_hwnd = TRAY_HWND_G.load(Ordering::Acquire) as *mut c_void;
-            if !tray_hwnd.is_null() {
-                // SAFETY: tray_hwnd do chính app tạo; PostMessageW chịu được HWND đã hủy.
-                unsafe {
-                    let _ = PostMessageW(tray_hwnd, WM_COMMAND, cmd, 0);
-                }
-            }
-            return true;
-        }
-    }
-
-    false
-}
-
 unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: isize) -> isize {
     hook_heartbeat();
     if code < 0 || l_param == 0 {
@@ -644,66 +586,6 @@ fn save_typing_report(st: &mut HostState) -> bool {
         st.current_cfg.auto_correct,
     );
     std::fs::write(dir.join(format!("loi-{seconds}.txt")), body).is_ok()
-}
-
-/// Đang điều khiển máy khác: phím chuyển là của máy kia, đổi cả hai bên thì lệch nhau.
-fn yields_to_remote(st: &HostState) -> bool {
-    st.current_cfg.remote_policy == ime_protocol::RemoteCommitPolicy::PassThroughToRemote
-        && (st.last_fg_remote || crate::is_remote_win_process(&st.last_proc_name))
-}
-
-/// Đổi Việt/Anh cho app đang gõ (chỉ đẩy tin nhắn cập nhật khay bất đồng bộ để không chặn hook).
-fn flip_vietnamese(st: &mut HostState) {
-    st.vietnamese_enabled = !st.vietnamese_enabled;
-    st.session.reset_word();
-    if !st.last_proc_name.is_empty() {
-        st.per_app_enabled
-            .insert(st.last_proc_name.clone(), st.vietnamese_enabled);
-    }
-    sound_the_switch(st.vietnamese_enabled);
-    post_tray_sync(st.hwnd);
-}
-
-static KB_HOOK: AtomicUsize = AtomicUsize::new(0);
-static MOUSE_HOOK: AtomicUsize = AtomicUsize::new(0);
-static LAST_HOOK_TICK: AtomicU32 = AtomicU32::new(0);
-
-fn hook_heartbeat() {
-    // SAFETY: GetTickCount không nhận tham số.
-    LAST_HOOK_TICK.store(unsafe { GetTickCount() }, Ordering::Relaxed);
-}
-
-/// Gỡ (nếu có) rồi cài lại hai hook; phải chạy trên luồng bơm thông điệp.
-fn install_hooks() {
-    let pairs: [(
-        &AtomicUsize,
-        i32,
-        unsafe extern "system" fn(i32, usize, isize) -> isize,
-    ); 2] = [
-        (&KB_HOOK, WH_KEYBOARD_LL, ll_keyboard_proc),
-        (&MOUSE_HOOK, WH_MOUSE_LL, ll_mouse_proc),
-    ];
-    for (slot, id, callback) in pairs {
-        // SAFETY: handle trong slot do chính hàm này tạo; callback sống suốt chương trình.
-        unsafe {
-            let old = slot.swap(0, Ordering::Relaxed);
-            if old != 0 {
-                let _ = UnhookWindowsHookEx(old as *mut c_void);
-            }
-            let new = SetWindowsHookExW(id, callback, ptr::null_mut(), 0);
-            slot.store(new as usize, Ordering::Relaxed);
-        }
-    }
-    // Phím gõ lúc hook chết không được ghi lại: từ đang nhớ và phím đang giữ đều có thể sai.
-    HOST.with(|cell| {
-        if let Ok(mut guard) = cell.try_borrow_mut() {
-            if let Some(st) = guard.as_mut() {
-                st.session.reset_word();
-                st.key_is_down = [false; 256];
-            }
-        }
-    });
-    hook_heartbeat();
 }
 
 unsafe extern "system" fn hook_watchdog(_: *mut c_void, _: u32, _: usize, _: u32) {

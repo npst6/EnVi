@@ -428,8 +428,8 @@ pub fn run() {
         spawn_rival_watch();
 
         install_hooks();
-        // Watchdog 1 giây (rút từ 3 giây) để nối lại hook ngay nếu Windows gỡ lúc máy quá tải.
-        SetTimer(ptr::null_mut(), 0, 1_000, Some(hook_watchdog));
+        // Watchdog 3 giây (cân bằng tiết kiệm pin laptop và tự nối lại hook nhanh nếu Windows gỡ).
+        SetTimer(ptr::null_mut(), 0, 3_000, Some(hook_watchdog));
         // EVENT_SYSTEM_FOREGROUND = 3; cờ 2 = bỏ qua cửa sổ của chính mình.
         let fg_hook = SetWinEventHook(3, 3, ptr::null_mut(), on_foreground_changed, 0, 0, 2);
 
