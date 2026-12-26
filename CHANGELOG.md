@@ -2,6 +2,13 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.55](https://github.com/npst6/EnVi/releases/tag/v1.0.55) — 2026-12-27
+
+- Cài đặt v2: cửa sổ gọn 584x468 với 5 Tab ngang viên thuốc, chữ sắc nét, thẻ nổi và xoay khóa kép 3 hệ (v1.0.55) (`1997c54`)
+- Thiết kế lại Cài đặt v2: cửa sổ gọn 584x468, 5 Tab ngang viên thuốc, chữ sắc nét và thẻ nổi khối (#73) (`adc9b4b`)
+- Nâng cấp UI kết hợp tinh hoa gọn 1 màn hình & nổi khối Win11 Fluent + Apple HIG (#72) (`462ddc3`)
+- Nối verify_update_trusted (xoay khóa kép) đồng bộ cả 3 hệ điều hành và hiện phiên bản cập nhật trên Windows (#71) (`bb73634`)
+
 ## [v1.0.54](https://github.com/npst6/EnVi/releases/tag/v1.0.54) — 2026-12-27
 
 - Sửa tự cập nhật nền trên macOS/Windows/Linux (0% rate limit api.github.com và không bị launchd giết) (v1.0.54) (`10f6e80`)
@@ -152,18 +159,3 @@
 - feat: dựng lại cửa sổ Cài đặt Linux theo chuẩn giao diện chung (`f6a6f26`)
 - feat: Cài đặt Mac dựng lại theo chuẩn giao diện chung (`05344ea`)
 - docs: một chuẩn giao diện chung cho Mac, Windows, Linux (`af01cfb`)
-
-## [v1.0.35](https://github.com/npst6/EnVi/releases/tag/v1.0.35) — 2026-12-25
-
-- v1.0.35: tự tắt bộ gõ khác, sửa gõ chập chờn và gõ trong thanh địa chỉ, mã hóa gõ tắt, Cài đặt mới (v1.0.35) (`14ed3b9`)
-- fix: sửa lỗi Windows, tự tắt bộ gõ khác trên Windows; thêm bảng việc và cổng giữ dự án gọn (`664d9d8`)
-- feat: tự tắt bộ gõ khác, mã hóa gõ tắt, Cài đặt gọn theo kiểu macOS; sửa 10 lỗi Mac (`8199216`)
-- chore: quy tắc tự dọn rác cho mọi AI, đổi nốt tên EV trong mã (`8ca514d`)
-- refactor: đổi đường dẫn kho và trang web sang npst6/EnVi (`e115669`)
-- refactor: đổi mọi tên còn sót thành EnVi (`68acb8f`)
-- fix: thanh địa chỉ và Spotlight không còn ra "dđ"; tự khởi động cùng máy (`644f8f5`)
-- fix: gõ var ra "vả" khi chat, giữ var khi viết code (`0df7a78`)
-- fix: máy tải nặng không còn ra cả câu chữ thô khi macOS ngắt bộ bắt phím (`3bf73e7`)
-- feat: gõ nhanh phụ âm, gõ tắt khi ở tiếng Anh; sửa lỗi mũ sai vần, phím tắt lặp, báo kết quả giả (`4846fc8`)
-- feat: cửa sổ cài đặt mới, viết hoa đầu câu, nhập / xuất gõ tắt, sẵn bước công chứng (`2309c71`)
-- fix: vừa gõ vừa xóa không còn mất dấu / dư chữ; thêm phím tắt lưu đoạn gõ lỗi (`388a01d`)
