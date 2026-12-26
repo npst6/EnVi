@@ -10,6 +10,7 @@ struct LoadedWinConfig {
     macros: BTreeMap<String, String>,
     bypass_apps: Vec<String>,
     remote_hosts: Vec<String>,
+    never_accent_words: Vec<String>,
 }
 
 fn win_config_path() -> Option<std::path::PathBuf> {
@@ -41,6 +42,7 @@ fn load_windows_config() -> LoadedWinConfig {
         },
         bypass_apps: rt.bypass_apps,
         remote_hosts: rt.remote_hosts,
+        never_accent_words: rt.never_accent_words,
     }
 }
 

@@ -28,6 +28,7 @@ struct EnViMenuConfig: Codable {
     var badgeStyle: UInt8 = 0 // 0=Chữ V/E đơn sắc tối giản, 1=Chữ V/E có màu
     var remoteMode: UInt8 = 0 // 0=Tự nhường máy từ xa (mặc định), 1=Gõ trực tiếp từ máy này
     var knownRemoteHosts: [String] = []
+    var neverAccentWords: [String] = []
     var autoUpdate: Bool = true
     var toggleHotkey: String = "ctrl+shift"
     var uiLanguage: String = "auto" // "auto" | "vi" | "en"
@@ -48,7 +49,7 @@ struct EnViMenuConfig: Codable {
 
     enum CodingKeys: String, CodingKey {
         case method, modernTone, outputCharset, vietnameseEnabled, smartRestore, autoCorrect, autoCapitalize, quickTyping, escRestoreRaw, macroInEnglish, toggleSound, launchAtLogin, quitRivals, wStandaloneUHorn, macroEnabled
-        case badgeStyle, remoteMode, knownRemoteHosts, autoUpdate, toggleHotkey, uiLanguage, appearanceMode
+        case badgeStyle, remoteMode, knownRemoteHosts, remoteHosts, neverAccentWords, autoUpdate, toggleHotkey, uiLanguage, appearanceMode
     }
 
     init() {}
@@ -72,7 +73,10 @@ struct EnViMenuConfig: Codable {
         macroEnabled = try c.decodeIfPresent(Bool.self, forKey: .macroEnabled) ?? true
         badgeStyle = try c.decodeIfPresent(UInt8.self, forKey: .badgeStyle) ?? 0
         remoteMode = try c.decodeIfPresent(UInt8.self, forKey: .remoteMode) ?? 0
-        knownRemoteHosts = try c.decodeIfPresent([String].self, forKey: .knownRemoteHosts) ?? []
+        let unifiedHosts = try c.decodeIfPresent([String].self, forKey: .remoteHosts)
+        let legacyHosts = try c.decodeIfPresent([String].self, forKey: .knownRemoteHosts)
+        knownRemoteHosts = (unifiedHosts?.isEmpty == false ? unifiedHosts : legacyHosts) ?? []
+        neverAccentWords = try c.decodeIfPresent([String].self, forKey: .neverAccentWords) ?? []
         autoUpdate = try c.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? true
         toggleHotkey = try c.decodeIfPresent(String.self, forKey: .toggleHotkey) ?? "ctrl+shift"
         uiLanguage = try c.decodeIfPresent(String.self, forKey: .uiLanguage) ?? "auto"
@@ -100,6 +104,8 @@ struct EnViMenuConfig: Codable {
         try c.encode(badgeStyle, forKey: .badgeStyle)
         try c.encode(remoteMode, forKey: .remoteMode)
         try c.encode(knownRemoteHosts, forKey: .knownRemoteHosts)
+        try c.encode(knownRemoteHosts, forKey: .remoteHosts)
+        try c.encode(neverAccentWords, forKey: .neverAccentWords)
         try c.encode(autoUpdate, forKey: .autoUpdate)
         try c.encode(toggleHotkey, forKey: .toggleHotkey)
         try c.encode(uiLanguage, forKey: .uiLanguage)

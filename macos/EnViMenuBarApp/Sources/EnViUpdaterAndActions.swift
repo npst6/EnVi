@@ -144,6 +144,7 @@ extension EnViMenuBarAppDelegate {
                     }
                     self.pendingUpdateTag = tagName
                     self.rebuildMenu()
+                    self.schedulePendingIdleUpdateTimer()
                     if silent {
                         self.reportUpdate(
                             EnViL10n.t(curLang, vi: "Có bản mới \(tagName), sẽ tự cài khi máy rảnh", en: "\(tagName) will install when the Mac is idle"),
@@ -211,7 +212,7 @@ extension EnViMenuBarAppDelegate {
         if isAppWritable { return true }
         let user = NSUserName()
         guard user.range(of: #"^[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil else { return false }
-        let src = "do shell script \"chown -R \(user) \(appPath) 2>/dev/null; chmod u+w /Applications \(appPath) 2>/dev/null; true\" with administrator privileges"
+        let src = "do shell script \"chown -R '\(user)' '\(appPath)' 2>/dev/null; chmod u+w /Applications '\(appPath)' 2>/dev/null; true\" with administrator privileges"
         var errInfo: NSDictionary?
         _ = NSAppleScript(source: src)?.executeAndReturnError(&errInfo)
         return errInfo == nil && (!fm.fileExists(atPath: appPath) || fm.isWritableFile(atPath: appPath))
@@ -231,6 +232,8 @@ extension EnViMenuBarAppDelegate {
         guard tagName.range(of: #"^v[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil else { return }
         // Đặt cờ trước: hộp thoại xin quyền chạy vòng lặp riêng, bộ hẹn giờ vẫn có thể gọi lại hàm này.
         isUpdating = true
+        pendingIdleUpdateTimer?.invalidate()
+        pendingIdleUpdateTimer = nil
         guard ensureAppIsUpdatable() else {
             setUpdateFailed("⚠ Cần quyền quản trị để cập nhật /Applications/EnVi.app", "⚠ Admin rights needed to update /Applications/EnVi.app")
             return

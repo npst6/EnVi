@@ -112,6 +112,8 @@ pub struct EnViEngine {
     /// Có giá trị khi vừa nhớ lại một từ đã bị dấu cách sửa; dùng ở phím chữ kế tiếp.
     resume: Option<(String, bool)>,
     bypassed_apps: BTreeSet<String>,
+    /// Danh sách từ ngoại lệ của riêng người dùng (chữ thường): không bao giờ đặt dấu.
+    never_accent_words: BTreeSet<String>,
     dictionary: BoundedDictionary,
     diagnostics: RedactedRingBuffer<128>,
 }
@@ -135,6 +137,7 @@ impl EnViEngine {
             resume: None,
             sentence: Sentence::Inside,
             bypassed_apps: BTreeSet::new(),
+            never_accent_words: BTreeSet::new(),
             dictionary: BoundedDictionary::new(max_dict),
             diagnostics: RedactedRingBuffer::new(),
         }
@@ -152,6 +155,27 @@ impl EnViEngine {
     #[must_use]
     pub fn dictionary_mut(&mut self) -> &mut BoundedDictionary {
         &mut self.dictionary
+    }
+
+    /// Nạp danh sách từ ngoại lệ do người dùng chỉ định (tối đa 512 từ, mỗi từ ≤ 64 ký tự).
+    pub fn set_never_accent_words<I, S>(&mut self, words: I)
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.never_accent_words.clear();
+        for w in words.into_iter().take(512) {
+            let trimmed = w.as_ref().trim();
+            if !trimmed.is_empty() && trimmed.len() <= MAX_WORD_CHARS {
+                self.never_accent_words.insert(trimmed.to_ascii_lowercase());
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn is_never_accent_word(&self, raw: &str) -> bool {
+        !self.never_accent_words.is_empty()
+            && self.never_accent_words.contains(&raw.to_ascii_lowercase())
     }
 
     #[must_use]
@@ -541,11 +565,12 @@ impl EnViEngine {
                 || !self.rendered.is_ascii()
                 || self.raw_ascii.len() >= self.rendered.len() + 2
                 || self.raw_ascii.eq_ignore_ascii_case("sorry");
-            if self.config.smart_restore
-                && may_restore
-                && (is_english_exception_word(&self.raw_ascii, &self.rendered)
-                    || (is_code_word_in_editor(&self.raw_ascii, &focus.app_id)
-                        && !self.line_has_vietnamese()))
+            if self.is_never_accent_word(&self.raw_ascii)
+                || (self.config.smart_restore
+                    && may_restore
+                    && (is_english_exception_word(&self.raw_ascii, &self.rendered)
+                        || (is_code_word_in_editor(&self.raw_ascii, &focus.app_id)
+                            && !self.line_has_vietnamese())))
             {
                 final_text = self.raw_ascii.clone();
             } else if self.config.smart_restore

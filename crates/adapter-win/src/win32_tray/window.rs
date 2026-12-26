@@ -119,6 +119,9 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                                 .iter()
                                 .any(|b| b.eq_ignore_ascii_case(&st.last_proc_name));
                             st.session.set_config(loaded.cfg);
+                            st.session
+                                .engine_mut()
+                                .set_never_accent_words(&loaded.never_accent_words);
                             apply_macros(&mut st.session, &loaded.macros);
                             update_tray_tip(st);
                         }
@@ -382,6 +385,9 @@ pub fn run() {
 
         let init_method = loaded.cfg.method;
         let mut init_session = WinSession::new(loaded.cfg.clone());
+        init_session
+            .engine_mut()
+            .set_never_accent_words(&loaded.never_accent_words);
         apply_macros(&mut init_session, &loaded.macros);
         HOST.with(|cell| {
             *cell.borrow_mut() = Some(HostState {
@@ -428,8 +434,8 @@ pub fn run() {
         spawn_rival_watch();
 
         install_hooks();
-        // Watchdog 1 giây (rút từ 3 giây) để nối lại hook ngay nếu Windows gỡ lúc máy quá tải.
-        SetTimer(ptr::null_mut(), 0, 1_000, Some(hook_watchdog));
+        // Watchdog 3 giây (cân bằng tiết kiệm pin laptop và tự nối lại hook nhanh nếu Windows gỡ).
+        SetTimer(ptr::null_mut(), 0, 3_000, Some(hook_watchdog));
         // EVENT_SYSTEM_FOREGROUND = 3; cờ 2 = bỏ qua cửa sổ của chính mình.
         let fg_hook = SetWinEventHook(3, 3, ptr::null_mut(), on_foreground_changed, 0, 0, 2);
 
