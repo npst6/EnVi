@@ -145,6 +145,9 @@ pub fn run(id: u16) {
             Item::RemoveHost(index) => {
                 change(|cfg| remove_at(&mut cfg.remote_hosts, index));
             }
+            Item::RemoveNeverWord(index) => {
+                change(|cfg| remove_at(&mut cfg.never_accent_words, index));
+            }
         }
     }
 }
@@ -161,6 +164,7 @@ pub fn enter() {
     let add = Field::ALL.into_iter().find(|f| f.id() == id);
     match add {
         Some(Field::Host) => act(Action::AddHost),
+        Some(Field::NeverWord) => act(Action::AddNeverWord),
         Some(Field::MacroKey | Field::MacroValue) => act(Action::AddMacro),
         None => run(id),
     }
@@ -330,6 +334,15 @@ fn act(action: Action) {
             } else {
                 change(|cfg| add_once(&mut cfg.remote_hosts, host));
                 state::clear_fields(&[Field::Host]);
+            }
+        }
+        Action::AddNeverWord => {
+            let word = state::read_field(Field::NeverWord);
+            if word.is_empty() {
+                toast(tr("Nhập từ trước", "Enter a word first"));
+            } else {
+                change(|cfg| add_once(&mut cfg.never_accent_words, word));
+                state::clear_fields(&[Field::NeverWord]);
             }
         }
         Action::Elevate => to_tray(TRAY_ELEVATE),

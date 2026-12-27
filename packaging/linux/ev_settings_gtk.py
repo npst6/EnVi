@@ -1,27 +1,19 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
 """Phần vẽ của cửa sổ Cài đặt Linux (GTK 3). Số đo và màu theo docs/guides/GIAO-DIEN.md."""
-
 from __future__ import annotations
-
 import pathlib
 import sys
-
 import gi  # type: ignore[import-not-found]
-
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402  # type: ignore[import-not-found]
-
 import ev_settings_data as data  # noqa: E402  # type: ignore[import-not-found]
-
 WIDTH, HEIGHT = 728, 500
 SIDEBAR_W = 188
 PAGE_MARGIN = 24
 # Một bề rộng thẻ cho mọi trang; trừ 1px vạch ngăn dọc để tổng đúng 728px.
 CARD_WIDTH = WIDTH - SIDEBAR_W - 1 - 2 * PAGE_MARGIN
-
-
 def stylesheet(dark: bool, motion: bool, accent_index: int = 0) -> str:
     c = {name: shades[1 if dark else 0] for name, shades in data.PALETTE.items()}
     c["accent"] = data.ACCENT_COLORS[accent_index % len(data.ACCENT_COLORS)][1 if dark else 0]
@@ -88,11 +80,8 @@ window.envi {{ background: {c['window']}; color: {c['text']}; }}
 .envi button.del {{ opacity: 0; }}
 .envi row:hover button.del, .envi row:selected button.del, .envi button.del:focus {{ opacity: 1; }}
 """
-
-
 class Theme:
     """Sáng / Tối theo máy (cổng XDG, rồi GNOME, rồi tên theme), đổi ngay khi máy đổi."""
-
     def __init__(self, changed) -> None:
         self.changed = changed
         self.settings = Gtk.Settings.get_default()
@@ -122,7 +111,6 @@ class Theme:
         if not self.high_contrast:
             # Theme lạ hay đè kích thước công tắc, nút; lấy Adwaita làm nền cho khớp số đo.
             self.settings.set_property("gtk-theme-name", "Adwaita")
-
     def _portal_signal(self, _proxy, _sender, signal: str, params) -> None:
         if (
             signal == "SettingChanged"
@@ -131,7 +119,6 @@ class Theme:
             and params[1] == "color-scheme"
         ):
             self.changed()
-
     def system_dark(self) -> bool:
         if self.portal is not None:
             try:
@@ -144,27 +131,20 @@ class Theme:
         if self.gnome is not None and self.gnome.get_string("color-scheme") == "prefer-dark":
             return True
         return self.prefer_dark or self.system_theme.lower().endswith("dark")
-
     def apply(self, mode: int, accent: int = 0) -> None:
         dark = self.system_dark() if mode == 0 else mode == 2
         self.settings.set_property("gtk-application-prefer-dark-theme", dark)
         self.provider.load_from_data(stylesheet(dark, self.motion, accent).encode("utf-8"))
-
-
 def styled(widget, *classes: str):
     for name in classes:
         widget.get_style_context().add_class(name)
     return widget
-
-
 def label(text: str, *classes: str, wrap: bool = True) -> Gtk.Label:
     widget = Gtk.Label(label=text, xalign=0)
     if wrap:
         widget.set_line_wrap(True)
         widget.set_max_width_chars(24)
     return styled(widget, *classes)
-
-
 def named(widget, name: str, description: str = ""):
     """Tên cho trình đọc màn hình."""
     accessible = widget.get_accessible()
@@ -172,8 +152,6 @@ def named(widget, name: str, description: str = ""):
     if description:
         accessible.set_description(description)
     return widget
-
-
 def tile(icon: str, color: str, big: bool = False) -> Gtk.Box:
     box = styled(Gtk.Box(), "tile", color, *(["big"] if big else []))
     image = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU)
@@ -182,15 +160,11 @@ def tile(icon: str, color: str, big: bool = False) -> Gtk.Box:
     box.set_valign(Gtk.Align.CENTER)
     box.set_halign(Gtk.Align.CENTER)
     return box
-
-
 def button(text: str, action, *classes: str) -> Gtk.Button:
     widget = styled(Gtk.Button(label=text), *classes)
     widget.set_valign(Gtk.Align.CENTER)
     widget.connect("clicked", lambda _w: action())
     return widget
-
-
 def item(left, title: str, subtitle: str | None, *controls) -> Gtk.EventBox:
     """Một hàng trong thẻ: cao 52 nếu có dòng phụ, 42 nếu không; lề trong 14."""
     row = styled(Gtk.EventBox(), "item")
@@ -213,21 +187,15 @@ def item(left, title: str, subtitle: str | None, *controls) -> Gtk.EventBox:
     row.connect("leave-notify-event", lambda w, e: e.detail != Gdk.NotifyType.INFERIOR
                 and w.unset_state_flags(Gtk.StateFlags.PRELIGHT))
     return row
-
-
 def separator() -> Gtk.Box:
     line = styled(Gtk.Box(margin_start=14, margin_end=14), "sep")
     line.set_size_request(-1, 1)
     return line
-
-
 def empty_card(full: bool = True) -> Gtk.Box:
     box = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "card")
     if full:
         box.set_size_request(CARD_WIDTH, -1)
     return box
-
-
 def card(rows: list, full: bool = True) -> Gtk.Box:
     box = empty_card(full=full)
     for index, row in enumerate(rows):
@@ -239,14 +207,10 @@ def card(rows: list, full: bool = True) -> Gtk.Box:
             styled(row, "last")
         box.pack_start(row, False, False, 0)
     return box
-
-
 def list_row(child, name: str, description: str = "") -> Gtk.ListBoxRow:
     row = Gtk.ListBoxRow()
     row.add(child)
     return named(row, name, description)
-
-
 def hint_row(text: str) -> Gtk.ListBoxRow:
     """Danh sách trống: thẻ co lại, chỉ còn một câu hướng dẫn."""
     hint = label(text, "second")
@@ -255,13 +219,9 @@ def hint_row(text: str) -> Gtk.ListBoxRow:
     row = Gtk.ListBoxRow(selectable=False, activatable=False)
     row.add(hint)
     return row
-
-
 def wm_class_of(app) -> str:
     startup = app.get_startup_wm_class() if hasattr(app, "get_startup_wm_class") else None
     return startup or (app.get_id() or "").removesuffix(".desktop")
-
-
 class SettingsWindow:
     def __init__(self, store: data.Store | None = None) -> None:
         self.store = store or data.Store()
@@ -278,22 +238,17 @@ class SettingsWindow:
             styled(self.window, "hc")
         self.apply_theme()
         self.build()
-
     def apply_theme(self) -> None:
         self.theme.apply(data.value_of(self.config, data.APPEARANCE), data.value_of(self.config, data.ACCENT))
-
     def t(self, pair: tuple[str, str]) -> str:
         return data.tr(pair, self.en)
-
     # ---- Khung ----
-
     def build(self) -> None:
         self.en = data.is_english(data.LANGUAGE_VALUES[data.value_of(self.config, data.LANGUAGE)])
         old = self.window.get_child()
         if old is not None:
             old.destroy()
         self.window.set_title(self.t(data.TEXT["title"]))
-
         root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         sidebar = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "side")
         sidebar.set_size_request(SIDEBAR_W, -1)
@@ -304,7 +259,6 @@ class SettingsWindow:
         brand_txt.pack_start(label(f"v{data.VERSION}", "sub", wrap=False), False, False, 0)
         brand.pack_start(brand_txt, False, False, 0)
         sidebar.pack_start(brand, False, False, 0)
-
         nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, margin_start=10, margin_end=10)
         self.tab_buttons = []
         self.stack = Gtk.Stack()
@@ -331,7 +285,6 @@ class SettingsWindow:
             # Chỉ dựng nội dung khi người dùng mở tới tab (tránh gọi Gio.AppInfo.get_all() gây trễ lúc mở cửa sổ).
             self.stack.add_named(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), key)
         sidebar.pack_start(nav, False, False, 0)
-
         root.pack_start(sidebar, False, False, 0)
         sep = styled(Gtk.Box(), "sep")
         sep.set_size_request(1, -1)
@@ -340,7 +293,6 @@ class SettingsWindow:
         self.window.add(root)
         root.show_all()
         self.show_page(self.page)
-
     def _scrolled(self, title: str | None, blocks: list) -> Gtk.ScrolledWindow:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=16, margin_bottom=18,
                        margin_start=PAGE_MARGIN, margin_end=PAGE_MARGIN)
@@ -353,7 +305,6 @@ class SettingsWindow:
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.add(page)
         return scroll
-
     def _group(self, title: str, body, actions: tuple = ()) -> Gtk.Box:
         group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         head = Gtk.Box(spacing=6)
@@ -363,7 +314,6 @@ class SettingsWindow:
         group.pack_start(head, False, False, 0)
         group.pack_start(body, False, False, 0)
         return group
-
     def show_page(self, index: int) -> None:
         self.page = index
         key = data.PAGES[index][0]
@@ -379,7 +329,6 @@ class SettingsWindow:
             if btn.get_active() != (i == index):
                 btn.set_active(i == index)
         self.stack.set_visible_child_name(key)
-
     def _key(self, _window, event) -> bool:
         ctrl = event.state & Gdk.ModifierType.CONTROL_MASK
         if event.keyval == Gdk.KEY_Escape or (ctrl and event.keyval in (Gdk.KEY_w, Gdk.KEY_W)):
@@ -389,7 +338,6 @@ class SettingsWindow:
             self.show_page(event.keyval - Gdk.KEY_1)
             return True
         return False
-
     def _app_icon(self, size: int):
         here = pathlib.Path(__file__).resolve().parent
         # Trong kho mã / đã cài (../lib/ev-ime -> ../share/icons).
@@ -403,9 +351,7 @@ class SettingsWindow:
             return Gtk.IconTheme.get_default().load_icon("input-keyboard", size, Gtk.IconLookupFlags.FORCE_SIZE)
         except GLib.Error:
             return None
-
     # ---- Ghi ----
-
     def apply(self, write) -> bool:
         """Đổi là có hiệu lực ngay: ghi tệp rồi báo bộ gõ. Ghi hỏng thì nói thật."""
         try:
@@ -415,17 +361,14 @@ class SettingsWindow:
             return False
         data.notify_engine()
         return True
-
     def message(self, text: str) -> None:
         dialog = Gtk.MessageDialog(transient_for=self.window, modal=True, message_type=Gtk.MessageType.INFO,
                                    buttons=Gtk.ButtonsType.OK, text=text)
         styled(dialog, "envi").run()
         dialog.destroy()
-
     def rebuild(self) -> None:
         # Hoãn lại: không phá widget ngay trong tín hiệu của chính nó.
         GLib.idle_add(lambda: self.build() and False)
-
     def _changed(self, row: data.Row, value) -> None:
         if value == data.value_of(self.config, row):
             return
@@ -434,9 +377,7 @@ class SettingsWindow:
             self.rebuild()
         elif row.key in ("appearanceMode", "accentColor"):
             self.apply_theme()
-
     # ---- Điều khiển ----
-
     def control(self, row: data.Row):
         current = data.value_of(self.config, row)
         if row.kind == "switch":
@@ -464,13 +405,10 @@ class SettingsWindow:
                 widget.pack_start(choice, True, True, 0)
         widget.set_halign(Gtk.Align.END)
         return named(widget, self.t(row.title), self.t(row.subtitle) if row.subtitle else "")
-
     def setting(self, row: data.Row, compact: bool = False) -> Gtk.EventBox:
         subtitle = None if compact else (self.t(row.subtitle) if row.subtitle else None)
         return item(None, self.t(row.title), subtitle, self.control(row))
-
     # ---- Trang ----
-
     def _typing(self) -> list:
         head = item(tile("input-keyboard-symbolic", "blue", big=True), self.t(data.ENABLED.title),
                     self.t(("Tự nhớ riêng cho từng ứng dụng", "Remembered for each app")),
@@ -485,7 +423,6 @@ class SettingsWindow:
         for title, rows in data.TYPING_GROUPS:
             blocks.append(self._group(self.t(title), card([self.setting(r) for r in rows])))
         return blocks
-
     def _macros(self) -> list:
         listing = Gtk.ListBox()
         entry_key = Gtk.Entry(placeholder_text=self.t(data.TEXT["shortcut"]), width_chars=14,
@@ -493,7 +430,6 @@ class SettingsWindow:
         entry_value = Gtk.Entry(placeholder_text=self.t(data.TEXT["replacement"]), valign=Gtk.Align.CENTER)
         named(entry_key, self.t(data.TEXT["shortcut"]))
         named(entry_value, self.t(data.TEXT["replacement"]))
-
         def fill() -> None:
             for child in listing.get_children():
                 child.destroy()
@@ -514,7 +450,6 @@ class SettingsWindow:
             if not macros:
                 listing.add(hint_row(self.t(data.TEXT["macro_empty"])))
             listing.show_all()
-
         def add() -> None:
             key, value = entry_key.get_text().strip(), entry_value.get_text().strip()
             if key and value and self.apply(lambda: data.add_macros(self.store, {key: value})):
@@ -522,13 +457,11 @@ class SettingsWindow:
                 entry_value.set_text("")
                 entry_key.grab_focus()
                 fill()
-
         def remove() -> None:
             row = listing.get_selected_row()
             key = getattr(row, "macro_key", None)
             if key is not None and self.apply(lambda: data.remove_macro(self.store, key)):
                 fill()
-
         def import_file() -> None:
             path = self._choose(Gtk.FileChooserAction.OPEN, data.TEXT["import"])
             if not path:
@@ -541,7 +474,6 @@ class SettingsWindow:
             elif self.apply(lambda: data.add_macros(self.store, incoming)):
                 fill()
                 self.message(self.t(data.TEXT["imported"]).format(len(incoming)))
-
         def export_file() -> None:
             path = self._choose(Gtk.FileChooserAction.SAVE, data.TEXT["export"])
             if not path:
@@ -550,13 +482,11 @@ class SettingsWindow:
                 pathlib.Path(path).write_text(data.format_macros(data.macros_of(self.config)), encoding="utf-8")
             except OSError:
                 self.message(self.t(data.TEXT["export_bad"]))
-
         def delete_key(_widget, event) -> bool:
             if event.keyval != Gdk.KEY_Delete:
                 return False
             remove()
             return True
-
         listing.connect("key-press-event", delete_key)
         entry_key.connect("activate", lambda _w: add())
         entry_value.connect("activate", lambda _w: add())
@@ -576,7 +506,6 @@ class SettingsWindow:
         )
         return [card([self.setting(data.MACRO_ENABLED), self.setting(data.MACRO_IN_ENGLISH)]),
                 self._group(self.t(data.TEXT["macro_list"]), holder, actions)]
-
     def _choose(self, action, title) -> str | None:
         dialog = Gtk.FileChooserNative.new(self.t(title), self.window, action, None, None)
         if action == Gtk.FileChooserAction.SAVE:
@@ -585,7 +514,6 @@ class SettingsWindow:
         path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.ACCEPT else None
         dialog.destroy()
         return path
-
     def _apps(self) -> list:
         installed = [a for a in Gio.AppInfo.get_all() if a.should_show()]
         by_token = {}
@@ -594,11 +522,9 @@ class SettingsWindow:
             for name in (wm_class_of(app), stem, stem.rsplit(".", 1)[-1]):
                 if name:
                     by_token.setdefault(data.app_token(name).lower(), app)
-
         def title_of(token: str) -> str:
             app = by_token.get(token.lower())
             return app.get_display_name() if app else token
-
         def icon_of(token: str) -> Gtk.Image:
             app = by_token.get(token.lower())
             icon = app.get_icon() if app else None
@@ -608,9 +534,7 @@ class SettingsWindow:
                 image = Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.LARGE_TOOLBAR)
             image.set_pixel_size(24)
             return image
-
         listing = Gtk.ListBox()
-
         def fill() -> None:
             for child in listing.get_children():
                 child.destroy()
@@ -629,24 +553,20 @@ class SettingsWindow:
             if not apps:
                 listing.add(hint_row(self.t(data.TEXT["apps_empty"])))
             listing.show_all()
-
         def remove(token: str) -> None:
             if self.apply(lambda: data.set_bypass(self.store, token, False)):
                 # Nút đang bấm nằm trong hàng sắp xóa: đợi tín hiệu xong rồi mới vẽ lại.
                 GLib.idle_add(lambda: fill() and False)
-
         def add() -> None:
             token = picker.get_active_id()
             if token and self.apply(lambda: data.set_bypass(self.store, token, True)):
                 fill()
-
         def delete_key(_widget, event) -> bool:
             token = getattr(listing.get_selected_row(), "token", None)
             if event.keyval != Gdk.KEY_Delete or not token:
                 return False
             remove(token)
             return True
-
         running = data.running_apps()
         if running:
             source, choices = data.TEXT["apps_open"], running
@@ -672,24 +592,40 @@ class SettingsWindow:
         blocks = [label(self.t(data.TEXT["apps_intro"]), "second"), holder]
         if data.detection_limited():
             blocks.append(label(self.t(data.TEXT["apps_limited"]), "sub"))
+        nw_list, nw_entry = Gtk.ListBox(), Gtk.Entry(placeholder_text=self.t(data.TEXT["never_hint"]))
+        def fill_nw() -> None:
+            for c in nw_list.get_children(): c.destroy()
+            words = data.never_accent_of(self.config)
+            for w in words:
+                b = Gtk.Box(spacing=10, margin_start=14, margin_end=14); b.set_size_request(-1, 38)
+                b.pack_start(label(w), True, True, 0)
+                b.pack_end(button(self.t(data.TEXT["delete"]), lambda x=w: self.apply(lambda: data.set_never_accent(self.store, x, False)) and GLib.idle_add(lambda: fill_nw() and False), "del"), False, False, 0)
+                r = Gtk.ListBoxRow(); r.add(b); nw_list.add(r)
+            if not words: nw_list.add(hint_row(self.t(data.TEXT["never_empty"])))
+            nw_list.show_all()
+        def add_nw(_w=None) -> None:
+            if nw_entry.get_text().strip() and self.apply(lambda: data.set_never_accent(self.store, nw_entry.get_text(), True)):
+                nw_entry.set_text(""); fill_nw()
+        nw_entry.connect("activate", add_nw); fill_nw()
+        nw_add = Gtk.Box(spacing=8, margin_start=14, margin_end=14); nw_add.set_size_request(-1, 42)
+        nw_add.pack_start(nw_entry, True, True, 0); nw_add.pack_start(button(self.t(data.TEXT["add"]), add_nw, "primary"), False, False, 0)
+        nw_card = empty_card()
+        for w in (nw_list, separator(), nw_add): nw_card.pack_start(w, False, False, 0)
+        blocks.append(self._group(self.t(data.TEXT["never_title"]), nw_card))
         return blocks
-
     def _open(self, url: str) -> None:
         try:
             Gtk.show_uri_on_window(self.window, url, Gdk.CURRENT_TIME)
         except GLib.Error:
             self.message(url)
-
     def _link(self, title, subtitle, action, url: str, style: str = "") -> Gtk.EventBox:
         return item(None, self.t(title), self.t(subtitle), button(self.t(action), lambda: self._open(url), style))
-
     def _system(self) -> list:
         text = data.TEXT
         return [
             card([self.setting(data.APPEARANCE), self.setting(data.ACCENT), self.setting(data.LANGUAGE)]),
             card([self.setting(data.AUTO_UPDATE), self._link(text["updates"], text["updates_sub"], text["check"], data.RELEASES_URL, "primary")]),
         ]
-
     def _about(self) -> list:
         head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=24)
         head.pack_start(Gtk.Image.new_from_pixbuf(self._app_icon(96)), False, False, 0)
@@ -706,8 +642,6 @@ class SettingsWindow:
         updates = self._link(text["updates"], text["updates_sub"], text["check"], data.RELEASES_URL, "primary")
         report = self._link(text["report"], text["report_sub"], text["report_btn"], data.ISSUES_URL)
         return [head, card([updates, report])]
-
-
 def run() -> int:
     if not Gtk.init_check(sys.argv)[0]:
         sys.stderr.write("EnVi: không mở được màn hình / cannot open display.\n")
@@ -718,22 +652,15 @@ def run() -> int:
     app.window.show_all()
     Gtk.main()
     return 0
-
-
 # ---- Chụp ảnh nghiệm thu (CI chạy dưới xvfb) ----
-
 DEMO = {
     "macros": {"vn": "Việt Nam", "dc": "Số 1 đường Ví Dụ, phường Mẫu", "kg": "Trân trọng kính chào"},
     "bypassApps": ["ung-dung-thu", "trinh-soan-ma"],
 }
-
-
 def _settle(milliseconds: int) -> None:
     loop = GLib.MainLoop()
     GLib.timeout_add(milliseconds, lambda: loop.quit() and False)
     loop.run()
-
-
 def _colors(pixbuf) -> int:
     """Số màu khác nhau trên lưới điểm mẫu; ảnh trống chỉ có một hai màu."""
     pixels, stride, channels = pixbuf.get_pixels(), pixbuf.get_rowstride(), pixbuf.get_n_channels()
@@ -742,8 +669,6 @@ def _colors(pixbuf) -> int:
         for y in range(0, pixbuf.get_height(), 4)
         for x in range(0, pixbuf.get_width(), 4)
     })
-
-
 def screenshot(folder: pathlib.Path) -> int:
     store = data.Store()
     # Chụp ảnh ghi đè cài đặt: chỉ chạy khi HOME là thư mục tạm còn trống.

@@ -170,6 +170,11 @@ fn auto_learn_never_accent_after_three_explicit_reverts() {
         "phải tự học 'tuns' sau 3 lần hoàn tác dấu"
     );
     assert!(engine.learned_never_accent_words().contains("tuns"));
+    assert_eq!(
+        engine.take_newly_learned_never_accent(),
+        vec!["tuns".to_owned()]
+    );
+    assert!(engine.take_newly_learned_never_accent().is_empty());
 }
 
 #[test]

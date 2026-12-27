@@ -358,6 +358,7 @@ fn control_numbers_map_back_and_keep_the_ones_scripts_use() {
             Item::Macro(index),
             Item::RemoveApp(index),
             Item::RemoveHost(index),
+            Item::RemoveNeverWord(index),
         ] {
             assert_eq!(Item::from_id(item.id()), Some(item));
             assert!(all.insert(item.id()));

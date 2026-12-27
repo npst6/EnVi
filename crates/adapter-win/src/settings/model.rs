@@ -358,6 +358,7 @@ pub enum Action {
     AddMacro,
     AddApp,
     AddHost,
+    AddNeverWord,
     Elevate,
     CheckUpdates,
     ToTcvn3,
@@ -367,13 +368,14 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::ImportMacros,
         Self::ExportMacros,
         Self::DeleteMacro,
         Self::AddMacro,
         Self::AddApp,
         Self::AddHost,
+        Self::AddNeverWord,
         Self::Elevate,
         Self::CheckUpdates,
         Self::ToTcvn3,
@@ -395,7 +397,9 @@ impl Action {
             Self::ImportMacros => text("Nhập…", "Import…"),
             Self::ExportMacros => text("Xuất…", "Export…"),
             Self::DeleteMacro => text("Xóa", "Delete"),
-            Self::AddMacro | Self::AddApp | Self::AddHost => text("Thêm", "Add"),
+            Self::AddMacro | Self::AddApp | Self::AddHost | Self::AddNeverWord => {
+                text("Thêm", "Add")
+            }
             Self::Elevate => text("Mở lại với quyền này…", "Restart as Admin…"),
             Self::CheckUpdates => text("Cập nhật", "Update"),
             Self::ToTcvn3 => text("Uni → TCVN3", "Uni → TCVN3"),
@@ -409,7 +413,7 @@ impl Action {
     pub const fn is_primary(self) -> bool {
         matches!(
             self,
-            Self::AddMacro | Self::AddApp | Self::AddHost | Self::CheckUpdates
+            Self::AddMacro | Self::AddApp | Self::AddHost | Self::AddNeverWord | Self::CheckUpdates
         )
     }
 }
@@ -420,10 +424,16 @@ pub enum Field {
     MacroKey,
     MacroValue,
     Host,
+    NeverWord,
 }
 
 impl Field {
-    pub const ALL: [Self; 3] = [Self::MacroKey, Self::MacroValue, Self::Host];
+    pub const ALL: [Self; 4] = [
+        Self::MacroKey,
+        Self::MacroValue,
+        Self::Host,
+        Self::NeverWord,
+    ];
 
     pub const fn id(self) -> u16 {
         2060 + self as u16
@@ -440,6 +450,7 @@ impl Field {
                 "Tên máy (vd: MAY-VAN-PHONG)",
                 "Computer name (e.g. OFFICE-PC)",
             ),
+            Self::NeverWord => text("Từ giữ nguyên (vd: EnVi)", "Keep literal (e.g. EnVi)"),
         }
     }
 }
@@ -454,6 +465,7 @@ pub enum Item {
     Macro(usize),
     RemoveApp(usize),
     RemoveHost(usize),
+    RemoveNeverWord(usize),
 }
 
 impl Item {
@@ -462,6 +474,7 @@ impl Item {
             Self::Macro(i) => (3000, i),
             Self::RemoveApp(i) => (4000, i),
             Self::RemoveHost(i) => (5000, i),
+            Self::RemoveNeverWord(i) => (6000, i),
         };
         base + index as u16
     }
@@ -475,6 +488,7 @@ impl Item {
             3 => Some(Self::Macro(index)),
             4 => Some(Self::RemoveApp(index)),
             5 => Some(Self::RemoveHost(index)),
+            6 => Some(Self::RemoveNeverWord(index)),
             _ => None,
         }
     }

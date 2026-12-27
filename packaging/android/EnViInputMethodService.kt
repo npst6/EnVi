@@ -35,11 +35,18 @@ class EnViInputMethodService : InputMethodService() {
     private var shifted: Boolean = false
     private var symbolMode: Boolean = false
     private var vietnameseEnabled: Boolean = true
+    private var inputMethod: Int = 0 // 0=Telex, 1=VNI, 2=VIQR
     private val letterButtons = mutableListOf<Button>()
+
+    private fun methodTag(): String = when (inputMethod) {
+        1 -> "VNI"
+        2 -> "VIQR"
+        else -> "Telex"
+    }
 
     private fun alphaRows(): List<List<String>> {
         val ve = if (vietnameseEnabled) "V" else "E"
-        val spaceLabel = if (vietnameseEnabled) "EnVi · Tiếng Việt" else "EnVi · English"
+        val spaceLabel = if (vietnameseEnabled) "EnVi · ${methodTag()}" else "EnVi · English"
         return listOf(
             listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
             listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
@@ -50,7 +57,7 @@ class EnViInputMethodService : InputMethodService() {
 
     private fun symbolRows(): List<List<String>> {
         val ve = if (vietnameseEnabled) "V" else "E"
-        val spaceLabel = if (vietnameseEnabled) "EnVi · Tiếng Việt" else "EnVi · English"
+        val spaceLabel = if (vietnameseEnabled) "EnVi · ${methodTag()}" else "EnVi · English"
         return listOf(
             listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
             listOf("-", "/", ":", ";", "(", ")", "@", "&", "\"", "?"),
@@ -101,6 +108,16 @@ class EnViInputMethodService : InputMethodService() {
                     setOnClickListener {
                         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onKeyLabelClicked(text.toString())
+                    }
+                    if (label == "V" || label == "E") {
+                        setOnLongClickListener {
+                            inputMethod = (inputMethod + 1) % 3
+                            if (handle != 0L) EnViNativeBridge.nativeFree(handle)
+                            handle = EnViNativeBridge.nativeNew(platform = 0, method = inputMethod, modernTone = 1)
+                            EnViNativeBridge.nativeFieldChanged(handle, !vietnameseEnabled)
+                            setInputView(onCreateInputView())
+                            true
+                        }
                     }
                 }
                 if (label.length == 1 && label[0].isLetter()) {
@@ -173,9 +190,10 @@ class EnViInputMethodService : InputMethodService() {
                 setInputView(onCreateInputView())
             }
             "⌫" -> handleSoftKey(keyKind = 1, codePoint = 0)
-            "EnVi · Tiếng Việt" -> handleSoftKey(keyKind = 2, codePoint = ' '.code)
             "⏎" -> handleSoftKey(keyKind = 3, codePoint = '\n'.code)
-            else -> {
+            else -> if (label.startsWith("EnVi ·")) {
+                handleSoftKey(keyKind = 2, codePoint = ' '.code)
+            } else {
                 val ch = if (shifted) label.uppercase() else label.lowercase()
                 if (shifted) {
                     shifted = false

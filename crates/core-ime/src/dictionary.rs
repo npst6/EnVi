@@ -25,6 +25,7 @@ pub struct BoundedDictionary {
     used_bytes: usize,
     max_bytes: usize,
     tz_offset_secs: i32,
+    now_unix_secs: Option<u64>,
 }
 
 impl BoundedDictionary {
@@ -36,12 +37,18 @@ impl BoundedDictionary {
             used_bytes: 0,
             max_bytes,
             tz_offset_secs: 7 * 3600,
+            now_unix_secs: None,
         }
     }
 
     /// Đặt độ lệch múi giờ cục bộ (tính bằng giây so với UTC, mặc định UTC+7) cho `{date}`/`{time}`.
     pub const fn set_tz_offset_secs(&mut self, offset_secs: i32) {
         self.tz_offset_secs = offset_secs;
+    }
+
+    /// Đặt thời gian Unix (giây) từ bên ngoài (dùng cho WASM/trình duyệt nơi không có `SystemTime::now()`).
+    pub const fn set_now_unix_secs(&mut self, unix_secs: u64) {
+        self.now_unix_secs = Some(unix_secs);
     }
 
     /// Chi phí bộ nhớ ước tính thêm cho mỗi nút trong `BTreeMap`.
@@ -127,8 +134,10 @@ impl BoundedDictionary {
         };
         // Tách `{cursor}` và mở rộng biến động TRƯỚC khi đổi chữ hoa để không phá `{date}`/`{cursor}`.
         let (raw_before, raw_after) = split_cursor_parts(val);
-        let mut before = expand_dynamic_tokens(&raw_before, self.tz_offset_secs);
-        let mut after = raw_after.map(|s| expand_dynamic_tokens(&s, self.tz_offset_secs));
+        let mut before =
+            expand_dynamic_tokens(&raw_before, self.tz_offset_secs, self.now_unix_secs);
+        let mut after =
+            raw_after.map(|s| expand_dynamic_tokens(&s, self.tz_offset_secs, self.now_unix_secs));
         if all_upper {
             before = vn_to_upper(&before);
             if let Some(ref mut a) = after {
@@ -217,11 +226,11 @@ fn capitalize_first(val: &str) -> String {
 
 /// Mở rộng các biến gõ tắt động `{date}`, `{iso_date}`, `{time}`, `{datetime}` (0 crate ngoài).
 /// Chi phí bằng 0 cho mọi từ gõ tắt tĩnh không chứa dấu `{`.
-fn expand_dynamic_tokens(text: &str, tz_offset_secs: i32) -> String {
+fn expand_dynamic_tokens(text: &str, tz_offset_secs: i32, now_override: Option<u64>) -> String {
     if !text.contains('{') {
         return text.to_owned();
     }
-    let Some((y, m, d, hh, mm)) = current_local_ymd_hm(tz_offset_secs) else {
+    let Some((y, m, d, hh, mm)) = current_local_ymd_hm(tz_offset_secs, now_override) else {
         return text.to_owned();
     };
     let date = format!("{d:02}/{m:02}/{y:04}");
@@ -243,14 +252,11 @@ fn split_cursor_parts(text: &str) -> (String, Option<String>) {
     (before.to_owned(), Some(after.replace(MARKER, "")))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn current_local_ymd_hm(tz_offset_secs: i32) -> Option<(i64, u32, u32, u32, u32)> {
+fn unix_secs_to_ymd_hm(utc_secs: u64, tz_offset_secs: i32) -> (i64, u32, u32, u32, u32) {
     // Dùng thuật toán Howard Hinnant không cần crate `chrono`.
-    let utc = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_secs() as i64;
-    let secs = utc.saturating_add(i64::from(tz_offset_secs)).max(0) as u64;
+    let secs = (utc_secs as i64)
+        .saturating_add(i64::from(tz_offset_secs))
+        .max(0) as u64;
     let days = (secs / 86_400) as i64;
     let rem = (secs % 86_400) as u32;
     let hh = rem / 3_600;
@@ -265,10 +271,28 @@ fn current_local_ymd_hm(tz_offset_secs: i32) -> Option<(i64, u32, u32, u32, u32)
     let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
     let m = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
     let year = y + i64::from(m <= 2);
-    Some((year, m, d, hh, mm))
+    (year, m, d, hh, mm)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn current_local_ymd_hm(
+    tz_offset_secs: i32,
+    now_override: Option<u64>,
+) -> Option<(i64, u32, u32, u32, u32)> {
+    let utc = match now_override {
+        Some(s) => s,
+        None => std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_secs(),
+    };
+    Some(unix_secs_to_ymd_hm(utc, tz_offset_secs))
 }
 
 #[cfg(target_arch = "wasm32")]
-const fn current_local_ymd_hm(_tz_offset_secs: i32) -> Option<(i64, u32, u32, u32, u32)> {
-    None
+fn current_local_ymd_hm(
+    tz_offset_secs: i32,
+    now_override: Option<u64>,
+) -> Option<(i64, u32, u32, u32, u32)> {
+    now_override.map(|utc| unix_secs_to_ymd_hm(utc, tz_offset_secs))
 }

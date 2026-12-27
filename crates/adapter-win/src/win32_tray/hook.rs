@@ -468,6 +468,30 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                 }
             }
             let directive = st.session.handle_key(&ev);
+            let learned = st.session.engine_mut().take_newly_learned_never_accent();
+            if !learned.is_empty() {
+                if let Some(path) = win_config_path() {
+                    let _ = std::thread::Builder::new()
+                        .name("envi-learn-save".to_owned())
+                        .spawn(move || {
+                            let mut cfg = win32_secret::load(&path);
+                            let mut changed = false;
+                            for w in learned {
+                                if !cfg
+                                    .never_accent_words
+                                    .iter()
+                                    .any(|e| e.eq_ignore_ascii_case(&w))
+                                {
+                                    cfg.never_accent_words.push(w);
+                                    changed = true;
+                                }
+                            }
+                            if changed {
+                                let _ = win32_secret::save(&path, &cfg);
+                            }
+                        });
+                }
+            }
             let probe_web_sel = st.last_fg_is_browser
                 && !st.last_fg_remote
                 && uni_char.is_some_and(char::is_alphanumeric);

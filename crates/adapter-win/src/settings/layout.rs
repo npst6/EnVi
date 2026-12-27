@@ -563,6 +563,11 @@ impl Builder<'_> {
                 self.text(rect, name, Font::Body, Tone::Main, Align::Left);
                 self.remove(row, Item::RemoveHost(*index), name);
             }
+            Line::NeverWord { index, name } => {
+                let rect = Rect::new(x, row.y, end - 34.0 - x, row.h);
+                self.text(rect, name, Font::Body, Tone::Main, Align::Left);
+                self.remove(row, Item::RemoveNeverWord(*index), name);
+            }
             Line::Hint(hint) => {
                 let rect = Rect::new(x, row.y, end - x, row.h);
                 self.text(rect, hint, Font::Body, Tone::Muted, Align::Left);

@@ -322,7 +322,9 @@ impl EnViEngine {
         let count = self.revert_counts.entry(lower.clone()).or_insert(0);
         *count = count.saturating_add(1);
         if *count >= AUTO_LEARN_THRESHOLD && self.learned_never_accent.len() < MAX_LEARNED_WORDS {
-            self.learned_never_accent.insert(lower.clone());
+            if self.learned_never_accent.insert(lower.clone()) {
+                self.newly_learned.push(lower.clone());
+            }
             self.revert_counts.remove(&lower);
         }
     }
@@ -331,6 +333,11 @@ impl EnViEngine {
     #[must_use]
     pub fn learned_never_accent_words(&self) -> &std::collections::BTreeSet<String> {
         &self.learned_never_accent
+    }
+
+    /// Lấy và xóa danh sách từ vừa mới tự học để tầng OS lưu bền vào `config.json`.
+    pub fn take_newly_learned_never_accent(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.newly_learned)
     }
 
     /// Dòng đang gõ đã có chữ Việt: đang chat / ghi chú chứ không phải viết code.

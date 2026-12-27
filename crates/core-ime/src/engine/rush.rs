@@ -231,6 +231,7 @@ impl EnViEngine {
             never_accent_words: BTreeSet::new(),
             revert_counts: BTreeMap::new(),
             learned_never_accent: BTreeSet::new(),
+            newly_learned: Vec::new(),
             dictionary: BoundedDictionary::new(0),
             diagnostics: RedactedRingBuffer::new(),
             pending_cursor_left: 0,

@@ -119,6 +119,8 @@ pub struct EnViEngine {
     revert_counts: BTreeMap<String, u8>,
     /// Các từ đã tự học không bỏ dấu trong phiên (tối đa 500 từ, 100% cục bộ).
     learned_never_accent: BTreeSet<String>,
+    /// Hàng đợi từ mới tự học để tầng OS lưu bền vào `neverAccentWords` trong `config.json`.
+    newly_learned: Vec<String>,
     dictionary: BoundedDictionary,
     diagnostics: RedactedRingBuffer<128>,
     /// Số ký tự cần lùi con trỏ sang trái sau khi vừa bung gõ tắt có thẻ `{cursor}`.
@@ -147,6 +149,7 @@ impl EnViEngine {
             never_accent_words: BTreeSet::new(),
             revert_counts: BTreeMap::new(),
             learned_never_accent: BTreeSet::new(),
+            newly_learned: Vec::new(),
             dictionary: BoundedDictionary::new(max_dict),
             diagnostics: RedactedRingBuffer::new(),
             pending_cursor_left: 0,

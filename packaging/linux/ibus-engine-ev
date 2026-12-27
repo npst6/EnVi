@@ -2,9 +2,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
 """Cầu nối bộ gõ IBus chuyển tiếp phím bấm sang `ev-ime-daemon` chạy offline."""
-
 from __future__ import annotations
-
 import json
 import os
 import select
@@ -14,8 +12,6 @@ import subprocess
 import sys
 import threading
 import time
-
-
 def resolve_daemon_bin() -> str:
     found = shutil.which("ev-ime-daemon")
     if found:
@@ -28,8 +24,6 @@ def resolve_daemon_bin() -> str:
         if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
     return "ev-ime-daemon"
-
-
 def spawn_daemon() -> subprocess.Popen[str]:
     return subprocess.Popen(
         [resolve_daemon_bin()],
@@ -38,11 +32,8 @@ def spawn_daemon() -> subprocess.Popen[str]:
         text=True,
         bufsize=1,
     )
-
-
 # Máy quá tải thì bộ lõi trả lời chậm chứ không hỏng. Trước đây chờ 50 ms rồi tắt nó, chữ ra thô.
 ANSWER_TIMEOUT_S = 0.6
-
 REMOTE_MARKERS = (
     "remmina",
     "xfreerdp",
@@ -60,8 +51,6 @@ REMOTE_MARKERS = (
     "remotedesktop.google.com",
     "máy tính từ xa của chrome",
 )
-
-
 REMOTE_URL_MARKERS = (
     "remotedesktop.google.com",
     "guacamole",
@@ -73,8 +62,6 @@ REMOTE_URL_MARKERS = (
     "ultraviewer",
     "meshcentral",
 )
-
-
 def is_remote_url(url: str) -> bool:
     """Kiểm tra URL trình duyệt (đọc từ AT-SPI) có phải phiên điều khiển máy từ xa không."""
     low = (url or "").strip().lower()
@@ -82,17 +69,13 @@ def is_remote_url(url: str) -> bool:
         return False
     host = low.split("://", 1)[1].split("/", 1)[0].split("?", 1)[0]
     return any(marker in host or marker in low for marker in REMOTE_URL_MARKERS)
-
-
 def read_atspi_context() -> tuple[str, str]:
     """Đọc tên ứng dụng và địa chỉ trang (URL) đang chọn qua AT-SPI trên Linux (GNOME/KDE Wayland & X11).
     Trả về `(app_name, url_or_empty)`; tự trả rỗng nếu máy không bật AT-SPI."""
     try:
         import gi  # type: ignore[import-not-found]
-
         gi.require_version("Atspi", "2.0")
         from gi.repository import Atspi  # type: ignore[import-not-found]
-
         # Giới hạn cứng 50 ms cho mỗi lời gọi D-Bus AT-SPI để app treo không thể làm đứng luồng.
         if hasattr(Atspi, "set_timeout"):
             Atspi.set_timeout(50, 50)
@@ -136,8 +119,6 @@ def read_atspi_context() -> tuple[str, str]:
     except Exception:
         return ("", "")
     return ("", "")
-
-
 def extract_word_before_caret(text: str, cursor_pos: int, anchor_pos: int) -> str:
     """Tách từ chữ cái ngay sát trước con trỏ từ chuỗi surrounding-text.
     Trả rỗng nếu đang bôi đen (`cursor_pos != anchor_pos`) hoặc con trỏ không đứng sát chữ cái."""
@@ -150,8 +131,6 @@ def extract_word_before_caret(text: str, cursor_pos: int, anchor_pos: int) -> st
         start -= 1
     word = prefix[start:end]
     return word if 1 <= len(word) <= 64 else ""
-
-
 def load_toggle_hotkey() -> str:
     """Đọc phím tắt chuyển V/E từ `~/.config/ev/config.json` (mặc định `ctrl+shift`)."""
     cfg_path = os.path.expanduser("~/.config/ev/config.json")
@@ -162,8 +141,6 @@ def load_toggle_hotkey() -> str:
         return val or "ctrl+shift"
     except Exception:
         return "ctrl+shift"
-
-
 def matches_toggle_hotkey(hotkey: str, key_ascii: str, ctrl: bool, alt: bool, shift: bool) -> bool:
     """Kiểm tra tổ hợp phím đang bấm có khớp phím tắt chuyển V/E đã cấu hình trên Linux không."""
     k = key_ascii.lower()
@@ -177,12 +154,8 @@ def matches_toggle_hotkey(hotkey: str, key_ascii: str, ctrl: bool, alt: bool, sh
     if hk in ("ctrl+alt+e", "ctrl+opt+e"):
         return ctrl and alt and not shift and k == "e"
     return False
-
-
 _REMOTE_CACHE_TS = 0.0
 _REMOTE_CACHE_VAL: tuple[str, bool] = ("ibus", False)
-
-
 def window_class(tool: str, output: str) -> str:
     """Tên lớp cửa sổ, cùng dạng với `bypassApps` do Cài đặt ghi (xem ev_settings_data.app_token)."""
     name = ""
@@ -199,8 +172,6 @@ def window_class(tool: str, output: str) -> str:
         name = output
     # Giao thức với bộ lõi ngăn cách bằng dấu cách nên tên không được chứa khoảng trắng.
     return "-".join(name.split()) or "ibus"
-
-
 def detect_linux_remote_session() -> tuple[str, bool]:
     """Dò nhanh (<5 ms, lưu đệm 50 ms) cửa sổ đang mở trên Hyprland, Sway, X11/XWayland và KDE Wayland.
     Trả về `(app_token, is_remote)`."""
@@ -236,7 +207,6 @@ def detect_linux_remote_session() -> tuple[str, bool]:
                         if found:
                             return found
                     return {}
-
                 node = _find_focused(json.loads(res.stdout))
                 app_id = node.get("app_id") or (node.get("window_properties") or {}).get("class")
                 token = window_class("sway", str(app_id or ""))
@@ -294,31 +264,21 @@ def detect_linux_remote_session() -> tuple[str, bool]:
     _REMOTE_CACHE_TS = now
     _REMOTE_CACHE_VAL = result
     return result
-
-
 class HeldKey:
     """Bỏ nhịp lặp do giữ phím lỡ tay; cùng luật với crates/core-ime/src/held_key.rs."""
-
     DELIBERATE_HOLD_S = 0.7
-
     def __init__(self) -> None:
         self._key = 0
         self._since = 0.0
-
     def release(self, key: int) -> None:
         if key == self._key:
             self._key = 0
-
     def is_slip(self, key: int, now: float) -> bool:
         if key == self._key:
             return now - self._since < self.DELIBERATE_HOLD_S
         self._key, self._since = key, now
         return False
-
-
 BURST_COMMIT_WINDOW_S = 0.08
-
-
 def should_commit_after_burst(
     last_commit_ts: float,
     now: float,
@@ -332,8 +292,6 @@ def should_commit_after_burst(
     if is_password or is_remote or ch != " ":
         return False
     return last_commit_ts > 0.0 and 0.0 <= (now - last_commit_ts) < BURST_COMMIT_WINDOW_S
-
-
 def run_self_test() -> None:
     held = HeldKey()
     assert [held.is_slip(5, t) for t in (1.0, 1.25, 1.8)] == [False, True, False]
@@ -343,7 +301,6 @@ def run_self_test() -> None:
     assert not should_commit_after_burst(10.0, 10.12, " ", False, False)
     assert not should_commit_after_burst(10.0, 10.01, " ", True, False)
     assert not should_commit_after_burst(10.0, 10.01, " ", False, True)
-
     # "Luôn gõ tiếng Anh" so tên lớp cửa sổ: trước đây bộ gõ luôn gửi "ibus" nên danh sách vô tác dụng.
     xprop = 'WM_CLASS(STRING) = "code", "Ung Dung"\nWM_NAME(STRING) = "a"'
     assert window_class("xprop", xprop) == "Ung-Dung"
@@ -358,7 +315,6 @@ def run_self_test() -> None:
     assert extract_word_before_caret("xin chao ban", 8, 8) == "chao"
     assert extract_word_before_caret("xin chao ban", 8, 4) == ""
     assert extract_word_before_caret("xin chao ", 9, 9) == ""
-
     proc = spawn_daemon()
     assert proc.stdin and proc.stdout
     for cmd in [
@@ -381,23 +337,17 @@ def run_self_test() -> None:
     assert "COMMIT|việt " in out, f"Unexpected daemon output: {out}"
     assert "\nPASS\n" in out or out.endswith("PASS\n"), f"Expected remote PassThrough in daemon output: {out}"
     print("ibus-engine-ev self-test: PASS")
-
-
 def run_ibus_engine() -> None:
     try:
         import gi  # type: ignore[import-not-found]
-
         gi.require_version("IBus", "1.0")
         from gi.repository import GLib, GObject, IBus  # type: ignore[import-not-found]
     except Exception as exc:
         sys.stderr.write(f"EnVi IBus bridge requires python3-gi and gir1.2-ibus-1.0: {exc}\n")
         sys.exit(1)
-
     active_engines: list["EnViIBusEngine"] = []
-
     class EnViIBusEngine(IBus.Engine):
         __gtype_name__ = "EnViIBusEngine"
-
         def __init__(self) -> None:
             super().__init__()
             self._proc: subprocess.Popen[str] | None = None
@@ -415,11 +365,9 @@ def run_ibus_engine() -> None:
             self._held = HeldKey()
             self._ensure_daemon()
             active_engines.append(self)
-
         def _ensure_daemon(self) -> None:
             if self._proc is None or self._proc.poll() is not None:
                 self._proc = spawn_daemon()
-
         def _send(self, line: str) -> str:
             self._ensure_daemon()
             if not self._proc or not self._proc.stdin or not self._proc.stdout:
@@ -438,7 +386,6 @@ def run_ibus_engine() -> None:
                 return answer.rstrip("\r\n") if answer else self._lost_daemon()
             except Exception:
                 return self._lost_daemon()
-
         def _reap_daemon(self) -> None:
             """Dọn gọn tiến trình con và đóng ống dẫn để không rò tiến trình ma (zombie) hay FD."""
             proc = self._proc
@@ -461,7 +408,6 @@ def run_ibus_engine() -> None:
                         stream.close()
                     except Exception:
                         pass
-
         def _lost_daemon(self) -> str:
             """Bộ lõi mất thì từ đang gõ chỉ còn ở đây: chốt ra màn hình rồi mới cho phím đi thẳng."""
             self._reap_daemon()
@@ -469,17 +415,14 @@ def run_ibus_engine() -> None:
                 self.commit_text(IBus.Text.new_from_string(self._preedit))
                 self._clear_preedit()
             return "PASS"
-
         def reload_config(self) -> None:
             self._toggle_hotkey = load_toggle_hotkey()
             self._send("RELOAD")
             self._send(f"TZ {int(time.localtime().tm_gmtoff)}")
-
         def _clear_preedit(self) -> None:
             if self._preedit:
                 self._preedit = ""
                 self.hide_preedit_text()
-
         def do_focus_in(self) -> None:
             self._clear_preedit()
             self._ctrl_shift_armed = False
@@ -514,17 +457,14 @@ def run_ibus_engine() -> None:
                     return False
                 GLib.idle_add(_apply_on_main)
             threading.Thread(target=_probe_bg, name="envi-atspi-probe", daemon=True).start()
-
         def do_set_content_type(self, purpose: int, _hints: int) -> None:
             is_pw = purpose in (IBus.InputPurpose.PASSWORD, IBus.InputPurpose.PIN)
             self._is_password = is_pw
             self._clear_preedit()
             self._send(f"FOCUS {self._app_token} {1 if is_pw else 0} {1 if self._is_remote else 0}")
-
         def do_set_surrounding_text(self, text: object, cursor_pos: int, anchor_pos: int) -> None:
             IBus.Engine.do_set_surrounding_text(self, text, cursor_pos, anchor_pos)
             self._surrounding_fresh = True
-
         def _try_recall_surrounding_word(self) -> bool:
             """Kéo từ đứng ngay trước con trỏ vào preedit khi ứng dụng hỗ trợ `SURROUNDING_TEXT`
             (tuyệt đối bỏ qua ô mật khẩu và phiên điều khiển từ xa)."""
@@ -548,7 +488,6 @@ def run_ibus_engine() -> None:
                 return True
             except Exception:
                 return False
-
         def do_focus_out(self) -> None:
             # Chốt chữ đang gõ dở trước khi mất tiêu điểm để click sang ô khác không mất chữ.
             if self._preedit:
@@ -560,13 +499,11 @@ def run_ibus_engine() -> None:
             self._ctrl_shift_armed = False
             self._focus_gen += 1
             self._send("RESET")
-
         def do_reset(self) -> None:
             self._clear_preedit()
             self._last_commit_ts = 0.0
             self._ctrl_shift_armed = False
             self._send("RESET")
-
         def do_disable(self) -> None:
             if self._preedit:
                 self.commit_text(IBus.Text.new_from_string(self._preedit))
@@ -576,13 +513,11 @@ def run_ibus_engine() -> None:
             self._last_commit_ts = 0.0
             self._ctrl_shift_armed = False
             self._send("RESET")
-
         def do_destroy(self) -> None:
             if self in active_engines:
                 active_engines.remove(self)
             self._reap_daemon()
             super().do_destroy()
-
         def do_process_key_event(self, keyval: int, keycode: int, state: int) -> bool:
             nonlocal last_key_ts
             last_key_ts = time.monotonic()
@@ -604,7 +539,6 @@ def run_ibus_engine() -> None:
                     self._app_vn[self._app_token] = self._vn_enabled
                     self._send("RESET")
                 return False
-
             if is_ctrl_key or is_shift_key or is_alt_key:
                 has_ctrl = bool(state & IBus.ModifierType.CONTROL_MASK) or is_ctrl_key
                 has_shift = bool(state & IBus.ModifierType.SHIFT_MASK) or is_shift_key
@@ -615,7 +549,6 @@ def run_ibus_engine() -> None:
                 ):
                     self._ctrl_shift_armed = True
                 return False
-
             self._ctrl_shift_armed = False
             if state & (IBus.ModifierType.CONTROL_MASK | IBus.ModifierType.MOD1_MASK | IBus.ModifierType.SUPER_MASK):
                 ctrl = bool(state & IBus.ModifierType.CONTROL_MASK)
@@ -634,10 +567,8 @@ def run_ibus_engine() -> None:
                     self._clear_preedit()
                 self._send("RESET")
                 return False
-
             if not self._vn_enabled:
                 return False
-
             recalled = False
             if keyval == IBus.KEY_BackSpace:
                 resp = self._send("BACKSPACE")
@@ -683,7 +614,6 @@ def run_ibus_engine() -> None:
                 if not self._preedit and uni.isascii() and uni.isalnum():
                     recalled = self._try_recall_surrounding_word()
                 resp = self._send(f"CHAR {uni}")
-
             if resp.startswith("PREEDIT|"):
                 text = resp.split("|", 1)[1].replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
                 self._preedit = text
@@ -720,20 +650,16 @@ def run_ibus_engine() -> None:
                 self._last_commit_ts = time.monotonic()
                 return True
             return False
-
     def _reload_all_engines() -> bool:
         for eng in list(active_engines):
             eng.reload_config()
         return False
-
     def _on_sigusr1(_signum: int, _frame: object) -> None:
         # Đẩy việc RELOAD vào vòng lặp GLib thay vì gọi đồng bộ trong signal handler
         # để không xen ngang giữa lệnh CHAR trên cùng ống dẫn stdin/stdout.
         GLib.idle_add(_reload_all_engines)
-
     if hasattr(signal, "SIGUSR1"):
         signal.signal(signal.SIGUSR1, _on_sigusr1)
-
     last_key_ts = time.monotonic()
     for mod_dir in (
         os.path.expanduser("~/.local/lib/ev-ime"),
@@ -745,7 +671,6 @@ def run_ibus_engine() -> None:
     try:
         import ev_settings_data  # type: ignore[import-not-found]
         import ev_updater  # type: ignore[import-not-found]
-
         ev_updater.start_background_updater(
             ev_settings_data.VERSION,
             resolve_daemon_bin(),
@@ -753,7 +678,6 @@ def run_ibus_engine() -> None:
         )
     except Exception:
         pass
-
     IBus.init()
     bus = IBus.Bus()
     loop = GLib.MainLoop()
@@ -787,14 +711,10 @@ def run_ibus_engine() -> None:
         )
         bus.register_component(comp)
     loop.run()
-
-
 def main() -> None:
     if "--self-test" in sys.argv:
         run_self_test()
     else:
         run_ibus_engine()
-
-
 if __name__ == "__main__":
     main()

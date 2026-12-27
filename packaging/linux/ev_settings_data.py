@@ -191,6 +191,9 @@ TEXT = {
         "On Wayland the system does not tell the keyboard every active app, so this list only reliably "
         "applies to apps running through X11.",
     ),
+    "never_title": ("Từ không bỏ dấu", "Never Accent Words"),
+    "never_empty": ("Chưa có từ ngoại lệ nào.", "No excluded words yet."),
+    "never_hint": ("Từ giữ nguyên (vd: EnVi)", "Keep literal (e.g. EnVi)"),
     "updates": ("Cập nhật", "Updates"),
     "updates_sub": ("Tự cài khi máy rảnh, luôn kiểm chữ ký", "Installs when idle, always signature-checked"),
     "check": ("Cập nhật", "Update"),
@@ -478,6 +481,20 @@ def set_bypass(store: Store, app: str, present: bool) -> dict:
     def change(data: dict) -> None:
         apps = [a for a in bypass_of(data) if a.lower() != app.lower()]
         data["bypassApps"] = apps + [app] if present else apps
+
+    return store.update(change)
+
+
+def never_accent_of(data: dict) -> list[str]:
+    raw = data.get("neverAccentWords")
+    return [w for w in raw if isinstance(w, str)] if isinstance(raw, list) else []
+
+
+def set_never_accent(store: Store, word: str, present: bool) -> dict:
+    clean = word.strip()
+    def change(data: dict) -> None:
+        words = [w for w in never_accent_of(data) if w.lower() != clean.lower()]
+        data["neverAccentWords"] = words + [clean] if (present and clean) else words
 
     return store.update(change)
 

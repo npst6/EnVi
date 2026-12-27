@@ -54,6 +54,10 @@ pub enum Line {
         index: usize,
         name: String,
     },
+    NeverWord {
+        index: usize,
+        name: String,
+    },
     Hint(String),
     /// Hàng nhập mới: ô chữ rồi tới nút.
     Fields(&'static [Field], Action),
@@ -322,6 +326,24 @@ fn apps(view: &View, lang: Lang) -> Vec<Block> {
         },
     );
     hosts.push(Line::Fields(&[Field::Host], Action::AddHost));
+    let mut never_words = listed(
+        view.cfg.never_accent_words.len(),
+        text(
+            "Chưa có từ ngoại lệ. Thêm từ muốn giữ nguyên không bỏ dấu.",
+            "No excluded words yet. Add words to keep without accents.",
+        ),
+        lang,
+        |index| Line::NeverWord {
+            index,
+            name: view
+                .cfg
+                .never_accent_words
+                .get(index)
+                .cloned()
+                .unwrap_or_default(),
+        },
+    );
+    never_words.push(Line::Fields(&[Field::NeverWord], Action::AddNeverWord));
     vec![
         Block::Note(
             text(
@@ -331,6 +353,10 @@ fn apps(view: &View, lang: Lang) -> Vec<Block> {
             .get(lang),
         ),
         group(None, lines),
+        group(
+            Some(text("Từ không bỏ dấu", "Never Accent Words").get(lang)),
+            never_words,
+        ),
         group(
             Some(
                 text(
