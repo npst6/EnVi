@@ -100,6 +100,7 @@ def main() -> int:
         ("scripts/release.py", 'MACOS_ARCH', "release.py builds both arm64 and x86_64 macOS DMGs"),
         (".github/workflows/release.yml", "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }", "release.yml never swallows Windows -Exe E2E failure"),
         ("scripts/verify.sh", "swiftc -typecheck", "verify.sh typechecks all macOS Swift app sources on Darwin"),
+        (".github/workflows/release.yml", "environment: release", "release.yml gates Ed25519 signing secret behind protected release environment"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")
