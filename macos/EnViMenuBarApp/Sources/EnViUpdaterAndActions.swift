@@ -71,6 +71,7 @@ extension EnViMenuBarAppDelegate {
 
     func checkForUpdates(silent: Bool) {
         guard !isCheckingUpdates && !isUpdating else { return }
+        lastUpdateCheckAt = Date()
         isCheckingUpdates = true
         updateNeedsAnswer = !silent
         let lang = config.uiLanguage
@@ -185,14 +186,14 @@ extension EnViMenuBarAppDelegate {
         runAutoUpdateInstaller(tagName: pendingUpdateTag)
     }
 
-    /// Tự cài rồi mở lại, không hỏi (anh Tùng chốt 25/12/2026). Chỉ làm khi đã ngơi tay 15 giây để không cắt
-    /// ngang chữ đang gõ, và khi không phải hỏi mật khẩu quản trị. Hỏng tạm thời thì 10 phút sau thử lại.
+    /// Tự ép cập nhật lên bản mới nhất và mở lại im lặng ngay khi người dùng ngơi tay 5 giây
+    /// (tránh để người dùng kẹt ở bản cũ tiềm ẩn lỗi). Hỏng tạm thời thì 2 phút sau thử lại.
     func installUpdateWhenIdle() {
-        guard !pendingUpdateTag.isEmpty, Date() >= autoRetryAfter, !isUpdating, prefsWindow == nil,
-              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > 15,
-              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) > 15,
+        guard !pendingUpdateTag.isEmpty, Date() >= autoRetryAfter, !isUpdating,
+              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > 5,
+              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) > 5,
               isAppWritable else { return }
-        autoRetryAfter = Date().addingTimeInterval(600)
+        autoRetryAfter = Date().addingTimeInterval(120)
         updateNeedsAnswer = false
         runAutoUpdateInstaller(tagName: pendingUpdateTag)
     }
@@ -330,6 +331,9 @@ extension EnViMenuBarAppDelegate {
     }
 
     @objc func openPreferences() {
+        if Date().timeIntervalSince(lastUpdateCheckAt) >= 60 {
+            checkForUpdates(silent: true)
+        }
         if let existing = self.prefsWindow {
             existing.syncLiveState(enabled: config.vietnameseEnabled, method: config.method)
             existing.window?.center()

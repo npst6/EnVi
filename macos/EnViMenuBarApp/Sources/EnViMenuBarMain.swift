@@ -95,6 +95,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var remoteClipExpectedChange: Int = -1
     /// Thời điểm (uptime ns) nhận phím cuối cùng trên `tapThread` để ngủ timer giữ ấm sau 60 giây idle.
     var lastKeyUptimeNs: UInt64 = 0
+    /// Thời điểm kiểm tra cập nhật gần nhất để tránh hỏi lặp dưới 60 giây khi mở Cài đặt.
+    var lastUpdateCheckAt: Date = .distantPast
     var config: EnViMenuConfig = EnViMenuConfig.load()
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?
@@ -245,10 +247,10 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             self?.checkForUpdates(silent: true)
         }
         autoUpdateTimer?.invalidate()
-        let updTimer = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
+        let updTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             self?.checkForUpdates(silent: true)
         }
-        updTimer.tolerance = 90
+        updTimer.tolerance = 30
         autoUpdateTimer = updTimer
         // Reclaim one-time AppKit/CoreText startup scratch pages back to macOS after launch settles
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
@@ -264,14 +266,14 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard pendingIdleUpdateTimer == nil else { return }
-        let idleUpd = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: true) { [weak self] timer in
+        let idleUpd = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] timer in
             guard let self = self, !self.pendingUpdateTag.isEmpty else {
                 timer.invalidate()
                 return
             }
             self.installUpdateWhenIdle()
         }
-        idleUpd.tolerance = 3.0
+        idleUpd.tolerance = 1.0
         pendingIdleUpdateTimer = idleUpd
     }
 

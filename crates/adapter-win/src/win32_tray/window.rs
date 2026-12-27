@@ -69,6 +69,7 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                 IDM_SETTINGS => {
                     // Open native Win32 Settings window directly inside `EnVi.exe` (< 5ms,
                     // 0 PowerShell/WPF crashes over Remote Desktop, instant hot-reload).
+                    spawn_quiet_check_if_stale();
                     settings::open(hwnd);
                 }
                 IDM_ELEVATE => {
