@@ -368,3 +368,30 @@ fn broken_braced_json_falls_back_to_bak_and_does_not_overwrite_bak() {
     assert_eq!(bak_after, good);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn parse_macro_import_bytes_supports_utf16le_utf16be_and_legacy_comments() {
+    let sample = ";DO NOT DELETE THIS LINE\r\n# comment\r\nvn:Việt Nam\r\nhn = Hà Nội\r\n";
+    // UTF-16LE BOM
+    let mut le = vec![0xFFu8, 0xFEu8];
+    for u in sample.encode_utf16() {
+        le.extend_from_slice(&u.to_le_bytes());
+    }
+    let parsed_le = parse_macro_import_bytes(&le);
+    assert_eq!(parsed_le.get("vn").map(String::as_str), Some("Việt Nam"));
+    assert_eq!(parsed_le.get("hn").map(String::as_str), Some("Hà Nội"));
+    assert_eq!(parsed_le.len(), 2);
+
+    // UTF-16BE BOM
+    let mut be = vec![0xFEu8, 0xFFu8];
+    for u in sample.encode_utf16() {
+        be.extend_from_slice(&u.to_be_bytes());
+    }
+    let parsed_be = parse_macro_import_bytes(&be);
+    assert_eq!(parsed_be, parsed_le);
+
+    // UTF-8 BOM
+    let mut utf8 = vec![0xEFu8, 0xBBu8, 0xBFu8];
+    utf8.extend_from_slice(sample.as_bytes());
+    assert_eq!(parse_macro_import_bytes(&utf8), parsed_le);
+}

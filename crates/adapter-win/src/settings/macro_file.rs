@@ -7,16 +7,15 @@ use std::collections::BTreeMap;
 
 pub const MAX_BYTES: u64 = 1_000_000;
 
-/// Dòng trống hoặc bắt đầu bằng `#` bỏ qua. Nhận cả dấu `=` vì ô soạn của bản Windows cũ dùng nó.
+/// Dòng trống hoặc bắt đầu bằng `#` / `;` bỏ qua. Nhận cả dấu `:` lẫn `=`.
+#[cfg(test)]
 pub fn parse(text: &str) -> BTreeMap<String, String> {
-    text.trim_start_matches('\u{feff}')
-        .lines()
-        .filter(|line| !line.starts_with('#'))
-        .filter_map(|line| line.split_once(':').or_else(|| line.split_once('=')))
-        .map(|(key, value)| (key.trim(), value.trim()))
-        .filter(|(key, value)| !key.is_empty() && !value.is_empty())
-        .map(|(key, value)| (key.to_owned(), value.to_owned()))
-        .collect()
+    envi_runtime::parse_macro_import_str(text)
+}
+
+/// Đọc tệp gõ tắt từ mảng byte (tự hỗ trợ UTF-8, UTF-16LE/BE từ các bộ gõ Windows cũ).
+pub fn parse_bytes(raw: &[u8]) -> BTreeMap<String, String> {
+    envi_runtime::parse_macro_import_bytes(raw)
 }
 
 pub fn format(macros: &BTreeMap<String, String>) -> String {

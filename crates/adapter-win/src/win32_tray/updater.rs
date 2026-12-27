@@ -451,6 +451,8 @@ fn spawn_update_checker() {
                     }
                     start_update_install(true);
                 }
+                // Xả lại trang bộ đệm TLS/WinHTTP sau mỗi chu kỳ kiểm tra mạng (không ảnh hưởng luồng gõ).
+                settings::trim_working_set();
                 std::thread::sleep(std::time::Duration::from_secs(300));
             }
         });

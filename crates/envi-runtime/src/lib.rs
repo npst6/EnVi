@@ -401,6 +401,44 @@ pub fn format_macro_lines(macros: &BTreeMap<String, String>) -> String {
         .join("\r\n")
 }
 
+/// Đọc tệp gõ tắt định dạng `từ tắt:nội dung` hoặc `từ tắt=nội dung` từ mảng byte thô:
+/// tự nhận diện UTF-8 (có/không BOM), UTF-16LE BOM và UTF-16BE BOM (tương thích tệp gõ tắt
+/// Windows cũ), đồng thời bỏ dòng trống và dòng chú thích bắt đầu bằng `#` hoặc `;`.
+#[must_use]
+pub fn parse_macro_import_bytes(raw: &[u8]) -> BTreeMap<String, String> {
+    let decoded = if raw.starts_with(&[0xFF, 0xFE]) {
+        let units: Vec<u16> = raw[2..]
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        String::from_utf16_lossy(&units)
+    } else if raw.starts_with(&[0xFE, 0xFF]) {
+        let units: Vec<u16> = raw[2..]
+            .chunks_exact(2)
+            .map(|c| u16::from_be_bytes([c[0], c[1]]))
+            .collect();
+        String::from_utf16_lossy(&units)
+    } else {
+        let body = raw.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(raw);
+        String::from_utf8_lossy(body).into_owned()
+    };
+    parse_macro_import_str(&decoded)
+}
+
+/// Phân tích chuỗi gõ tắt nhiều dòng (`:` hoặc `=`), bỏ qua dòng chú thích `#` và `;`.
+#[must_use]
+pub fn parse_macro_import_str(text: &str) -> BTreeMap<String, String> {
+    text.trim_start_matches('\u{feff}')
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with(';'))
+        .filter_map(|line| line.split_once(':').or_else(|| line.split_once('=')))
+        .map(|(key, value)| (key.trim(), value.trim()))
+        .filter(|(key, value)| !key.is_empty() && !value.is_empty())
+        .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        .collect()
+}
+
 /// Đọc danh sách nhiều dòng: cắt khoảng trắng, bỏ dòng rỗng và trùng lặp (không phân biệt hoa/thường).
 pub fn parse_list_lines(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();

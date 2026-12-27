@@ -96,9 +96,16 @@ impl BoundedDictionary {
     }
 
     /// Tra cứu và tự giữ kiểu viết hoa theo từ tắt vừa gõ (`VN` → IN HOA, `Vn` → Viết Hoa Chữ Đầu),
-    /// đồng thời hỗ trợ biến gõ tắt động `{date}`, `{iso_date}`, `{time}`, `{datetime}`.
+    /// đồng thời hỗ trợ biến gõ tắt động `{date}`, `{iso_date}`, `{time}`, `{datetime}` và `{cursor}`.
     #[must_use]
     pub fn lookup_smart_case(&self, key: &str) -> Option<String> {
+        self.lookup_smart_case_with_cursor(key)
+            .map(|(text, _)| text)
+    }
+
+    /// Giống `lookup_smart_case`, nhưng trả thêm số ký tự cần lùi con trỏ sang trái nếu mẫu chứa `{cursor}`.
+    #[must_use]
+    pub fn lookup_smart_case_with_cursor(&self, key: &str) -> Option<(String, usize)> {
         let base = if let Some(exact) = self.entries.get(key) {
             exact.clone()
         } else {
@@ -126,7 +133,7 @@ impl BoundedDictionary {
                 val.clone()
             }
         };
-        Some(expand_dynamic_tokens(&base))
+        Some(split_cursor_marker(&expand_dynamic_tokens(&base)))
     }
 
     /// Xóa một mục gõ tắt và trừ lại dung lượng đã tính.
@@ -191,6 +198,20 @@ fn expand_dynamic_tokens(text: &str) -> String {
         .replace("{date}", &date)
         .replace("{iso_date}", &iso)
         .replace("{time}", &time)
+}
+
+/// Tách thẻ `{cursor}` (nếu có) khỏi chuỗi gõ tắt và trả về `(chuỗi_sạch, số_ký_tự_sau_con_trỏ)`.
+fn split_cursor_marker(text: &str) -> (String, usize) {
+    const MARKER: &str = "{cursor}";
+    let Some((before, after)) = text.split_once(MARKER) else {
+        return (text.to_owned(), 0);
+    };
+    let clean_after = after.replace(MARKER, "");
+    let back_chars = clean_after.chars().count();
+    let mut out = String::with_capacity(before.len() + clean_after.len());
+    out.push_str(before);
+    out.push_str(&clean_after);
+    (out, back_chars)
 }
 
 #[cfg(not(target_arch = "wasm32"))]

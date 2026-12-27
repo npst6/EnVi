@@ -120,6 +120,30 @@ fn main() {
         );
         std::process::exit(if ok { 0 } else { 1 });
     }
+    if matches!(
+        args.get(1).map(String::as_str),
+        Some("--convert-text" | "--convert-rtf")
+    ) {
+        let is_rtf = args.get(1).map(String::as_str) == Some("--convert-rtf");
+        let mode: u8 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
+        let mut buf = Vec::new();
+        let ok = io::stdin()
+            .take(4 * 1024 * 1024)
+            .read_to_end(&mut buf)
+            .is_ok();
+        if !ok {
+            std::process::exit(1);
+        }
+        let input = String::from_utf8_lossy(&buf);
+        let converted = if is_rtf {
+            core_ime::convert_rtf_charset(&input, mode)
+        } else {
+            core_ime::transform_vietnamese_text(&input, mode)
+        };
+        let mut out = io::stdout().lock();
+        let wrote = out.write_all(converted.as_bytes()).is_ok() && out.flush().is_ok();
+        std::process::exit(if wrote { 0 } else { 1 });
+    }
     let loaded = load_linux_config();
     // Nạp từ điển mở rộng rời `envi.dict` nếu có trong `~/.config/ev/` hoặc `/usr/share/envi/`.
     let sidecar_paths = [
