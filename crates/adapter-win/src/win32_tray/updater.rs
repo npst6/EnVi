@@ -307,7 +307,13 @@ fn extract_json_tag_name(body: &str) -> String {
 /// Query GitHub for the latest release via native `winhttp.dll` (zero `powershell.exe` spawn).
 /// Dùng `github.com/npst6/EnVi/releases/latest` (Accept: application/json) thay cho `api.github.com`
 /// để không bao giờ dính giới hạn 60 req/giờ trên IP văn phòng dùng chung.
+static LAST_UPDATE_CHECK_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 fn check_for_update(manual: bool) {
+    let now_s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    LAST_UPDATE_CHECK_SECS.store(now_s, Ordering::Relaxed);
     match winhttp_get_bytes_with_headers(
         "github.com",
         "/npst6/EnVi/releases/latest",
@@ -388,12 +394,40 @@ fn spawn_update_checker() {
                 if !pending_update_tag().is_empty()
                     && (settings::is_admin() || portable_install_dir().is_some())
                 {
-                    while idle_ms() < 15_000 {
-                        std::thread::sleep(std::time::Duration::from_secs(5));
+                    // Tự ép nâng cấp bản cũ ngay khi ngơi tay 5 giây để mọi máy luôn chạy bản mới nhất.
+                    while idle_ms() < 5_000 {
+                        std::thread::sleep(std::time::Duration::from_secs(2));
                     }
                     start_update_install(true);
                 }
-                std::thread::sleep(std::time::Duration::from_secs(900));
+                std::thread::sleep(std::time::Duration::from_secs(300));
+            }
+        });
+}
+
+/// Kiểm tra cập nhật ngầm ngay khi người dùng mở Cài đặt (giới hạn 1 lần/60 giây).
+fn spawn_quiet_check_if_stale() {
+    if UPDATE_BUSY.load(Ordering::Relaxed) != 0 {
+        return;
+    }
+    let now_s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let last = LAST_UPDATE_CHECK_SECS.load(Ordering::Relaxed);
+    if now_s.saturating_sub(last) < 60 {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("envi-update-check-open".to_owned())
+        .spawn(|| {
+            check_for_update(false);
+            if !pending_update_tag().is_empty()
+                && (settings::is_admin() || portable_install_dir().is_some())
+            {
+                while idle_ms() < 5_000 {
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                }
+                start_update_install(true);
             }
         });
 }
