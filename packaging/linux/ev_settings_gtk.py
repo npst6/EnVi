@@ -18,8 +18,8 @@ import ev_settings_data as data  # noqa: E402  # type: ignore[import-not-found]
 WIDTH, HEIGHT = 728, 500
 SIDEBAR_W = 188
 PAGE_MARGIN = 24
-# Một bề rộng thẻ cho mọi trang; thanh cuộn kiểu phủ nên không ăn mất chỗ.
-CARD_WIDTH = WIDTH - SIDEBAR_W - 2 * PAGE_MARGIN
+# Một bề rộng thẻ cho mọi trang; trừ 1px vạch ngăn dọc để tổng đúng 728px.
+CARD_WIDTH = WIDTH - SIDEBAR_W - 1 - 2 * PAGE_MARGIN
 
 
 def stylesheet(dark: bool, motion: bool) -> str:
