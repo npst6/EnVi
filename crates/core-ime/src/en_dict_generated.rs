@@ -22,7 +22,13 @@ fn fnv1a_64_ascii_lower(bytes: &[u8], seed: u64) -> u64 {
 /// Returns `true` if `raw_ascii` (case-insensitive) is in the offline English/tech dictionary (`O(1)`).
 #[must_use]
 pub fn is_common_english_exception(raw_ascii: &str) -> bool {
-    if raw_ascii.len() < 2 || !raw_ascii.is_ascii() || EN_BLOOM_BITS.is_empty() {
+    if raw_ascii.len() < 2 || !raw_ascii.is_ascii() {
+        return false;
+    }
+    if crate::sidecar_dict::sidecar_contains_en(raw_ascii) {
+        return true;
+    }
+    if EN_BLOOM_BITS.is_empty() {
         return false;
     }
     let num_bits = (EN_BLOOM_BITS.len() as u64) * 8;

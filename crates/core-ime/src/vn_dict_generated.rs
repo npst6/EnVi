@@ -29,7 +29,7 @@ pub fn is_valid_vietnamese_syllable(word: &str) -> bool {
 
 /// Khóa là hai âm tiết dạng `syllable_key`, cách nhau một dấu cách.
 pub(crate) fn is_common_pair(key: &str) -> bool {
-    contains(VN_PAIR_BITS, key)
+    contains(VN_PAIR_BITS, key) || crate::sidecar_dict::sidecar_contains_vn_pair(key)
 }
 
 fn contains(bits: &[u8], key: &str) -> bool {

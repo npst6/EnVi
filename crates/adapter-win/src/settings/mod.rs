@@ -6,6 +6,7 @@
 //! Màu, chữ, danh sách hàng và bố cục không đụng tới Windows nên kiểm được trên mọi máy;
 //! thư mục `win/` chỉ vẽ lại bố cục đó và chuyển thao tác thành lệnh.
 
+#[cfg(test)]
 mod ico;
 mod layout;
 mod macro_file;

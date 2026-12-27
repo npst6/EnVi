@@ -407,6 +407,10 @@ extern "system" {
 #[link(name = "kernel32")]
 extern "system" {
     pub fn GetModuleHandleW(name: *const u16) -> Handle;
+    pub fn FindResourceW(module: Handle, name: *const u16, res_type: *const u16) -> Handle;
+    pub fn LoadResource(module: Handle, res: Handle) -> Handle;
+    pub fn LockResource(res_data: Handle) -> *const u8;
+    pub fn SizeofResource(module: Handle, res: Handle) -> u32;
     pub fn LoadLibraryExW(name: *const u16, file: Handle, flags: u32) -> Handle;
     pub fn GetProcAddress(module: Handle, name: *const u8) -> *const c_void;
     pub fn GetUserDefaultUILanguage() -> u16;
