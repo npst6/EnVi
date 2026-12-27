@@ -104,6 +104,27 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                     if let Ok(mut guard) = cell.try_borrow_mut() {
                         if let Some(st) = guard.as_mut() {
                             let loaded = load_windows_config();
+        // Nạp từ điển mở rộng rời `envi.dict` nếu có bên cạnh `EnVi.exe` hoặc trong `%APPDATA%\EV\`
+        // (bỏ qua êm trên WinPE/USB khi chạy trần 1 tệp duy nhất).
+        for candidate in [
+            std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
+            win_config_path().and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if std::fs::symlink_metadata(&candidate)
+                .is_ok_and(|m| m.file_type().is_file() && m.len() <= 8 * 1024 * 1024)
+            {
+                if let Ok(bytes) = std::fs::read(&candidate) {
+                    if core_ime::load_sidecar_dict_bytes(&bytes) {
+                        break;
+                    }
+                }
+            }
+        }
                             st.method = loaded.cfg.method;
                             st.toggle_hotkey = loaded.toggle_hotkey;
                             st.fix_autocomplete = loaded.fix_autocomplete;
@@ -370,6 +391,27 @@ pub fn run() {
         };
 
         let loaded = load_windows_config();
+        // Nạp từ điển mở rộng rời `envi.dict` nếu có bên cạnh `EnVi.exe` hoặc trong `%APPDATA%\EV\`
+        // (bỏ qua êm trên WinPE/USB khi chạy trần 1 tệp duy nhất).
+        for candidate in [
+            std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
+            win_config_path().and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if std::fs::symlink_metadata(&candidate)
+                .is_ok_and(|m| m.file_type().is_file() && m.len() <= 8 * 1024 * 1024)
+            {
+                if let Ok(bytes) = std::fs::read(&candidate) {
+                    if core_ime::load_sidecar_dict_bytes(&bytes) {
+                        break;
+                    }
+                }
+            }
+        }
         let mut nid = NOTIFYICONDATAW {
             cb_size: size_of::<NOTIFYICONDATAW>() as u32,
             h_wnd: hwnd,

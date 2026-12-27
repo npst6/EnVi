@@ -121,6 +121,24 @@ fn main() {
         std::process::exit(if ok { 0 } else { 1 });
     }
     let loaded = load_linux_config();
+    // Nạp từ điển mở rộng rời `envi.dict` nếu có trong `~/.config/ev/` hoặc `/usr/share/envi/`.
+    let sidecar_paths = [
+        std::env::var("HOME")
+            .ok()
+            .map(|h| std::path::PathBuf::from(h).join(".config/ev/envi.dict")),
+        Some(std::path::PathBuf::from("/usr/share/envi/envi.dict")),
+    ];
+    for candidate in sidecar_paths.into_iter().flatten() {
+        if std::fs::symlink_metadata(&candidate)
+            .is_ok_and(|m| m.file_type().is_file() && m.len() <= 8 * 1024 * 1024)
+        {
+            if let Ok(bytes) = std::fs::read(&candidate) {
+                if core_ime::load_sidecar_dict_bytes(&bytes) {
+                    break;
+                }
+            }
+        }
+    }
     let stdin = io::stdin();
     let mut reader = stdin.lock();
     let stdout = io::stdout();

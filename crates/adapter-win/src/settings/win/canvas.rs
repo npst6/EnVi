@@ -8,12 +8,46 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::ffi::*;
-use crate::settings::ico;
 use crate::settings::layout::{Align, Font, Measure, Rect};
 use crate::settings::palette::{Rgb, Shade};
 
 const SRCCOPY: u32 = 0x00CC_0020;
-const ICON_FILE: &[u8] = include_bytes!("../../../../../packaging/windows/EnVi.ico");
+
+/// Đọc trực tiếp khung PNG lớn nhất từ PE resource `RT_ICON` (type 3) mà `build.rs` đã nhúng sẵn
+/// vào `EnVi.exe`, tránh nhúng trùng 45 KB `EnVi.ico` lần thứ 2 bằng `include_bytes!`.
+fn embedded_icon_png() -> Option<&'static [u8]> {
+    const RT_ICON: usize = 3;
+    const PNG_SIG: [u8; 4] = [0x89, b'P', b'N', b'G'];
+    // SAFETY: `FindResourceW`/`LoadResource`/`LockResource`/`SizeofResource` trả con trỏ bất biến
+    // nằm trong vùng nhớ ảnh PE của tiến trình hiện tại (sống suốt vòng đời chương trình).
+    unsafe {
+        let module = GetModuleHandleW(ptr::null());
+        let mut best: Option<&'static [u8]> = None;
+        for id in 1usize..=12 {
+            let hr = FindResourceW(module, id as *const u16, RT_ICON as *const u16);
+            if hr.is_null() {
+                continue;
+            }
+            let sz = SizeofResource(module, hr) as usize;
+            if sz < 8 {
+                continue;
+            }
+            let hg = LoadResource(module, hr);
+            if hg.is_null() {
+                continue;
+            }
+            let p = LockResource(hg);
+            if p.is_null() {
+                continue;
+            }
+            let slice = std::slice::from_raw_parts(p, sz);
+            if slice.starts_with(&PNG_SIG) && best.map_or(true, |b| slice.len() > b.len()) {
+                best = Some(slice);
+            }
+        }
+        best
+    }
+}
 
 /// `COLORREF` của GDI xếp ngược thứ tự đỏ – xanh dương.
 pub fn colorref(color: Rgb) -> u32 {
@@ -256,7 +290,7 @@ impl Logo {
     pub fn load() -> Self {
         start_gdiplus();
         let mut image = ptr::null_mut();
-        if let Some(png) = ico::best_image(ICON_FILE, 256) {
+        if let Some(png) = embedded_icon_png() {
             // SAFETY: SHCreateMemStream chép dữ liệu; GDI+ tự giữ luồng đó, ảnh sống tới hết tiến trình.
             unsafe {
                 let stream = SHCreateMemStream(png.as_ptr(), png.len() as u32);
@@ -282,10 +316,10 @@ impl Drop for Logo {
 
 /// Biểu tượng cho thanh tiêu đề và Alt + Tab.
 pub fn window_icon(size: i32) -> Handle {
-    let Some(png) = ico::best_image(ICON_FILE, size.unsigned_abs()) else {
+    let Some(png) = embedded_icon_png() else {
         return ptr::null_mut();
     };
-    // SAFETY: `png` là một ảnh trọn vẹn trong tệp .ico; 0x30000 là phiên bản định dạng duy nhất.
+    // SAFETY: `png` là khung PNG trọn vẹn từ PE resource; 0x30000 là phiên bản định dạng duy nhất.
     unsafe {
         CreateIconFromResourceEx(
             png.as_ptr(),
