@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.61](https://github.com/npst6/EnVi/releases/tag/v1.0.61) — 2026-12-27
+
+- Phát hành EnVi v1.0.61: cập nhật tàng hình 100% trên Windows (0 nháy bảng, 0 Inno Setup) (`507c673`)
+- Cập nhật tàng hình 100% trên Windows: thay tại chỗ bằng .zip (0 nháy bảng, 0 Inno Setup) và thêm -WindowStyle Hidden vào EnVi.iss (#89) (`348f2e3`)
+
 ## [v1.0.60](https://github.com/npst6/EnVi/releases/tag/v1.0.60) — 2026-12-27
 
 - Phát hành EnVi v1.0.60 (Sửa lỗi bấm các tab Sidebar trên macOS & Linux, đồng bộ tiêu đề cửa sổ) (`9fdf14b`)
@@ -119,18 +124,7 @@
 - fix(win): dọn gợi ý tự điền đang bôi đen trong trang web (#54) (`573bd46`)
 - docs: bàn giao việc Windows cho Antigravity (#53) (`7a3e629`)
 - docs: ghi các lỗi gõ trên web còn mở vào bảng việc (#52) (`a412525`)
-
-## [v1.0.41](https://github.com/npst6/EnVi/releases/tag/v1.0.41) — 2026-12-26
-
 - Sửa tự cập nhật bản portable Windows, mất chữ khi sửa dấu, ô gợi ý tự điền trên web và chữ đôi tiếng Anh (v1.0.41) (`42103e2`)
 - Sửa tự cập nhật bản portable và mất chữ trên IBus; thêm bài gõ thật trên Linux (#50) (`67caeeb`)
 - fix(mac): ô gợi ý tự điền trong trang web không còn ra 'dđã', 'nguười' (#51) (`e8611fd`)
 - fix(core): không nuốt chữ đôi trong "pass.", "offline", "offshore", "affront" (#49) (`a3df857`)
-- docs: cập nhật bảng việc sau khi kiểm vòng tự cập nhật và Windows trên máy CI (#48) (`273ed52`)
-- Phát hành bản mới để kiểm trọn vòng tự cập nhật; gia cố bài gõ thử Windows (v1.0.40) (`6a656b3`)
-- test(win-ci): chờ ô chữ thật sự nhận phím trước khi chấm, giành lại focus chắc hơn (#47) (`07c3d04`)
-- test(linux): thêm bộ mock unit test nâng độ phủ Linux Python lên ~80% và sửa MD056 (#46) (`95d77a3`)
-- fix(win-ci): chặn pwsh nuốt lỗi Clippy Windows, sửa mod.rs:336 và phủ 100% text.rs (#45) (`8141b56`)
-- chore(ci): khóa vĩnh viễn cổng chống tái diễn cảnh báo Markdown trên local và CI (#44) (`14d0ed6`)
-- chore(docs): xóa sạch 100% cảnh báo markdownlint trên toàn bộ 19 tệp .md (#43) (`33477dd`)
-- Thêm .markdownlint.json và dọn sạch MD031/MD029 trên README.md, CONTRIBUTING.md và toàn bộ .md (`051ec3d`)
