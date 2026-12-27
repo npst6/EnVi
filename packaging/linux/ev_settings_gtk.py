@@ -308,15 +308,17 @@ class SettingsWindow:
             Gtk.StackTransitionType.CROSSFADE if self.theme.motion else Gtk.StackTransitionType.NONE
         )
         self.stack.set_transition_duration(120)
-        builders = (self._typing, self._macros, self._apps, self._system, self._about)
-        for index, ((key, vi, en, _icon, _color), build_page) in enumerate(zip(data.PAGES, builders)):
+        self._builders = (self._typing, self._macros, self._apps, self._system, self._about)
+        self._built: set[int] = set()
+        for index, (key, vi, en, _icon, _color) in enumerate(data.PAGES):
             title = self.t((vi, en))
             btn = Gtk.ToggleButton(label=title)
             btn.set_relief(Gtk.ReliefStyle.NONE)
             btn.connect("toggled", lambda w, i=index: w.get_active() and self.show_page(i))
             tab_box.pack_start(btn, True, True, 0)
             self.tab_buttons.append(btn)
-            self.stack.add_named(self._scrolled(None, build_page()), key)
+            # Chỉ dựng nội dung khi người dùng mở tới tab (tránh gọi Gio.AppInfo.get_all() gây trễ lúc mở cửa sổ).
+            self.stack.add_named(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), key)
         head_in.pack_start(tab_box, False, False, 0)
         header.pack_start(head_in, False, False, 0)
         root.pack_start(header, False, False, 0)
@@ -350,10 +352,18 @@ class SettingsWindow:
 
     def show_page(self, index: int) -> None:
         self.page = index
+        key = data.PAGES[index][0]
+        if index not in self._built:
+            self._built.add(index)
+            slot = self.stack.get_child_by_name(key)
+            if slot is not None:
+                content = self._scrolled(None, self._builders[index]())
+                slot.pack_start(content, True, True, 0)
+                slot.show_all()
         for i, btn in enumerate(self.tab_buttons):
             if btn.get_active() != (i == index):
                 btn.set_active(i == index)
-        self.stack.set_visible_child_name(data.PAGES[index][0])
+        self.stack.set_visible_child_name(key)
 
     def _key(self, _window, event) -> bool:
         ctrl = event.state & Gdk.ModifierType.CONTROL_MASK
