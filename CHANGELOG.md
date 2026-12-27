@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.68](https://github.com/npst6/EnVi/releases/tag/v1.0.68) — 2026-12-27
+
+- Phát hành EnVi v1.0.68 (nạp nóng từ điển mở rộng envi.dict trên mọi nền tảng) (`432ebbb`)
+- Cho phép nạp nóng từ điển mở rộng envi.dict bằng RwLock thay vì OnceLock để lưu và đồng bộ bản mới trên mọi nền tảng (#97) (`0dd15eb`)
+
 ## [v1.0.67](https://github.com/npst6/EnVi/releases/tag/v1.0.67) — 2026-12-27
 
 - Phát hành EnVi v1.0.67 (cắt RAM Working Set Windows và ưu tiên nạp envi.dict mới nhất) (`bb21f7a`)
@@ -113,9 +118,6 @@
 - Biên dịch thật fcitx5 C++ + kiểm cú pháp Android JNI trên CI & tách gọn hook.rs/test_linux_unit.py (#65) (`c656831`)
 - Thêm link tải trực tiếp EnVi.exe & ARM64 trên web, vệt mờ cuộn Cài đặt và xóa RAM bản rõ DPAPI (#64) (`df4a3c7`)
 - Nâng cấp UI/UX Bảng điều khiển nhanh Windows 11, điều hướng phím và siết bảo mật ARM64 updater (#63) (`b067582`)
-
-## [v1.0.48](https://github.com/npst6/EnVi/releases/tag/v1.0.48) — 2026-12-26
-
 - Thay menu chuột phải Windows bằng Bảng điều khiển nhanh Windows 11 và cài đặt 0-click 3 HĐH (v1.0.48) (`affaaa4`)
 - Sửa lệch khóa install-windows.ps1 và tự động hóa cài đặt 0-click trên cả 3 HĐH (`2cd9d97`)
 - Sửa CurPageChanged chỉ tự bấm Install khi mở tay (giữ exit 0 cho /VERYSILENT) (v1.0.47) (`397a06d`)
@@ -124,7 +126,3 @@
 - Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (v1.0.45) (`20a16b8`)
 - Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (`d305cf5`)
 - Bổ sung ARM64 Windows/Linux, chế độ macOS IMK, Linux fcitx5, Android JNI và khung ký OS (v1.0.44) (`ef83450`)
-- Sửa tương thích PowerShell 5.1 khi giải mã DPAPI trong test-windows-typing.ps1 (`53ad297`)
-- Bổ sung Android JNI + Manifest, mô-đun C++ fcitx5 và tách gọn tệp nguồn vượt trần 800 dòng (#62) (`e534c54`)
-- Bổ sung ARM64, khung ký OS, chế độ macOS IMK, cầu nối Linux fcitx5 và kiểm biên dịch Android (#61) (`c142b25`)
-- Hỗ trợ phát hành 1-click Windows và xoay khóa ký cập nhật Ed25519 (v1.0.43) (`19788c5`)
