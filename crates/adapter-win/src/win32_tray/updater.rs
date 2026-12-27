@@ -437,7 +437,8 @@ fn download_and_apply_portable_zip(
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let stage = install_dir
+    let stage = std::env::temp_dir()
+        .join("EnVi")
         .join("updates")
         .join(format!("p-{}-{stamp}", std::process::id()));
     std::fs::create_dir_all(&stage)
@@ -580,38 +581,38 @@ fn start_update_install(quiet: bool) {
                     notify(text);
                 }
             };
-            // Bản portable không-Admin trong thư mục user ghi được: tự cập nhật bằng `.zip` không cần UAC.
-            if !settings::is_admin() {
-                if let Some(dir) = portable_install_dir() {
-                    match download_and_apply_portable_zip(&tag, &dir) {
-                        Ok(new_exe) => {
-                            write_update_log(&format!("đã cập nhật portable {tag}, khởi động lại"));
-                            // Nhả mutex trước khi mở: bản mới thấy còn mutex sẽ tưởng EnVi đang chạy
-                            // và tự thoát, rồi bản cũ đóng theo nên không còn bộ gõ nào.
-                            release_instance_lock();
-                            if let Err(e) = crate::win32_spawn::quiet_command(&new_exe)
-                                .current_dir(&dir)
-                                .spawn()
-                            {
-                                // Tệp đã thay xong, lần mở sau dùng bản mới; giữ bản cũ chạy tiếp.
-                                write_update_log(&format!("LỖI mở lại sau cập nhật {tag}: {e}"));
-                                return;
-                            }
-                            let tray = TRAY_HWND_G.load(Ordering::Acquire) as *mut c_void;
-                            if !tray.is_null() {
-                                // SAFETY: gửi WM_CLOSE đóng sạch phiên cũ để bản mới tiếp quản khay.
-                                unsafe {
-                                    let _ = PostMessageW(tray, 0x0010, 0, 0);
-                                }
-                            }
+            // Ưu tiên cập nhật tàng hình tại chỗ bằng `.zip` (577 KB, 0 nháy bảng, 0 Inno Setup, 0 PowerShell)
+            // cho MỌI bản có quyền ghi vào thư mục cài đặt (gồm cả bản Admin ở Program Files lẫn bản Portable).
+            // Chỉ fallback sang `EnVi-Setup.exe /VERYSILENT` khi không có quyền ghi vào thư mục cài đặt.
+            if let Some(dir) = portable_install_dir() {
+                match download_and_apply_portable_zip(&tag, &dir) {
+                    Ok(new_exe) => {
+                        write_update_log(&format!("đã cập nhật tàng hình {tag}, khởi động lại"));
+                        // Nhả mutex trước khi mở: bản mới thấy còn mutex sẽ tưởng EnVi đang chạy
+                        // và tự thoát, rồi bản cũ đóng theo nên không còn bộ gõ nào.
+                        release_instance_lock();
+                        if let Err(e) = crate::win32_spawn::quiet_command(&new_exe)
+                            .current_dir(&dir)
+                            .spawn()
+                        {
+                            // Tệp đã thay xong, lần mở sau dùng bản mới; giữ bản cũ chạy tiếp.
+                            write_update_log(&format!("LỖI mở lại sau cập nhật {tag}: {e}"));
                             return;
                         }
-                        Err(e) => {
-                            UPDATE_BUSY.store(0, Ordering::Relaxed);
-                            write_update_log(&format!("LỖI cập nhật portable {tag}: {e}"));
-                            notify(&format!("{}: {e}.", tr("Chưa cập nhật được", "Update failed")));
-                            return;
+                        let tray = TRAY_HWND_G.load(Ordering::Acquire) as *mut c_void;
+                        if !tray.is_null() {
+                            // SAFETY: gửi WM_CLOSE đóng sạch phiên cũ để bản mới tiếp quản khay.
+                            unsafe {
+                                let _ = PostMessageW(tray, 0x0010, 0, 0);
+                            }
                         }
+                        return;
+                    }
+                    Err(e) => {
+                        UPDATE_BUSY.store(0, Ordering::Relaxed);
+                        write_update_log(&format!("LỖI cập nhật tàng hình {tag}: {e}"));
+                        notify(&format!("{}: {e}.", tr("Chưa cập nhật được", "Update failed")));
+                        return;
                     }
                 }
             }
