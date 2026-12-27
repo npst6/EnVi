@@ -12,8 +12,18 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
     (cd "$ROOT_DIR" && cargo build --release --target aarch64-apple-darwin -p adapter-mac && cargo build --release --target x86_64-apple-darwin -p adapter-mac)
     LIB_ARM64="$ROOT_DIR/target/aarch64-apple-darwin/release/libadapter_mac.a"
     LIB_X64="$ROOT_DIR/target/x86_64-apple-darwin/release/libadapter_mac.a"
+elif [ "${MACOS_ARCH:-}" = "arm64" ]; then
+    (cd "$ROOT_DIR" && cargo build --release --target aarch64-apple-darwin -p adapter-mac)
+    LIB_SINGLE="$ROOT_DIR/target/aarch64-apple-darwin/release/libadapter_mac.a"
+    SWIFT_TARGET="arm64-apple-macos13.0"
+elif [ "${MACOS_ARCH:-}" = "x86_64" ]; then
+    (cd "$ROOT_DIR" && cargo build --release --target x86_64-apple-darwin -p adapter-mac)
+    LIB_SINGLE="$ROOT_DIR/target/x86_64-apple-darwin/release/libadapter_mac.a"
+    SWIFT_TARGET="x86_64-apple-macos13.0"
 else
     (cd "$ROOT_DIR" && cargo build --release -p adapter-mac)
+    LIB_SINGLE="$ROOT_DIR/target/release/libadapter_mac.a"
+    SWIFT_TARGET=""
 fi
 
 echo "==> [2/4] Preparing Menu-Bar bundle & generating AppIcon.icns at $APP_DIR..."
@@ -21,9 +31,6 @@ rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$CONTENTS_DIR/Resources"
 cp "$ROOT_DIR/macos/EnViMenuBarApp/Info.plist" "$CONTENTS_DIR/Info.plist"
 cp "$ROOT_DIR/scripts/install-macos.sh" "$CONTENTS_DIR/Resources/install-macos.sh"
-if command -v python3 >/dev/null 2>&1 && [ -f "$ROOT_DIR/scripts/build-sidecar-dict.py" ]; then
-    python3 "$ROOT_DIR/scripts/build-sidecar-dict.py" --from-repo --out "$CONTENTS_DIR/Resources/envi.dict"
-fi
 
 ICONSET_TMP="$(mktemp -d)/AppIcon.iconset"
 swift "$ROOT_DIR/macos/EnViMenuBarApp/generate_icons.swift" "$ICONSET_TMP"
@@ -82,7 +89,12 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
     lipo -create "$MACOS_DIR/EnVi-arm64" "$MACOS_DIR/EnVi-x86_64" -output "$MACOS_DIR/EnVi"
     rm -f "$MACOS_DIR/EnVi-arm64" "$MACOS_DIR/EnVi-x86_64"
 else
+    SWIFT_FLAGS=()
+    if [ -n "${SWIFT_TARGET:-}" ]; then
+        SWIFT_FLAGS+=(-target "$SWIFT_TARGET")
+    fi
     swiftc \
+        "${SWIFT_FLAGS[@]}" \
         -Osize \
         -whole-module-optimization \
         -Xlinker -dead_strip \
@@ -104,7 +116,7 @@ else
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViKeyInjector.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViMenuBarMain.swift" \
-        "$ROOT_DIR/target/release/libadapter_mac.a" \
+        "$LIB_SINGLE" \
         -framework Cocoa \
         -framework Carbon \
         -framework ApplicationServices \

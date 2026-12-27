@@ -342,6 +342,50 @@ def perform_update(
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def ensure_sidecar_dict(
+    current_version: str,
+    daemon_bin: str,
+    home: pathlib.Path | None = None,
+) -> bool:
+    """Tự tải & đồng bộ ngầm từ điển mở rộng `envi.dict` theo SHA-256 trong `SHA256SUMS.txt`."""
+    target_home = home or pathlib.Path.home()
+    dst = target_home / ".config/ev/envi.dict"
+    ver = current_version.strip().lstrip("vV")
+    if not ver:
+        return False
+    tag = f"v{ver}"
+    base = f"https://github.com/{REPO}/releases/download/{tag}"
+    sums = _http_get(f"{base}/SHA256SUMS.txt", max_bytes=64 * 1024)
+    sig = _http_get(f"{base}/SHA256SUMS.sig", max_bytes=4 * 1024)
+    if not sums or not sig:
+        return False
+    tmp_dir = pathlib.Path(tempfile.mkdtemp(prefix="envi-dict-"))
+    os.chmod(tmp_dir, 0o700)
+    try:
+        sums_path = tmp_dir / "SHA256SUMS.txt"
+        sig_path = tmp_dir / "SHA256SUMS.sig"
+        sums_path.write_bytes(sums)
+        sig_path.write_bytes(sig)
+        if dst.is_file():
+            local_sha = hashlib.sha256(dst.read_bytes()).hexdigest()
+            if verify_signature(daemon_bin, tag, sums_path, sig_path, local_sha, "envi.dict"):
+                return True
+        dict_bytes = _http_get(f"{base}/envi.dict", max_bytes=8 * 1024 * 1024)
+        if not dict_bytes:
+            return False
+        sha = hashlib.sha256(dict_bytes).hexdigest()
+        if not verify_signature(daemon_bin, tag, sums_path, sig_path, sha, "envi.dict"):
+            return False
+        dict_tmp = tmp_dir / "envi.dict"
+        dict_tmp.write_bytes(dict_bytes)
+        _atomic_install(dict_tmp, dst, 0o644)
+        return True
+    except Exception:
+        return False
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def start_background_updater(
     current_version: str,
     daemon_bin: str,
@@ -349,6 +393,7 @@ def start_background_updater(
 ) -> threading.Thread:
     def _worker() -> None:
         time.sleep(CHECK_DELAY_S)
+        ensure_sidecar_dict(current_version, daemon_bin)
         retry_after = 0.0
         while True:
             now = time.monotonic()

@@ -267,7 +267,7 @@ extension EnViMenuBarAppDelegate {
         return result
     }
 
-    func signatureOK(tag: String, sums: Data, sig: Data, sha: String) -> Bool {
+    func signatureOK(tag: String, sums: Data, sig: Data, sha: String, fileName: String = EnViMenuBarAppDelegate.macDmgName) -> Bool {
         sums.withUnsafeBytes { (sumsRaw: UnsafeRawBufferPointer) -> Bool in
             sig.withUnsafeBytes { (sigRaw: UnsafeRawBufferPointer) -> Bool in
                 envi_mac_verify_update(
@@ -276,9 +276,45 @@ extension EnViMenuBarAppDelegate {
                     sumsRaw.count,
                     sigRaw.bindMemory(to: UInt8.self).baseAddress,
                     sigRaw.count,
-                    Self.macDmgName,
+                    fileName,
                     sha
                 ) == 1
+            }
+        }
+    }
+
+    /// Tự tải & đồng bộ ngầm từ điển mở rộng `envi.dict` theo SHA-256 trong `SHA256SUMS.txt`:
+    /// - Khớp SHA-256 trên đĩa → 0 byte tải thừa; khi tác giả nâng cấp data ngôn ngữ mới → tự tải, kiểm Ed25519 và nạp nóng ngay.
+    func ensureSidecarDictAsync() {
+        let dir = EnViMenuConfig.fileURL.deletingLastPathComponent()
+        let dictURL = dir.appendingPathComponent("envi.dict")
+        let currentVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+        guard !currentVer.isEmpty else { return }
+        let tag = "v\(currentVer)"
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self = self else { return }
+            let base = "https://github.com/npst6/EnVi/releases/download/\(tag)"
+            guard let sums = self.download("\(base)/SHA256SUMS.txt"),
+                  let sig = self.download("\(base)/SHA256SUMS.sig") else { return }
+            if let localData = try? Data(contentsOf: dictURL) {
+                let localSha = SHA256.hash(data: localData).map { String(format: "%02x", $0) }.joined()
+                if self.signatureOK(tag: tag, sums: sums, sig: sig, sha: localSha, fileName: "envi.dict") {
+                    return
+                }
+            }
+            guard let dictData = self.download("\(base)/envi.dict") else { return }
+            let sha = SHA256.hash(data: dictData).map { String(format: "%02x", $0) }.joined()
+            guard self.signatureOK(tag: tag, sums: sums, sig: sig, sha: sha, fileName: "envi.dict") else { return }
+            let loaded = dictData.withUnsafeBytes { raw -> UInt8 in
+                guard let ptr = raw.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                return envi_mac_load_sidecar_dict(ptr, raw.count)
+            }
+            guard loaded == 1 else { return }
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let tmpURL = dir.appendingPathComponent(".envi.dict.\(ProcessInfo.processInfo.processIdentifier).tmp")
+            if (try? dictData.write(to: tmpURL, options: .atomic)) != nil {
+                _ = try? FileManager.default.replaceItemAt(dictURL, withItemAt: tmpURL)
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dictURL.path)
             }
         }
     }
