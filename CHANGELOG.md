@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.63](https://github.com/npst6/EnVi/releases/tag/v1.0.63) — 2026-12-27
+
+- Phát hành EnVi v1.0.63: đồng bộ 100% UI, UX, bảo mật và tính năng trên Windows, macOS và Linux (`67e16c4`)
+- Đồng bộ 100% Linux (x86_64 + ARM64) với Windows & macOS (#92) (`b68dfc4`)
+
 ## [v1.0.62](https://github.com/npst6/EnVi/releases/tag/v1.0.62) — 2026-12-27
 
 - Phát hành EnVi v1.0.62: menu gọn, tự nhường game VN, fix 5 lỗi tầng sâu, nhúng envi.dict 182k từ & ARM64 (`7e9a6ab`)
@@ -114,9 +119,6 @@
 - Sửa tương thích PowerShell 5.1 khi giải mã DPAPI trong test-windows-typing.ps1 (`53ad297`)
 - Bổ sung Android JNI + Manifest, mô-đun C++ fcitx5 và tách gọn tệp nguồn vượt trần 800 dòng (#62) (`e534c54`)
 - Bổ sung ARM64, khung ký OS, chế độ macOS IMK, cầu nối Linux fcitx5 và kiểm biên dịch Android (#61) (`c142b25`)
-
-## [v1.0.43](https://github.com/npst6/EnVi/releases/tag/v1.0.43) — 2026-12-26
-
 - Hỗ trợ phát hành 1-click Windows và xoay khóa ký cập nhật Ed25519 (v1.0.43) (`19788c5`)
 - chore(release): hỗ trợ phát hành 1-click trên Windows và tự chờ CI ký đủ 3 hệ (`51d525a`)
 - Đóng gói all-in-one, chống lag Windows, im lặng 3 hệ, sửa gợi ý web và Linux IBus (v1.0.42) (`b66581d`)
@@ -125,7 +127,3 @@
 - perf(win): chống lag khi máy CPU 100%, tăng nét UI Windows, thêm verify.ps1 và báo cáo hằng ngày (#56) (`38cdcf6`)
 - build(win): đóng gói EnVi.exe tất cả trong 1 (nhúng biểu tượng PE, bỏ DLL và .ico rời) (#55) (`cfe6f2c`)
 - fix(win): dọn gợi ý tự điền đang bôi đen trong trang web (#54) (`573bd46`)
-- docs: bàn giao việc Windows cho Antigravity (#53) (`7a3e629`)
-- docs: ghi các lỗi gõ trên web còn mở vào bảng việc (#52) (`a412525`)
-- Sửa tự cập nhật bản portable Windows, mất chữ khi sửa dấu, ô gợi ý tự điền trên web và chữ đôi tiếng Anh (v1.0.41) (`42103e2`)
-- Sửa tự cập nhật bản portable và mất chữ trên IBus; thêm bài gõ thật trên Linux (#50) (`67caeeb`)
