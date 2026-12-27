@@ -9,7 +9,7 @@
 5. **Secure Input Pass-Through:** When `is_secure_input == true` (macOS `IsSecureEventInputEnabled`, Windows `ES_PASSWORD`, Linux `IBUS_INPUT_PURPOSE_PASSWORD`, iOS `isSecureTextEntry`), engine MUST return `PassThrough` and NEVER buffer, transform, or touch clipboard.
 6. **Clipboard Sequence Guard:** Clipboard fallback is OFF by default, forbidden in secure input, and MUST check `GetClipboardSequenceNumber()` before restoring prior clipboard data.
 7. **Hard RAM Ceiling:** `BoundedDictionary` enforces `max_dict_bytes` (clamped to `256 KiB` on mobile/iOS Keyboard Extension to prevent Jetsam OOM kills).
-8. **100% Offline:** Zero network crates, zero telemetry, `RedactedRingBuffer` masks keystrokes (`'*'`) by default.
+8. **Offline Typing & Opt-Out Updates:** Zero network crates, zero telemetry, `RedactedRingBuffer` masks keystrokes (`'*'`) by default. Background GitHub update checks & `envi.dict` sync are Ed25519-verified and can be fully disabled via `autoUpdate: false` in Settings/`config.json`.
 
 ## 2. Quality Gates
 

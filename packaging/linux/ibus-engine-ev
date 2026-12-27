@@ -497,7 +497,7 @@ def run_ibus_engine() -> None:
                     return
                 remote_hit = bool(atspi_url and is_remote_url(atspi_url))
                 def _apply_on_main() -> bool:
-                    if self._focus_gen != gen:
+                    if self._focus_gen != gen or self._preedit:
                         return False
                     changed = False
                     if remote_hit and not self._is_remote:
@@ -653,11 +653,11 @@ def run_ibus_engine() -> None:
                 else:
                     self._send("RESET")
                     return False
-            elif keyval in (IBus.KEY_Return, IBus.KEY_KP_Enter):
+            elif keyval in (IBus.KEY_Return, IBus.KEY_KP_Enter, IBus.KEY_Tab):
                 if self._preedit:
-                    resp = self._send("ENTER")
+                    resp = self._send("TAB" if keyval == IBus.KEY_Tab else "ENTER")
                     if resp.startswith("COMMIT|"):
-                        final_word = resp.split("|", 1)[1]
+                        final_word = resp.split("|", 1)[1].replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
                         self._clear_preedit()
                         if final_word:
                             self.commit_text(IBus.Text.new_from_string(final_word))
@@ -669,7 +669,7 @@ def run_ibus_engine() -> None:
                     self._send("RESET")
                 return False
             else:
-                uni = IBus.keyval_to_unicode(keyval)
+                uni = "" if IBus.KEY_KP_0 <= keyval <= IBus.KEY_KP_9 else IBus.keyval_to_unicode(keyval)
                 if not uni or ord(uni) < 0x20:
                     if self._preedit:
                         self.commit_text(IBus.Text.new_from_string(self._preedit))
@@ -684,7 +684,7 @@ def run_ibus_engine() -> None:
                 resp = self._send(f"CHAR {uni}")
 
             if resp.startswith("PREEDIT|"):
-                text = resp.split("|", 1)[1]
+                text = resp.split("|", 1)[1].replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
                 self._preedit = text
                 if text:
                     ibus_txt = IBus.Text.new_from_string(text)
@@ -693,7 +693,7 @@ def run_ibus_engine() -> None:
                     self.hide_preedit_text()
                 return True
             if resp.startswith("COMMIT|"):
-                text = resp.split("|", 1)[1]
+                text = resp.split("|", 1)[1].replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
                 self._clear_preedit()
                 if text:
                     self.commit_text(IBus.Text.new_from_string(text))

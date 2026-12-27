@@ -91,7 +91,7 @@ extension EnViMenuBarAppDelegate {
             // Bộ gõ khác có thể mở sẵn rồi mới được cấp quyền, nên thỉnh thoảng phải nhìn lại.
             if self.watchdogTicks % 10 == 1 { self.checkRivals() }
             self.checkKeyDelivery()
-            self.installUpdateWhenIdle()
+            if self.config.autoUpdate { self.installUpdateWhenIdle() }
             let trusted = AXIsProcessTrusted()
             if trusted != self.wasTrusted {
                 // Quyền bị thu hồi hoặc vừa cấp lại giữa chừng: cập nhật bản chụp cho `tapThread`, biểu tượng và menu.

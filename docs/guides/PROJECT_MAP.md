@@ -4,7 +4,7 @@
 |---|---|---|
 | `crates/ime-protocol/` | Shared types (`EpochToken`, `CommitMode`, `FocusContext`, `InputEvent`, `ImeAction`, `RedactedRingBuffer`) | `#![forbid(unsafe_code)]` |
 | `crates/core-ime/` | Pure Vietnamese IME engine (Telex/VNI/VIQR, `qu/gi`, Modern/Classic tones, Snapshot Undo, Smart Restore, `BoundedDictionary`, `HardwareTuning`) | `#![forbid(unsafe_code)]` |
-| `crates/envi-wasm/` | Live WebAssembly build (`docs/envi_wasm.wasm`) powering interactive playground on GitHub Pages | `#![forbid(unsafe_code)]` |
+| `crates/envi-wasm/` | Live WebAssembly build (`docs/envi_wasm.wasm`) powering interactive playground on GitHub Pages | Isolated in WASM C-ABI exports |
 | `crates/diag-harness/` | Deterministic replay simulator (50–400ms lag, mid-word focus loss, double-commit auto-yield) | `#![forbid(unsafe_code)]` |
 | `crates/adapter-mac/` | macOS IMK/Menu-Bar controller + `Carbon::IsSecureEventInputEnabled()` + C-ABI (`include/envi_mac.h`) | Isolated in `secure_input.rs` & `ffi.rs` |
 | `crates/adapter-win/` | Windows TSF-first + `WH_KEYBOARD_LL` tray host (`EnVi.exe`) + `GetWindowTextW`/`GetClassNameW` + C-ABI (`include/envi_win.h`) | Isolated in `win32_*.rs`, `settings/win/`, `win_os.rs`, `ffi.rs`; phần còn lại của `settings/` (chữ, màu, bố cục) kiểm được trên mọi máy |

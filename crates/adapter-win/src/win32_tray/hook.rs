@@ -476,8 +476,10 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                 | WinDirective::UipiElevatedPassThrough { .. }
                 | WinDirective::ResetWord { .. }
                 | WinDirective::YieldToApp { .. }
-                | WinDirective::ClipboardPaste(_)
                 | WinDirective::TsfUpdateComposition { .. } => false,
+                WinDirective::ClipboardPaste(plan) => {
+                    send_remote_transient_clipboard(fg, 0, &plan.text).is_ok()
+                }
                 WinDirective::HandledNoOp => true,
                 WinDirective::LegacySendInput {
                     backspaces, text, ..
@@ -512,6 +514,10 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                                 || kb.vk_code == u32::from(VK_TAB)
                             {
                                 send_key_tap(kb.vk_code as u16);
+                            }
+                            let left = st.session.engine_mut().take_cursor_left();
+                            for _ in 0..left {
+                                send_key_tap(VK_LEFT);
                             }
                             true
                         }

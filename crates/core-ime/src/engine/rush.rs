@@ -124,10 +124,10 @@ impl EnViEngine {
     }
 
     /// "anhyeeu" → "anh yêu". Chỉ khi dòng đang là tiếng Việt, có gõ dấu, và chỉ có một cách tách.
-    fn split_glued(&self) -> Option<(String, String)> {
+    pub(super) fn split_glued(&self) -> Option<(String, String)> {
         let raw = self.raw_ascii.as_str();
         // Hai âm tiết tiếng Việt ghép dính tối đa ~16 phím; chặn chuỗi dài (URL, mã đơn, token)
-        // để không sinh hàng trăm `EnViEngine` tạm gây khựng luồng bắt phím hệ điều hành.
+        // để không sinh nhiều `EnViEngine` tạm gây khựng luồng bắt phím hệ điều hành.
         let plain_word = (4..=16).contains(&raw.len())
             && raw.chars().all(|c| c.is_ascii_alphanumeric())
             && !raw.chars().skip(1).any(|c| c.is_ascii_uppercase());
@@ -136,10 +136,17 @@ impl EnViEngine {
         {
             return None;
         }
+        // Tái sử dụng duy nhất 1 bộ lõi nhẹ trên toàn vòng lặp (tránh cấp phát tới 26 `EnViEngine`).
+        let mut scratch = Self::new_scratch(LayoutConfig {
+            auto_capitalize: false,
+            ..self.config.clone()
+        });
         let mut ways = Vec::new();
         for i in 2..raw.len().saturating_sub(1) {
             let (a, b) = raw.split_at(i);
-            let Some((first, second)) = self.compose(a).zip(self.compose(b)) else {
+            let Some((first, second)) =
+                Self::compose_with(&mut scratch, a).zip(Self::compose_with(&mut scratch, b))
+            else {
                 continue;
             };
             // Một chữ lẻ thường là đuôi của từ đang dở ("đư|ợ", "vi|ê"), không phải từ riêng.
@@ -204,12 +211,43 @@ impl EnViEngine {
         self.emit_legacy_replace_text(event, &shown, wanted)
     }
 
-    /// Gõ thử chuỗi phím trên bộ lõi trắng; `None` nếu không ra một âm tiết tiếng Việt.
+    /// Bản lõi nhẹ 0 cấp phát bộ đệm cho `rush.rs` thử tách từ dính trên đường nóng.
+    fn new_scratch(config: LayoutConfig) -> Self {
+        Self {
+            config,
+            state_epoch: 0,
+            last_seq: 0,
+            history: Vec::new(),
+            raw_ascii: String::new(),
+            rendered: String::new(),
+            reverted_raw: false,
+            committed: Vec::new(),
+            pace: Pace::default(),
+            retyped: None,
+            touching: None,
+            resume: None,
+            sentence: Sentence::Inside,
+            bypassed_apps: BTreeSet::new(),
+            never_accent_words: BTreeSet::new(),
+            revert_counts: BTreeMap::new(),
+            learned_never_accent: BTreeSet::new(),
+            dictionary: BoundedDictionary::new(0),
+            diagnostics: RedactedRingBuffer::new(),
+            pending_cursor_left: 0,
+        }
+    }
+
+    /// Gõ thử chuỗi phím trên bộ lõi nhẹ; `None` nếu không ra một âm tiết tiếng Việt.
     fn compose(&self, keys: &str) -> Option<String> {
-        let mut scratch = Self::new(LayoutConfig {
+        let mut scratch = Self::new_scratch(LayoutConfig {
             auto_capitalize: false,
             ..self.config.clone()
         });
+        Self::compose_with(&mut scratch, keys)
+    }
+
+    fn compose_with(scratch: &mut Self, keys: &str) -> Option<String> {
+        scratch.clear_active_word();
         let focus = FocusContext {
             commit_mode: CommitMode::LegacyInject,
             ..FocusContext::default()

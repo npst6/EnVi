@@ -10,8 +10,8 @@
 use core_ime::sidecar_dict::SidecarDict;
 use core_ime::EnViEngine;
 use ime_protocol::{
-    EpochToken, FocusContext, InputEvent, InputMethod, KeyCode, KeyModifiers, LayoutConfig,
-    TonePlacement,
+    CommitMode, EpochToken, FocusContext, ImeAction, InputEvent, InputMethod, KeyCode,
+    KeyModifiers, LayoutConfig, TonePlacement,
 };
 
 struct XorShift64(u64);
@@ -170,4 +170,91 @@ fn auto_learn_never_accent_after_three_explicit_reverts() {
         "phải tự học 'tuns' sau 3 lần hoàn tác dấu"
     );
     assert!(engine.learned_never_accent_words().contains("tuns"));
+}
+
+#[test]
+fn macro_all_caps_preserves_dynamic_tokens_and_cursor() {
+    let mut dict = core_ime::BoundedDictionary::new(64 * 1024);
+    assert!(dict
+        .insert("dt".to_owned(), "ngày {date} {cursor}hết".to_owned())
+        .is_ok());
+    let hit = dict.lookup_smart_case_with_cursor("DT");
+    assert!(hit.is_some(), "khớp gõ tắt IN HOA");
+    let (text, back) = hit.unwrap_or_default();
+    assert!(
+        !text.contains("{DATE}") && !text.contains("{date}") && !text.contains("{CURSOR}"),
+        "không được làm hỏng token động khi gõ IN HOA: {text}"
+    );
+    assert!(text.starts_with("NGÀY "), "phải viết hoa phần chữ: {text}");
+    assert!(
+        text.ends_with("HẾT"),
+        "phải viết hoa phần sau cursor: {text}"
+    );
+    assert_eq!(back, 3, "phải giữ đúng số bước lùi con trỏ cho 'HẾT'");
+}
+
+#[test]
+fn dictionary_remove_normalizes_case_and_nfc() {
+    let mut dict = core_ime::BoundedDictionary::new(64 * 1024);
+    assert!(dict.insert("VN".to_owned(), "Việt Nam".to_owned()).is_ok());
+    assert!(
+        dict.remove("VN"),
+        "remove phải chuẩn hóa chữ thường như insert"
+    );
+    assert!(dict.is_empty());
+    assert_eq!(dict.used_bytes(), 0);
+}
+
+#[test]
+fn engine_reports_cursor_left_for_cursor_macro_and_splits_glued_in_composition() {
+    let mut engine = EnViEngine::new(LayoutConfig::default());
+    assert!(engine
+        .dictionary_mut()
+        .insert("fnx".to_owned(), "fn {cursor}() {}".to_owned())
+        .is_ok());
+    let focus = FocusContext {
+        focus_epoch: 1,
+        commit_mode: CommitMode::Composition,
+        ..FocusContext::default()
+    };
+    let mut seq = 1u64;
+    let mut send = |eng: &mut EnViEngine, key: KeyCode| {
+        let ev = InputEvent {
+            epoch: EpochToken::new(1, seq),
+            timestamp_ms: seq * 10,
+            rtt_ms: 0,
+            scan_code: 0,
+            virtual_key: 0,
+            key,
+            modifiers: KeyModifiers::default(),
+            is_synthetic: false,
+        };
+        seq += 1;
+        eng.process_event(&focus, &ev)
+    };
+    for ch in ['f', 'n', 'x'] {
+        let _ = send(&mut engine, KeyCode::Char(ch));
+    }
+    let act = send(&mut engine, KeyCode::Space);
+    assert!(matches!(
+        act,
+        ImeAction::CommitComposition { ref text, .. } if text == "fn () {} "
+    ));
+    // 5 ký tự "() {}" + 1 dấu cách ở cuối = 6 bước lùi để con trỏ nằm đúng vị trí `{cursor}`.
+    assert_eq!(engine.take_cursor_left(), 6);
+    assert_eq!(engine.take_cursor_left(), 0);
+
+    // Kiểm tra tách từ dính `anhyeeu` hoạt động cả ở chế độ Composition (sau khi dòng đã có chữ Việt).
+    for ch in ['t', 'o', 'o', 'i'] {
+        let _ = send(&mut engine, KeyCode::Char(ch));
+    }
+    let _ = send(&mut engine, KeyCode::Space);
+    for ch in ['a', 'n', 'h', 'y', 'e', 'e', 'u'] {
+        let _ = send(&mut engine, KeyCode::Char(ch));
+    }
+    let act = send(&mut engine, KeyCode::Space);
+    assert!(
+        matches!(act, ImeAction::CommitComposition { ref text, .. } if text == "anh yêu "),
+        "Composition cũng phải tách từ dính 'anhyeeu': {act:?}"
+    );
 }

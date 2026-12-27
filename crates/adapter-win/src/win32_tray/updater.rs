@@ -430,28 +430,27 @@ fn spawn_update_checker() {
         .spawn(|| {
             lower_background_thread_priority();
             std::thread::sleep(std::time::Duration::from_secs(3));
-            let mut dict_synced = ensure_sidecar_dict();
-            std::thread::sleep(std::time::Duration::from_secs(7));
-            settings::trim_working_set();
+            let mut dict_synced = false;
             loop {
-                if !dict_synced {
-                    dict_synced = ensure_sidecar_dict();
-                }
-                if UPDATE_BUSY.load(Ordering::Relaxed) == 0 {
-                    check_for_update(false);
-                }
-                // Tự cài ngầm 100%, không hỏi: chạy cho CẢ bản Admin (`EnVi-Setup.exe`) lẫn bản portable
-                // không-Admin (`%LOCALAPPDATA%\EnVi` tự giải nén `.zip` qua `tar.exe` có sẵn của Windows).
-                if !pending_update_tag().is_empty()
-                    && (settings::is_admin() || portable_install_dir().is_some())
-                {
-                    // Tự ép nâng cấp bản cũ ngay khi ngơi tay 5 giây để mọi máy luôn chạy bản mới nhất.
-                    while idle_ms() < 5_000 {
-                        std::thread::sleep(std::time::Duration::from_secs(2));
+                let allow_auto = win_config_path()
+                    .map(|p| envi_runtime::load_config_with_backup(&p).auto_update)
+                    .unwrap_or(true);
+                if allow_auto {
+                    if !dict_synced {
+                        dict_synced = ensure_sidecar_dict();
                     }
-                    start_update_install(true);
+                    if UPDATE_BUSY.load(Ordering::Relaxed) == 0 {
+                        check_for_update(false);
+                    }
+                    if !pending_update_tag().is_empty()
+                        && (settings::is_admin() || portable_install_dir().is_some())
+                    {
+                        while idle_ms() < 5_000 {
+                            std::thread::sleep(std::time::Duration::from_secs(2));
+                        }
+                        start_update_install(true);
+                    }
                 }
-                // Xả lại trang bộ đệm TLS/WinHTTP sau mỗi chu kỳ kiểm tra mạng (không ảnh hưởng luồng gõ).
                 settings::trim_working_set();
                 std::thread::sleep(std::time::Duration::from_secs(300));
             }

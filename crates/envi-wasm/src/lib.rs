@@ -81,6 +81,20 @@ pub extern "C" fn envi_wasm_reset(method: u8, modern_tone: u8) {
     });
 }
 
+#[no_mangle]
+pub extern "C" fn envi_wasm_set_options(smart_restore: u8, auto_correct: u8, quick_typing: u8) {
+    STATE.with(|cell| {
+        let Ok(mut st) = cell.try_borrow_mut() else {
+            return;
+        };
+        let mut cfg = st.engine.config().clone();
+        cfg.smart_restore = smart_restore != 0;
+        cfg.auto_correct = auto_correct != 0;
+        cfg.quick_typing = quick_typing != 0;
+        st.engine.set_config(cfg);
+    });
+}
+
 /// Process a single word string end-to-end through real `EnViEngine` and write UTF-8 result into `out_buf`.
 /// Returns byte length of result; read bytes via `envi_wasm_out_ptr()`.
 #[no_mangle]

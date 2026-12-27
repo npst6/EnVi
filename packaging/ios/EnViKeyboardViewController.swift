@@ -185,7 +185,7 @@ final class EnViKeyboardViewController: UIInputViewController {
 
     private func syncFieldState() {
         guard let h = handle else { return }
-        let isSecure: UInt8 = (textDocumentProxy.isSecureTextEntry ?? false) ? 1 : 0
+        let isSecure: UInt8 = ((textDocumentProxy.isSecureTextEntry ?? false) || !vietnameseEnabled) ? 1 : 0
         _ = envi_mobile_field_changed(h, isSecure)
     }
 }

@@ -120,6 +120,8 @@ pub struct EnViEngine {
     learned_never_accent: BTreeSet<String>,
     dictionary: BoundedDictionary,
     diagnostics: RedactedRingBuffer<128>,
+    /// Số ký tự cần lùi con trỏ sang trái sau khi vừa bung gõ tắt có thẻ `{cursor}`.
+    pending_cursor_left: usize,
 }
 
 impl EnViEngine {
@@ -146,7 +148,13 @@ impl EnViEngine {
             learned_never_accent: BTreeSet::new(),
             dictionary: BoundedDictionary::new(max_dict),
             diagnostics: RedactedRingBuffer::new(),
+            pending_cursor_left: 0,
         }
+    }
+
+    /// Lấy và xóa số bước mũi tên trái cần lùi sau gõ tắt `{cursor}`.
+    pub fn take_cursor_left(&mut self) -> usize {
+        std::mem::take(&mut self.pending_cursor_left)
     }
 
     #[must_use]
@@ -302,6 +310,7 @@ impl EnViEngine {
 
     /// Hàm chuyển trạng thái lõi: `(state_epoch, focus_epoch, event) -> ImeAction`.
     pub fn process_event(&mut self, focus: &FocusContext, event: &InputEvent) -> ImeAction {
+        self.pending_cursor_left = 0;
         // 1. Bỏ qua phím giả do chính EnVi phát ra để chống vòng lặp hook vô hạn.
         if event.is_synthetic {
             return ImeAction::NoOp;
@@ -516,10 +525,16 @@ impl EnViEngine {
 
         let allow_macro = !matches!(event.key, KeyCode::Enter | KeyCode::Tab);
         let macro_hit = allow_macro
-            .then(|| self.dictionary.lookup_smart_case(&self.raw_ascii))
+            .then(|| {
+                self.dictionary
+                    .lookup_smart_case_with_cursor(&self.raw_ascii)
+            })
             .flatten();
         let expanded_macro = macro_hit.is_some();
-        let mut final_text = macro_hit.unwrap_or_else(|| self.rendered.clone());
+        let (mut final_text, cursor_back) = match macro_hit {
+            Some((text, back)) => (text, back),
+            None => (self.rendered.clone(), 0),
+        };
         // Không chạy `quick_coda` lên nội dung vừa bung từ gõ tắt (`log` -> `long`, `bug` -> `bung`).
         let run_quick_coda = !expanded_macro
             && self.config.quick_typing
@@ -530,13 +545,16 @@ impl EnViEngine {
                 final_text = full;
             }
         }
-        let untangled = (is_recallable_separator(event.key)
-            && focus.commit_mode == CommitMode::LegacyInject
-            && final_text == self.rendered)
-            .then(|| self.untangle_rush())
-            .flatten();
-        if let Some((previous, text)) = untangled {
-            return self.replace_untangled(event, previous, &text);
+        if is_recallable_separator(event.key) && final_text == self.rendered {
+            if focus.commit_mode == CommitMode::LegacyInject {
+                if let Some((previous, text)) = self.untangle_rush() {
+                    return self.replace_untangled(event, previous, &text);
+                }
+            } else if self.config.auto_correct && !self.config.macros_only {
+                if let Some((first, second)) = self.split_glued() {
+                    final_text = format!("{first} {second}");
+                }
+            }
         }
         if final_text == self.rendered {
             // Bỏ dấu giữa chừng ("sorry", "worry") vẫn còn chữ méo thì cũng trả về; chữ đã thô mà là
@@ -601,6 +619,9 @@ impl EnViEngine {
             KeyCode::Char(c) => Some(c),
             _ => None,
         };
+        if cursor_back > 0 {
+            self.pending_cursor_left = cursor_back.saturating_add(usize::from(sep.is_some()));
+        }
 
         match focus.commit_mode {
             CommitMode::Composition => {

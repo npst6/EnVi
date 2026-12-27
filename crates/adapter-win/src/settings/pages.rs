@@ -394,6 +394,15 @@ fn system(view: &View, lang: Lang) -> Vec<Block> {
                 ),
                 setting(
                     lang,
+                    text("Tự động cập nhật", "Automatic Updates"),
+                    Some(text(
+                        "Tắt để chạy 100% ngoại tuyến, không kết nối GitHub",
+                        "Turn off for 100% offline mode with no GitHub checks",
+                    )),
+                    Control::Switch(Toggle::AutoUpdate),
+                ),
+                setting(
+                    lang,
                     text("Cập nhật", "Updates"),
                     Some(text(
                         "Tự cài khi máy rảnh, luôn kiểm chữ ký",

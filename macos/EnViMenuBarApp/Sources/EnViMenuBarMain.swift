@@ -244,18 +244,19 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         if !config.launchAtLogin, isLaunchAtLoginEnabled() { setLaunchAtLogin(false) }
         observeAppFocus()
         startEventTap(promptIfUntrusted: true)
-        // Always-on silent background auto-update: check 5s after launch and every 15 minutes
-        // (with 90s coalesced tolerance = 0.0% idle CPU, TLS 1.2, bản tải về luôn phải đúng chữ ký).
-        config.autoUpdate = true
+        // Tôn trọng tùy chọn `autoUpdate` của người dùng (mặc định bật; tắt là 100% ngoại tuyến).
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
-            self?.ensureSidecarDictAsync()
+            guard let self = self, self.config.autoUpdate else { return }
+            self.ensureSidecarDictAsync()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
-            self?.checkForUpdates(silent: true)
+            guard let self = self, self.config.autoUpdate else { return }
+            self.checkForUpdates(silent: true)
         }
         autoUpdateTimer?.invalidate()
         let updTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
-            self?.checkForUpdates(silent: true)
+            guard let self = self, self.config.autoUpdate else { return }
+            self.checkForUpdates(silent: true)
         }
         updTimer.tolerance = 30
         autoUpdateTimer = updTimer

@@ -386,6 +386,18 @@ def ensure_sidecar_dict(
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def _auto_update_enabled() -> bool:
+    try:
+        cfg_path = pathlib.Path.home() / ".config" / "ev" / "config.json"
+        if cfg_path.is_file():
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("autoUpdate") is False:
+                return False
+    except Exception:
+        pass
+    return True
+
+
 def start_background_updater(
     current_version: str,
     daemon_bin: str,
@@ -393,19 +405,22 @@ def start_background_updater(
 ) -> threading.Thread:
     def _worker() -> None:
         time.sleep(CHECK_DELAY_S)
-        ensure_sidecar_dict(current_version, daemon_bin)
+        dict_synced = False
         retry_after = 0.0
         while True:
-            now = time.monotonic()
-            if now >= retry_after and is_user_install_writable():
-                tag = fetch_signed_release_tag(current_version)
-                if tag:
-                    while idle_seconds() < IDLE_THRESHOLD_S:
-                        time.sleep(5.0)
-                    if not perform_update(tag, daemon_bin):
-                        retry_after = time.monotonic() + RETRY_BACKOFF_S
-                    else:
-                        return
+            if _auto_update_enabled():
+                if not dict_synced:
+                    dict_synced = ensure_sidecar_dict(current_version, daemon_bin)
+                now = time.monotonic()
+                if now >= retry_after and is_user_install_writable():
+                    tag = fetch_signed_release_tag(current_version)
+                    if tag:
+                        while idle_seconds() < IDLE_THRESHOLD_S:
+                            time.sleep(5.0)
+                        if not perform_update(tag, daemon_bin):
+                            retry_after = time.monotonic() + RETRY_BACKOFF_S
+                        else:
+                            return
             time.sleep(CHECK_INTERVAL_S)
 
     thread = threading.Thread(target=_worker, name="envi-linux-updater", daemon=True)

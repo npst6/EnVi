@@ -24,6 +24,7 @@ pub struct BoundedDictionary {
     entries: BTreeMap<String, String>,
     used_bytes: usize,
     max_bytes: usize,
+    tz_offset_secs: i32,
 }
 
 impl BoundedDictionary {
@@ -34,7 +35,13 @@ impl BoundedDictionary {
             entries: BTreeMap::new(),
             used_bytes: 0,
             max_bytes,
+            tz_offset_secs: 7 * 3600,
         }
+    }
+
+    /// Đặt độ lệch múi giờ cục bộ (tính bằng giây so với UTC, mặc định UTC+7) cho `{date}`/`{time}`.
+    pub const fn set_tz_offset_secs(&mut self, offset_secs: i32) {
+        self.tz_offset_secs = offset_secs;
     }
 
     /// Chi phí bộ nhớ ước tính thêm cho mỗi nút trong `BTreeMap`.
@@ -106,40 +113,54 @@ impl BoundedDictionary {
     /// Giống `lookup_smart_case`, nhưng trả thêm số ký tự cần lùi con trỏ sang trái nếu mẫu chứa `{cursor}`.
     #[must_use]
     pub fn lookup_smart_case_with_cursor(&self, key: &str) -> Option<(String, usize)> {
-        let base = if let Some(exact) = self.entries.get(key) {
-            exact.clone()
+        let (val, all_upper, first_upper) = if let Some(exact) = self.entries.get(key) {
+            (exact.as_str(), false, false)
         } else {
             let lower = vn_to_lower(key);
             let val = self.entries.get(&lower)?;
             let mut chars = key.chars();
-            let first_upper = chars.next().is_some_and(is_vn_upper);
-            let all_upper = first_upper
+            let first = chars.next().is_some_and(is_vn_upper);
+            let all = first
                 && key.chars().filter(|&c| is_vn_alpha(c)).count() >= 2
                 && key.chars().filter(|&c| is_vn_alpha(c)).all(is_vn_upper);
-            if all_upper {
-                vn_to_upper(val)
-            } else if first_upper {
-                let mut vchars = val.chars();
-                match vchars.next() {
-                    Some(first) => {
-                        let mut out = String::with_capacity(val.len());
-                        out.push(vn_to_upper_char(first));
-                        out.push_str(vchars.as_str());
-                        out
-                    }
-                    None => String::new(),
-                }
-            } else {
-                val.clone()
-            }
+            (val.as_str(), all, first)
         };
-        Some(split_cursor_marker(&expand_dynamic_tokens(&base)))
+        // Tách `{cursor}` và mở rộng biến động TRƯỚC khi đổi chữ hoa để không phá `{date}`/`{cursor}`.
+        let (raw_before, raw_after) = split_cursor_parts(val);
+        let mut before = expand_dynamic_tokens(&raw_before, self.tz_offset_secs);
+        let mut after = raw_after.map(|s| expand_dynamic_tokens(&s, self.tz_offset_secs));
+        if all_upper {
+            before = vn_to_upper(&before);
+            if let Some(ref mut a) = after {
+                *a = vn_to_upper(a);
+            }
+        } else if first_upper {
+            if !before.is_empty() {
+                before = capitalize_first(&before);
+            } else if let Some(ref mut a) = after {
+                *a = capitalize_first(a);
+            }
+        }
+        match after {
+            Some(a) => {
+                let back = a.chars().count();
+                before.push_str(&a);
+                Some((before, back))
+            }
+            None => Some((before, 0)),
+        }
     }
 
-    /// Xóa một mục gõ tắt và trừ lại dung lượng đã tính.
+    /// Xóa một mục gõ tắt (chuẩn hóa NFC + chữ thường giống `insert`) và trừ lại dung lượng đã tính.
     pub fn remove(&mut self, key: &str) -> bool {
-        if let Some(old_val) = self.entries.remove(key) {
-            let cost = key
+        let normalized_key = crate::charset::normalize_vietnamese_nfd_to_nfc(key);
+        let clean_key: String = vn_to_lower(&normalized_key)
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(Self::MAX_KEY_CHARS)
+            .collect();
+        if let Some(old_val) = self.entries.remove(&clean_key) {
+            let cost = clean_key
                 .len()
                 .saturating_add(old_val.len())
                 .saturating_add(Self::ENTRY_OVERHEAD);
@@ -181,13 +202,26 @@ impl BoundedDictionary {
     }
 }
 
+fn capitalize_first(val: &str) -> String {
+    let mut vchars = val.chars();
+    match vchars.next() {
+        Some(first) => {
+            let mut out = String::with_capacity(val.len());
+            out.push(vn_to_upper_char(first));
+            out.push_str(vchars.as_str());
+            out
+        }
+        None => String::new(),
+    }
+}
+
 /// Mở rộng các biến gõ tắt động `{date}`, `{iso_date}`, `{time}`, `{datetime}` (0 crate ngoài).
 /// Chi phí bằng 0 cho mọi từ gõ tắt tĩnh không chứa dấu `{`.
-fn expand_dynamic_tokens(text: &str) -> String {
+fn expand_dynamic_tokens(text: &str, tz_offset_secs: i32) -> String {
     if !text.contains('{') {
         return text.to_owned();
     }
-    let Some((y, m, d, hh, mm)) = current_vn_ymd_hm() else {
+    let Some((y, m, d, hh, mm)) = current_local_ymd_hm(tz_offset_secs) else {
         return text.to_owned();
     };
     let date = format!("{d:02}/{m:02}/{y:04}");
@@ -200,28 +234,23 @@ fn expand_dynamic_tokens(text: &str) -> String {
         .replace("{time}", &time)
 }
 
-/// Tách thẻ `{cursor}` (nếu có) khỏi chuỗi gõ tắt và trả về `(chuỗi_sạch, số_ký_tự_sau_con_trỏ)`.
-fn split_cursor_marker(text: &str) -> (String, usize) {
+/// Tách thẻ `{cursor}` (nếu có) thành phần trước và sau vị trí đặt con trỏ.
+fn split_cursor_parts(text: &str) -> (String, Option<String>) {
     const MARKER: &str = "{cursor}";
     let Some((before, after)) = text.split_once(MARKER) else {
-        return (text.to_owned(), 0);
+        return (text.to_owned(), None);
     };
-    let clean_after = after.replace(MARKER, "");
-    let back_chars = clean_after.chars().count();
-    let mut out = String::with_capacity(before.len() + clean_after.len());
-    out.push_str(before);
-    out.push_str(&clean_after);
-    (out, back_chars)
+    (before.to_owned(), Some(after.replace(MARKER, "")))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn current_vn_ymd_hm() -> Option<(i64, u32, u32, u32, u32)> {
-    // Múi giờ Việt Nam chuẩn (UTC+7); dùng thuật toán Howard Hinnant không cần crate `chrono`.
-    let secs = std::time::SystemTime::now()
+fn current_local_ymd_hm(tz_offset_secs: i32) -> Option<(i64, u32, u32, u32, u32)> {
+    // Dùng thuật toán Howard Hinnant không cần crate `chrono`.
+    let utc = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?
-        .as_secs()
-        .saturating_add(7 * 3600);
+        .as_secs() as i64;
+    let secs = utc.saturating_add(i64::from(tz_offset_secs)).max(0) as u64;
     let days = (secs / 86_400) as i64;
     let rem = (secs % 86_400) as u32;
     let hh = rem / 3_600;
@@ -240,6 +269,6 @@ fn current_vn_ymd_hm() -> Option<(i64, u32, u32, u32, u32)> {
 }
 
 #[cfg(target_arch = "wasm32")]
-const fn current_vn_ymd_hm() -> Option<(i64, u32, u32, u32, u32)> {
+const fn current_local_ymd_hm(_tz_offset_secs: i32) -> Option<(i64, u32, u32, u32, u32)> {
     None
 }

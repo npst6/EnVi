@@ -72,10 +72,11 @@ pub enum Toggle {
     MacroEnabled,
     MacroInEnglish,
     LaunchAtLogin,
+    AutoUpdate,
 }
 
 impl Toggle {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Enabled,
         Self::SwitchSound,
         Self::ModernTone,
@@ -90,6 +91,7 @@ impl Toggle {
         Self::MacroEnabled,
         Self::MacroInEnglish,
         Self::LaunchAtLogin,
+        Self::AutoUpdate,
     ];
 
     /// 2001 và 2004 được `scripts/dev/test-windows-typing.ps1` gọi thẳng: không đổi.
@@ -109,6 +111,7 @@ impl Toggle {
             Self::MacroInEnglish => 2033,
             Self::LaunchAtLogin => 2034,
             Self::EscRestoreRaw => 2035,
+            Self::AutoUpdate => 2036,
         }
     }
 
@@ -132,6 +135,7 @@ impl Toggle {
             Self::MacroEnabled => &mut cfg.macro_enabled,
             Self::MacroInEnglish => &mut cfg.macro_in_english,
             Self::LaunchAtLogin => &mut cfg.launch_at_login,
+            Self::AutoUpdate => &mut cfg.auto_update,
         })
     }
 
@@ -151,6 +155,7 @@ impl Toggle {
             Self::MacroEnabled => cfg.macro_enabled,
             Self::MacroInEnglish => cfg.macro_in_english,
             Self::LaunchAtLogin => cfg.launch_at_login,
+            Self::AutoUpdate => cfg.auto_update,
         }
     }
 

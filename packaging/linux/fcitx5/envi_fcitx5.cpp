@@ -78,6 +78,23 @@ public:
         return true;
     }
 
+    static std::string unescapeIpc(const std::string &s) {
+        std::string out;
+        out.reserve(s.size());
+        for (size_t i = 0; i < s.size(); ++i) {
+            if (s[i] == '\\' && i + 1 < s.size()) {
+                char n = s[++i];
+                if (n == 'n') out.push_back('\n');
+                else if (n == 'r') out.push_back('\r');
+                else if (n == '\\') out.push_back('\\');
+                else { out.push_back('\\'); out.push_back(n); }
+            } else {
+                out.push_back(s[i]);
+            }
+        }
+        return out;
+    }
+
     std::string query(const std::string &cmd) {
         if (!ensureRunning()) {
             return "PASS";
@@ -86,12 +103,21 @@ public:
             close();
             return "PASS";
         }
+        std::string out;
         char buf[1024];
-        if (!std::fgets(buf, sizeof(buf), out_fp_)) {
+        while (std::fgets(buf, sizeof(buf), out_fp_)) {
+            out.append(buf);
+            if (!out.empty() && out.back() == '\n') {
+                break;
+            }
+            if (out.size() > 16384) {
+                break;
+            }
+        }
+        if (out.empty()) {
             close();
             return "PASS";
         }
-        std::string out(buf);
         while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) {
             out.pop_back();
         }
@@ -126,17 +152,45 @@ class EnViEngine final : public fcitx::InputMethodEngineV2 {
 public:
     explicit EnViEngine(fcitx::Instance *instance) : instance_(instance) {}
 
+    static bool isRemoteProgram(const std::string &prog) {
+        std::string lower = prog;
+        for (char &c : lower) {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        static const char *kRemote[] = {
+            "rustdesk", "anydesk", "teamviewer", "remmina", "freerdp",
+            "vnc", "parsec", "moonlight", "sunshine", "wayvnc", "remotedesktop"};
+        for (const char *kw : kRemote) {
+            if (lower.find(kw) != std::string::npos) return true;
+        }
+        return false;
+    }
+
+    void flushPreedit(fcitx::InputContext *ic) {
+        if (!preedit_.empty()) {
+            ic->commitString(preedit_);
+            preedit_.clear();
+        }
+        ic->inputPanel().reset();
+        ic->updatePreedit();
+    }
+
     void activate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) override {
         auto *ic = event.inputContext();
         bool isPassword = ic->capabilityFlags().test(fcitx::CapabilityFlag::Password);
         std::string app = ic->program().empty() ? "fcitx5" : ic->program();
-        daemon_.query("FOCUS " + app + (isPassword ? " 1 0" : " 0 0"));
+        bool isRemote = isRemoteProgram(app);
+        daemon_.query("FOCUS " + app + (isPassword ? " 1 " : " 0 ") + (isRemote ? "1" : "0"));
+    }
+
+    void deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) override {
+        flushPreedit(event.inputContext());
+        daemon_.query("RESET");
     }
 
     void reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) override {
+        flushPreedit(event.inputContext());
         daemon_.query("RESET");
-        event.inputContext()->inputPanel().reset();
-        event.inputContext()->updatePreedit();
     }
 
     void keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &keyEvent) override {
@@ -150,8 +204,7 @@ public:
         auto key = keyEvent.key();
         if (key.states().testAny(fcitx::KeyStates{
                 fcitx::KeyState::Ctrl, fcitx::KeyState::Alt, fcitx::KeyState::Super})) {
-            ic->inputPanel().reset();
-            ic->updatePreedit();
+            flushPreedit(ic);
             daemon_.query("RESET");
             return;
         }
@@ -160,12 +213,29 @@ public:
             resp = daemon_.query("BACKSPACE");
         } else if (key.check(FcitxKey_space)) {
             resp = daemon_.query("SPACE");
-        } else if (key.check(FcitxKey_Return) || key.check(FcitxKey_Tab) || key.check(FcitxKey_Escape)
+        } else if (key.check(FcitxKey_Return) || key.check(FcitxKey_KP_Enter) || key.check(FcitxKey_Tab)) {
+            if (!preedit_.empty()) {
+                std::string cmd = key.check(FcitxKey_Tab) ? "TAB" : "ENTER";
+                std::string r = daemon_.query(cmd);
+                if (r.rfind("COMMIT|", 0) == 0) {
+                    preedit_.clear();
+                    ic->inputPanel().reset();
+                    ic->updatePreedit();
+                    std::string committed = DaemonPipe::unescapeIpc(r.substr(7));
+                    if (!committed.empty()) ic->commitString(committed);
+                } else {
+                    flushPreedit(ic);
+                    daemon_.query("RESET");
+                }
+            } else {
+                daemon_.query("RESET");
+            }
+            return;
+        } else if (key.check(FcitxKey_Escape)
                    || key.check(FcitxKey_Delete) || key.check(FcitxKey_Left) || key.check(FcitxKey_Right)
                    || key.check(FcitxKey_Up) || key.check(FcitxKey_Down) || key.check(FcitxKey_Home)
                    || key.check(FcitxKey_End)) {
-            ic->inputPanel().reset();
-            ic->updatePreedit();
+            flushPreedit(ic);
             daemon_.query("RESET");
             return;
         } else {
@@ -177,17 +247,20 @@ public:
             }
         }
         if (resp.rfind("PREEDIT|", 0) == 0) {
+            preedit_ = DaemonPipe::unescapeIpc(resp.substr(8));
             fcitx::Text preedit;
-            preedit.append(resp.substr(8), fcitx::TextFormatFlag::Underline);
+            preedit.append(preedit_, fcitx::TextFormatFlag::Underline);
             ic->inputPanel().setClientPreedit(preedit);
             ic->updatePreedit();
             keyEvent.filterAndAccept();
         } else if (resp.rfind("COMMIT|", 0) == 0) {
+            preedit_.clear();
             ic->inputPanel().reset();
             ic->updatePreedit();
-            ic->commitString(resp.substr(7));
+            ic->commitString(DaemonPipe::unescapeIpc(resp.substr(7)));
             keyEvent.filterAndAccept();
         } else if (resp == "HIDE") {
+            preedit_.clear();
             ic->inputPanel().reset();
             ic->updatePreedit();
             keyEvent.filterAndAccept();
@@ -199,6 +272,7 @@ public:
 private:
     fcitx::Instance *instance_;
     DaemonPipe daemon_;
+    std::string preedit_;
 };
 
 class EnViEngineFactory final : public fcitx::AddonFactory {

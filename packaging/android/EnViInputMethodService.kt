@@ -37,18 +37,27 @@ class EnViInputMethodService : InputMethodService() {
     private var vietnameseEnabled: Boolean = true
     private val letterButtons = mutableListOf<Button>()
 
-    private val alphaRows = listOf(
-        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
-        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
-        listOf("⇧", "z", "x", "c", "v", "b", "n", "m", "⌫"),
-        listOf("123", "V", "EnVi · Tiếng Việt", ".", "⏎")
-    )
-    private val symbolRows = listOf(
-        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-        listOf("-", "/", ":", ";", "(", ")", "@", "&", "\"", "?"),
-        listOf("ABC", ".", ",", "!", "'", "+", "=", "_", "⌫"),
-        listOf("ABC", "V", "EnVi · Tiếng Việt", ".", "⏎")
-    )
+    private fun alphaRows(): List<List<String>> {
+        val ve = if (vietnameseEnabled) "V" else "E"
+        val spaceLabel = if (vietnameseEnabled) "EnVi · Tiếng Việt" else "EnVi · English"
+        return listOf(
+            listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+            listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+            listOf("⇧", "z", "x", "c", "v", "b", "n", "m", "⌫"),
+            listOf("123", ve, spaceLabel, ".", "⏎")
+        )
+    }
+
+    private fun symbolRows(): List<List<String>> {
+        val ve = if (vietnameseEnabled) "V" else "E"
+        val spaceLabel = if (vietnameseEnabled) "EnVi · Tiếng Việt" else "EnVi · English"
+        return listOf(
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+            listOf("-", "/", ":", ";", "(", ")", "@", "&", "\"", "?"),
+            listOf("ABC", ".", ",", "!", "'", "+", "=", "_", "⌫"),
+            listOf("ABC", ve, spaceLabel, ".", "⏎")
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -75,7 +84,7 @@ class EnViInputMethodService : InputMethodService() {
             setBackgroundColor(bgColor)
             setPadding(8, 12, 8, 12)
         }
-        val activeRows = if (symbolMode) symbolRows else alphaRows
+        val activeRows = if (symbolMode) symbolRows() else alphaRows()
         for (row in activeRows) {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -139,7 +148,7 @@ class EnViInputMethodService : InputMethodService() {
             "todesk",
             "sunlogin",
         ).any { pkg.contains(it) }
-        EnViNativeBridge.nativeFieldChanged(handle, isPassword || isRemoteDesktopApp)
+        EnViNativeBridge.nativeFieldChanged(handle, isPassword || isRemoteDesktopApp || !vietnameseEnabled)
     }
 
     private fun onKeyLabelClicked(label: String) {

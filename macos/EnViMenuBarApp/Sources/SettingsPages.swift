@@ -573,6 +573,12 @@ private struct SystemPage: View {
                 SettingsCard(title: model.L("Khởi động & Cập nhật", "Startup & Updates")) {
                     SettingToggleRow(title: model.L("Mở cùng macOS", "Open at Login"), isOn: $model.state.launchAtLogin)
                     Divider()
+                    SettingToggleRow(
+                        title: model.L("Tự động cập nhật", "Automatic Updates"),
+                        note: model.L("Tắt để chạy 100% ngoại tuyến, không kết nối GitHub", "Turn off for 100% offline mode with no GitHub checks"),
+                        isOn: $model.state.autoUpdate
+                    )
+                    Divider()
                     HStack {
                         Text(model.L("Quyền Trợ năng", "Accessibility Access")).font(.system(size: 13))
                         Spacer()

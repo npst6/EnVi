@@ -24,9 +24,47 @@ use ime_protocol::{KeyModifiers, LayoutConfig};
 struct LoadedLinuxConfig {
     cfg: LayoutConfig,
     enabled: bool,
+    macro_in_english: bool,
     macros: BTreeMap<String, String>,
     bypass_apps: Vec<String>,
     never_accent_words: Vec<String>,
+}
+
+/// Mã hóa chuỗi IPC 1 dòng để gõ tắt nhiều dòng (`\n`, `\r`, `\`) không làm lệch ống dẫn.
+fn escape_ipc_text(text: &str) -> String {
+    if !text.contains(['\\', '\n', '\r']) {
+        return text.to_owned();
+    }
+    let mut out = String::with_capacity(text.len() + 8);
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn load_linux_sidecar_dict() {
+    let sidecar_paths = [
+        std::env::var("HOME")
+            .ok()
+            .map(|h| std::path::PathBuf::from(h).join(".config/ev/envi.dict")),
+        Some(std::path::PathBuf::from("/usr/share/envi/envi.dict")),
+    ];
+    for candidate in sidecar_paths.into_iter().flatten() {
+        if std::fs::symlink_metadata(&candidate)
+            .is_ok_and(|m| m.file_type().is_file() && m.len() <= 8 * 1024 * 1024)
+        {
+            if let Ok(bytes) = std::fs::read(&candidate) {
+                if core_ime::load_sidecar_dict_bytes(&bytes) {
+                    break;
+                }
+            }
+        }
+    }
 }
 
 /// Nạp cấu hình `~/.config/ev/config.json` không phụ thuộc ngoài qua `envi_runtime`
@@ -40,6 +78,7 @@ fn load_linux_config() -> LoadedLinuxConfig {
             LoadedLinuxConfig {
                 cfg,
                 enabled: true,
+                macro_in_english: false,
                 macros: BTreeMap::new(),
                 bypass_apps: Vec::new(),
                 never_accent_words: Vec::new(),
@@ -64,6 +103,7 @@ fn load_linux_config_from(home: &std::path::Path) -> LoadedLinuxConfig {
     LoadedLinuxConfig {
         cfg,
         enabled: rt.vietnamese_enabled,
+        macro_in_english: rt.macro_in_english && rt.macro_enabled,
         macros: if rt.macro_enabled {
             macros
         } else {
@@ -145,24 +185,7 @@ fn main() {
         std::process::exit(if wrote { 0 } else { 1 });
     }
     let loaded = load_linux_config();
-    // Nạp từ điển mở rộng rời `envi.dict` nếu có trong `~/.config/ev/` hoặc `/usr/share/envi/`.
-    let sidecar_paths = [
-        std::env::var("HOME")
-            .ok()
-            .map(|h| std::path::PathBuf::from(h).join(".config/ev/envi.dict")),
-        Some(std::path::PathBuf::from("/usr/share/envi/envi.dict")),
-    ];
-    for candidate in sidecar_paths.into_iter().flatten() {
-        if std::fs::symlink_metadata(&candidate)
-            .is_ok_and(|m| m.file_type().is_file() && m.len() <= 8 * 1024 * 1024)
-        {
-            if let Ok(bytes) = std::fs::read(&candidate) {
-                if core_ime::load_sidecar_dict_bytes(&bytes) {
-                    break;
-                }
-            }
-        }
-    }
+    load_linux_sidecar_dict();
     let stdin = io::stdin();
     let mut reader = stdin.lock();
     let stdout = io::stdout();
@@ -173,13 +196,14 @@ fn main() {
 /// Vòng lặp giao thức dòng IPC của `ev-ime-daemon` (tách riêng để kiểm thử đơn vị phủ kín mọi lệnh).
 fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: LoadedLinuxConfig) {
     let mut vietnamese_enabled = loaded.enabled;
+    let mut macro_in_english = loaded.macro_in_english;
     let mut bypass_apps = loaded.bypass_apps;
     let mut active_app_bypassed = false;
-    // Ghi nhớ trạng thái tiêu điểm hiện tại (app, ô mật khẩu, phiên từ xa) để lệnh RELOAD
-    // không bao giờ xóa mất bảo vệ ô mật khẩu hay trạng thái điều khiển từ xa.
     let mut last_focus: Option<(String, bool, bool)> = None;
+    let mut init_cfg = loaded.cfg;
+    init_cfg.macros_only = !vietnamese_enabled && macro_in_english;
     let mut session = LinuxSession::new(
-        loaded.cfg,
+        init_cfg,
         LinuxImeFrontend::IBus,
         LinuxDisplayServer::Wayland,
     );
@@ -210,9 +234,12 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             break;
         }
         if trimmed == "RELOAD" {
-            let reloaded = load_linux_config();
+            let mut reloaded = load_linux_config();
+            load_linux_sidecar_dict();
             vietnamese_enabled = reloaded.enabled;
+            macro_in_english = reloaded.macro_in_english;
             bypass_apps = reloaded.bypass_apps;
+            reloaded.cfg.macros_only = !vietnamese_enabled && macro_in_english;
             session = LinuxSession::new(
                 reloaded.cfg,
                 LinuxImeFrontend::IBus,
@@ -259,7 +286,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             let _ = out.flush();
             continue;
         }
-        if !vietnamese_enabled || active_app_bypassed {
+        if (!vietnamese_enabled && !macro_in_english) || active_app_bypassed {
             let _ = writeln!(out, "PASS");
             let _ = out.flush();
             continue;
@@ -279,6 +306,16 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             session.process_key(&LinuxKeyEvent {
                 keysym: 0xff0d, // XKB_KEY_Return
                 keycode: 36,
+                unicode_char: None,
+                modifiers: KeyModifiers::default(),
+                is_release: false,
+                timestamp_ms: ts,
+                rtt_ms: 1,
+            })
+        } else if trimmed == "TAB" {
+            session.process_key(&LinuxKeyEvent {
+                keysym: 0xff09, // XKB_KEY_Tab
+                keycode: 23,
                 unicode_char: None,
                 modifiers: KeyModifiers::default(),
                 is_release: false,
@@ -322,10 +359,10 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
 
         match directive {
             LinuxDirective::UpdatePreedit { text, .. } => {
-                let _ = writeln!(out, "PREEDIT|{text}");
+                let _ = writeln!(out, "PREEDIT|{}", escape_ipc_text(&text));
             }
             LinuxDirective::CommitText { text, .. } => {
-                let _ = writeln!(out, "COMMIT|{text}");
+                let _ = writeln!(out, "COMMIT|{}", escape_ipc_text(&text));
             }
             LinuxDirective::HidePreedit { .. } => {
                 let _ = writeln!(out, "HIDE");
@@ -354,6 +391,7 @@ mod tests {
         let loaded = LoadedLinuxConfig {
             cfg: LayoutConfig::default(),
             enabled: true,
+            macro_in_english: false,
             macros,
             bypass_apps: vec!["kitty".to_owned()],
             never_accent_words: vec!["SonTung".to_owned()],
@@ -473,5 +511,36 @@ mod tests {
         assert!(without_key.bypass_apps.is_empty());
 
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn ipc_escapes_multiline_macro_and_handles_tab_and_macro_in_english() {
+        use std::collections::BTreeMap;
+        use std::io::Cursor;
+
+        let mut macros = BTreeMap::new();
+        macros.insert("sig".to_owned(), "Trân trọng,\nEnVi\\Team".to_owned());
+        let loaded = LoadedLinuxConfig {
+            cfg: LayoutConfig::default(),
+            enabled: false,
+            macro_in_english: true,
+            macros,
+            bypass_apps: Vec::new(),
+            never_accent_words: Vec::new(),
+        };
+        let input = "FOCUS gedit 0 0\nCHAR s\nCHAR i\nCHAR g\nSPACE\nCHAR a\nTAB\nQUIT\n";
+        let mut reader = Cursor::new(input.as_bytes());
+        let mut out = Vec::new();
+        run_ipc_loop(&mut reader, &mut out, loaded);
+        let text = String::from_utf8(out).unwrap_or_default();
+        let lines: Vec<&str> = text.lines().collect();
+        assert!(
+            lines.contains(&"COMMIT|Trân trọng,\\nEnVi\\\\Team "),
+            "gõ tắt nhiều dòng phải escape thành 1 dòng IPC: {lines:?}"
+        );
+        assert!(
+            lines.contains(&"COMMIT|a"),
+            "phím TAB phải chốt từ qua daemon: {lines:?}"
+        );
     }
 }

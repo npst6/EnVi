@@ -42,7 +42,7 @@ jobs:
           rm -f "$RUNNER_TEMP/ev.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" >/dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
-          security find-identity -p codesigning | grep '"EV Local Dev"'
+          security find-identity -p codesigning | grep -E '"(Developer ID Application|EV Local Dev)'
       - name: Build single-arch macOS DMGs (arm64 + x86_64, <1 MB each)
         env:
           UNIVERSAL: "0"
@@ -55,8 +55,8 @@ jobs:
           MACOS_ARCH=arm64 ./packaging/macos/build_dmg.sh
           MACOS_ARCH=x86_64 ./macos/EnViMenuBarApp/build_menubar_app.sh
           MACOS_ARCH=x86_64 ./packaging/macos/build_dmg.sh
-          # Tùy chọn công chứng Apple Notarization khi đã nạp đủ bí mật Apple Developer.
-          if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]; then
+          # Chỉ công chứng Apple Notarization khi có cả bí mật Apple Developer lẫn chứng chỉ Developer ID thật.
+          if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ] && security find-identity -p codesigning | grep -q "Developer ID Application"; then
             for dmg in dist/EnVi-macos-*.dmg; do
               xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --wait
               xcrun stapler staple "$dmg"
@@ -149,7 +149,7 @@ jobs:
         with:
           pattern: envi-win-bin-*
           path: win-bins
-      - name: Stage Windows release archives & Universal EnVi-Setup.exe
+      - name: Stage Windows binaries
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/EnVi-windows-x64, dist/EnVi-windows-x86, dist/EnVi-windows-arm64 | Out-Null
@@ -159,12 +159,7 @@ jobs:
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-x64/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-x86/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-arm64/
-          Compress-Archive -Path dist/EnVi-windows-x64/* -DestinationPath dist/EnVi-windows-x64.zip -Force
-          Compress-Archive -Path dist/EnVi-windows-x86/* -DestinationPath dist/EnVi-windows-x86.zip -Force
-          Compress-Archive -Path dist/EnVi-windows-arm64/* -DestinationPath dist/EnVi-windows-arm64.zip -Force
-          $ver = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
-          iscc "/DENVI_VERSION=$ver" packaging/windows/EnVi.iss
-      - name: Sign Windows binaries via SignPath OSS (optional when secrets configured)
+      - name: Sign Windows executables via SignPath OSS before packaging (optional when secrets configured)
         if: env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORG_ID != ''
         env:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -174,9 +169,27 @@ jobs:
         shell: pwsh
         run: |
           Install-Module SignPath -Force -Scope CurrentUser
-          foreach ($bin in @('dist/EnVi-windows-x64/EnVi.exe', 'dist/EnVi-Setup.exe')) {
+          foreach ($bin in @('dist/EnVi-windows-x64/EnVi.exe', 'dist/EnVi-windows-x86/EnVi.exe', 'dist/EnVi-windows-arm64/EnVi.exe')) {
             Submit-SigningRequest -OrganizationId $env:SIGNPATH_ORG_ID -ApiToken $env:SIGNPATH_API_TOKEN -ProjectSlug $env:SIGNPATH_PROJECT_SLUG -SigningPolicySlug $env:SIGNPATH_POLICY_SLUG -InputArtifactPath $bin -OutputArtifactPath $bin -WaitForCompletion
           }
+      - name: Package Windows release archives & Universal EnVi-Setup.exe
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/EnVi-windows-x64/* -DestinationPath dist/EnVi-windows-x64.zip -Force
+          Compress-Archive -Path dist/EnVi-windows-x86/* -DestinationPath dist/EnVi-windows-x86.zip -Force
+          Compress-Archive -Path dist/EnVi-windows-arm64/* -DestinationPath dist/EnVi-windows-arm64.zip -Force
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          iscc "/DENVI_VERSION=$ver" packaging/windows/EnVi.iss
+      - name: Sign EnVi-Setup.exe via SignPath OSS (optional when secrets configured)
+        if: env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORG_ID != ''
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORG_ID: ${{ secrets.SIGNPATH_ORG_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ secrets.SIGNPATH_PROJECT_SLUG || 'envi' }}
+          SIGNPATH_POLICY_SLUG: ${{ secrets.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+        shell: pwsh
+        run: |
+          Submit-SigningRequest -OrganizationId $env:SIGNPATH_ORG_ID -ApiToken $env:SIGNPATH_API_TOKEN -ProjectSlug $env:SIGNPATH_PROJECT_SLUG -SigningPolicySlug $env:SIGNPATH_POLICY_SLUG -InputArtifactPath 'dist/EnVi-Setup.exe' -OutputArtifactPath 'dist/EnVi-Setup.exe' -WaitForCompletion
       - name: Gõ phím thật và cài thử (hỏng thì không phát hành)
         shell: pwsh
         run: |

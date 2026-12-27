@@ -9,13 +9,41 @@ import InputMethodKit
 @objc(EnViIMKController)
 final class EnViIMKController: IMKInputController {
     private var handle: OpaquePointer?
+    private var currentMarkedText: String = ""
+    private var lastBundleId: String = ""
 
     override init!(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
         super.init(server: server, delegate: delegate, client: inputClient)
-        if let h = envi_mac_new(0, 1) {
+        var method: UInt8 = 0
+        var modernTone: UInt8 = 1
+        var smartRestore: UInt8 = 1
+        var autoCorrect: UInt8 = 1
+        var wStandalone: UInt8 = 1
+        var autoCap: UInt8 = 0
+        var quickType: UInt8 = 0
+        var escRaw: UInt8 = 0
+        let cfgURL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/EV/config.json")
+        if let data = try? Data(contentsOf: cfgURL),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let m = obj["method"] as? Int { method = UInt8(clamping: m) }
+            if let v = obj["modernTone"] as? Bool { modernTone = v ? 1 : 0 }
+            if let v = obj["smartRestore"] as? Bool { smartRestore = v ? 1 : 0 }
+            if let v = obj["autoCorrect"] as? Bool { autoCorrect = v ? 1 : 0 }
+            if let v = obj["wStandaloneUHorn"] as? Bool { wStandalone = v ? 1 : 0 }
+            if let v = obj["autoCapitalize"] as? Bool { autoCap = v ? 1 : 0 }
+            if let v = obj["quickTyping"] as? Bool { quickType = v ? 1 : 0 }
+            if let v = obj["escRestoreRaw"] as? Bool { escRaw = v ? 1 : 0 }
+        }
+        if let h = envi_mac_new(method, modernTone) {
             // Chế độ IMK dùng preedit gốc, không xóa/gõ lại bằng Backspace.
             envi_mac_set_legacy_mode(h, 0)
-            envi_mac_set_smart_restore(h, 1)
+            envi_mac_set_smart_restore(h, smartRestore)
+            envi_mac_set_auto_correct(h, autoCorrect)
+            envi_mac_set_w_standalone_u_horn(h, wStandalone)
+            envi_mac_set_auto_capitalize(h, autoCap)
+            envi_mac_set_quick_typing(h, quickType)
+            envi_mac_set_esc_restore_raw(h, escRaw)
             self.handle = h
         }
     }
@@ -30,6 +58,7 @@ final class EnViIMKController: IMKInputController {
         super.activateServer(sender)
         guard let h = handle, let client = sender as? IMKTextInput else { return }
         let bundleId = client.bundleIdentifier() ?? ""
+        lastBundleId = bundleId
         bundleId.withCString { bid in
             "IMKTextInput".withCString { cls in
                 _ = envi_mac_focus_changed(h, bid, cls)
@@ -44,11 +73,21 @@ final class EnViIMKController: IMKInputController {
 
     override func commitComposition(_ sender: Any!) {
         guard let client = sender as? IMKTextInput else { return }
-        client.setMarkedText(
-            "",
-            selectionRange: NSRange(location: 0, length: 0),
-            replacementRange: NSRange(location: NSNotFound, length: NSNotFound)
-        )
+        let notFound = NSRange(location: NSNotFound, length: NSNotFound)
+        if !currentMarkedText.isEmpty {
+            let committed = currentMarkedText
+            currentMarkedText = ""
+            client.insertText(committed, replacementRange: notFound)
+        } else {
+            client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: notFound)
+        }
+        if let h = handle {
+            lastBundleId.withCString { bid in
+                "IMKTextInput".withCString { cls in
+                    _ = envi_mac_focus_changed(h, bid, cls)
+                }
+            }
+        }
     }
 
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
@@ -82,6 +121,7 @@ final class EnViIMKController: IMKInputController {
         case ENVI_MAC_HANDLED_NO_OP:
             return true
         case ENVI_MAC_SET_MARKED_TEXT:
+            currentMarkedText = text
             let attrs: [NSAttributedString.Key: Any] = [
                 .underlineStyle: NSUnderlineStyle.single.rawValue,
             ]
@@ -90,9 +130,11 @@ final class EnViIMKController: IMKInputController {
             client.setMarkedText(marked, selectionRange: NSRange(location: len, length: 0), replacementRange: notFound)
             return true
         case ENVI_MAC_INSERT_TEXT:
+            currentMarkedText = ""
             client.insertText(text, replacementRange: notFound)
             return true
         case ENVI_MAC_UNMARK_TEXT:
+            currentMarkedText = ""
             client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: notFound)
             return false
         default:
