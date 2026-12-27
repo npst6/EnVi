@@ -614,38 +614,62 @@ fn send_remote_transient_clipboard(
             let Ok(_guard) = CLIP_LOCK.lock() else {
                 return;
             };
-            // SAFETY: Vòng đời OpenClipboard/CloseClipboard chuẩn Win32, kiểm tra con trỏ khác null.
-            let prev_text = unsafe {
+            // SAFETY: Vòng đời OpenClipboard/CloseClipboard chuẩn Win32; chỉ sao lưu các định dạng
+            // dùng bộ nhớ HGLOBAL an toàn (chữ, file CF_HDROP, ảnh DIB/PNG, HTML/RTF ≤ 8 MB) và bỏ qua
+            // handle GDI (CF_BITMAP/CF_ENHMETAFILE) để tuyệt đối không lỗi bộ nhớ.
+            let (prev_formats, expected_seq) = unsafe {
                 if OpenClipboard(ptr::null_mut()) == 0 {
                     return;
                 }
-                let mut saved: Option<String> = None;
-                let h_data = GetClipboardData(CF_UNICODETEXT);
-                if !h_data.is_null() {
-                    let bytes = GlobalSize(h_data);
-                    let max_u16 = (bytes / size_of::<u16>()).min(200_000);
-                    let p = GlobalLock(h_data).cast::<u16>();
-                    if !p.is_null() {
-                        let mut len = 0usize;
-                        while len < max_u16 && *p.add(len) != 0 {
-                            len += 1;
+                let mut saved: Vec<(u32, Vec<u8>)> = Vec::new();
+                let mut total_bytes = 0usize;
+                let mut fmt = EnumClipboardFormats(0);
+                while fmt != 0 && saved.len() < 16 {
+                    let is_hglobal_fmt = matches!(fmt, 1 | 7 | 8 | 13 | 15 | 17) || fmt >= 0xC000;
+                    if is_hglobal_fmt {
+                        let h_data = GetClipboardData(fmt);
+                        if !h_data.is_null() {
+                            let bytes = GlobalSize(h_data);
+                            if bytes > 0 && bytes <= 4 * 1024 * 1024 && total_bytes + bytes <= 8 * 1024 * 1024 {
+                                let p = GlobalLock(h_data).cast::<u8>();
+                                if !p.is_null() {
+                                    saved.push((fmt, std::slice::from_raw_parts(p, bytes).to_vec()));
+                                    total_bytes += bytes;
+                                    let _ = GlobalUnlock(h_data);
+                                }
+                            }
                         }
-                        saved = Some(String::from_utf16_lossy(std::slice::from_raw_parts(p, len)));
-                        let _ = GlobalUnlock(h_data);
                     }
+                    fmt = EnumClipboardFormats(fmt);
                 }
                 let _ = write_transient_unicode_clipboard(&payload);
                 let _ = CloseClipboard();
-                saved
+                (saved, GetClipboardSequenceNumber())
             };
             std::thread::sleep(std::time::Duration::from_millis(25));
             send_ctrl_v_paste();
             std::thread::sleep(std::time::Duration::from_millis(150));
-            if let Some(old) = prev_text {
-                // SAFETY: Khôi phục Clipboard gốc sau khi dán xong.
+            // Chỉ khôi phục nếu người dùng chưa tự Copy nội dung mới trong lúc chờ (đồng bộ với macOS).
+            if !prev_formats.is_empty() && unsafe { GetClipboardSequenceNumber() } == expected_seq {
+                // SAFETY: Khôi phục toàn bộ định dạng Clipboard gốc (ảnh, file, HTML, RTF, chữ).
                 unsafe {
                     if OpenClipboard(ptr::null_mut()) != 0 {
-                        let _ = write_transient_unicode_clipboard(&old);
+                        let _ = EmptyClipboard();
+                        for (fmt, bytes) in prev_formats {
+                            let h_mem = GlobalAlloc(GMEM_MOVEABLE, bytes.len());
+                            if !h_mem.is_null() {
+                                let dst = GlobalLock(h_mem).cast::<u8>();
+                                if !dst.is_null() {
+                                    ptr::copy_nonoverlapping(bytes.as_ptr(), dst, bytes.len());
+                                    let _ = GlobalUnlock(h_mem);
+                                    if SetClipboardData(fmt, h_mem).is_null() {
+                                        let _ = GlobalFree(h_mem);
+                                    }
+                                } else {
+                                    let _ = GlobalFree(h_mem);
+                                }
+                            }
+                        }
                         let _ = CloseClipboard();
                     }
                 }

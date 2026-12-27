@@ -325,6 +325,8 @@ extern "system" {
     ) -> i32;
     fn OpenClipboard(h_wnd_new_owner: *mut c_void) -> i32;
     fn EmptyClipboard() -> i32;
+    fn EnumClipboardFormats(format: u32) -> u32;
+    fn GetClipboardSequenceNumber() -> u32;
     fn GetClipboardData(u_format: u32) -> *mut c_void;
     fn SetClipboardData(u_format: u32, h_mem: *mut c_void) -> *mut c_void;
     fn CloseClipboard() -> i32;
