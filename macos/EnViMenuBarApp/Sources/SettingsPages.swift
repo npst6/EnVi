@@ -42,11 +42,24 @@ enum SettingsPage: Int, CaseIterable, Identifiable {
 
 struct SettingsRoot: View {
     @ObservedObject var model: SettingsModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var accentColor: Color {
+        colorScheme == .dark
+            ? Color(red: 0x3B / 255.0, green: 0x82 / 255.0, blue: 0xF6 / 255.0)
+            : Color(red: 0x0A / 255.0, green: 0x66 / 255.0, blue: 0xD6 / 255.0)
+    }
+
+    private var tabPillFill: Color {
+        colorScheme == .dark
+            ? Color(red: 0x4A / 255.0, green: 0x4A / 255.0, blue: 0x4E / 255.0)
+            : Color.white
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            // Cài đặt v2 đồng bộ 3 hệ: thanh đầu gọn + 5 Tab ngang viên thuốc trên cùng (584×468).
-            VStack(spacing: 10) {
+            // Cài đặt v4 đồng bộ 3 hệ: thanh đầu gọn + 5 Tab kiểu Apple Segmented (660×468).
+            VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     Image(nsImage: NSApp.applicationIconImage)
                         .resizable()
@@ -63,7 +76,7 @@ struct SettingsRoot: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                // Thanh 5 Tab ngang dạng viên thuốc bằng nút SwiftUI thật (giống hệt Windows & Linux).
+                // Thanh 5 Tab kiểu Apple Segmented (nền trắng/xám nổi, chữ đậm — không tô cục xanh chói).
                 HStack(spacing: 3) {
                     ForEach(SettingsPage.allCases) { page in
                         let selected = (model.page ?? .typing) == page
@@ -72,40 +85,41 @@ struct SettingsRoot: View {
                         } label: {
                             Text(page.title(model))
                                 .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? Color.white : Color.primary)
+                                .foregroundStyle(selected ? Color.primary : Color.secondary)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
+                                .padding(.vertical, 5)
                                 .background(
                                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(selected ? Color.accentColor : Color.clear)
+                                        .fill(selected ? tabPillFill : Color.clear)
+                                        .shadow(color: selected ? .black.opacity(colorScheme == .dark ? 0.28 : 0.12) : .clear, radius: 1.5, y: 1)
                                 )
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(page.title(model))
                     }
                 }
-                .padding(3)
+                .padding(2.5)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(Color.primary.opacity(0.06))
                 )
             }
             .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 10)
+            .padding(.top, 9)
+            .padding(.bottom, 9)
             .background(.bar)
             Divider()
             Group {
                 switch model.page ?? .typing {
-                case .typing: TypingPage(model: model)
-                case .shortcuts: ShortcutsPage(model: model)
-                case .apps: AppsPage(model: model)
-                case .system: SystemPage(model: model)
-                case .about: AboutPage(model: model)
+                case .typing: TypingPage(model: model, accent: accentColor)
+                case .shortcuts: ShortcutsPage(model: model).formStyle(.grouped)
+                case .apps: AppsPage(model: model).formStyle(.grouped)
+                case .system: SystemPage(model: model).formStyle(.grouped)
+                case .about: AboutPage(model: model).formStyle(.grouped)
                 }
             }
-            .formStyle(.grouped)
         }
+        .tint(accentColor)
     }
 }
 
@@ -150,131 +164,203 @@ private struct Switch: View {
     }
 }
 
-private struct TypingPage: View {
-    @ObservedObject var model: SettingsModel
-    @State private var sampleText: String = ""
-
-    private var methodSample: String {
-        switch model.state.method {
-        case 1: "VNI: vie6t5 → việt"
-        case 2: "VIQR: vie^t. → việt"
-        default: "Telex: vieetj → việt"
-        }
-    }
+/// Thẻ nhóm gọn cho bố cục 2 cột không cuộn trên trang Gõ phím.
+private struct CompactCard<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Form {
-            if !model.isTrusted { permissionSection }
-            Section {
-                Toggle(isOn: $model.state.enabled) {
-                    HStack(spacing: 12) {
-                        SymbolTile(symbol: "keyboard.fill", color: .blue, size: 38)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(model.L("Gõ tiếng Việt", "Vietnamese Typing")).font(.headline)
-                            Text(model.L("Nhớ riêng cho từng ứng dụng", "Remembered for each app"))
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 3)
-                }
-                Picker(selection: $model.state.method) {
-                    Text("Telex").tag(UInt8(0))
-                    Text("VNI").tag(UInt8(1))
-                    Text("VIQR").tag(UInt8(2))
-                } label: {
-                    Text(model.L("Kiểu gõ", "Input Method"))
-                    Text(methodSample)
-                }
-                .pickerStyle(.segmented)
-                TextField(model.L("Gõ vào đây để thử…", "Type here to test…"), text: $sampleText)
-                    .textFieldStyle(.roundedBorder)
-                Picker(selection: $model.state.toggleHotkey) {
-                    Text("Control + Shift").tag("ctrl+shift")
-                    Text("Option + Shift").tag("opt+shift")
-                    Text("Option + Z").tag("opt+z")
-                    Text("Control + Option + E").tag("ctrl+opt+e")
-                    Text("Control + Shift + E").tag("ctrl+shift+e")
-                    Text("Command + Shift + E").tag("cmd+shift+e")
-                } label: {
-                    Text(model.L("Phím chuyển Việt – Anh", "Switch Vietnamese / English"))
-                    Text(model.L("Hoặc bấm chữ V / E trên thanh menu", "Or click V / E in the menu bar"))
-                }
-                Switch(
-                    model.L("Âm báo khi chuyển", "Sound When Switching"),
-                    model.L("Lỡ chạm phím chuyển là biết ngay", "Notice accidental switches right away"),
-                    $model.state.toggleSound
-                )
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 10)
+            VStack(spacing: 0) {
+                content
             }
-            Section(model.L("Đặt dấu và chính tả", "Tones and Spelling")) {
-                Switch(
-                    model.L("Đặt dấu kiểu mới (hoà, thuý)", "Modern Tone Marks (hoà, thuý)"),
-                    model.L("Tắt thì gõ ra hòa, thúy", "Turn off for hòa, thúy"), $model.state.modernTone
-                )
-                Switch(
-                    model.L("Giữ nguyên từ tiếng Anh", "Keep English Words"),
-                    model.L("Không đặt dấu vào từ tiếng Anh và địa chỉ web", "No tone marks on English words and web addresses"),
-                    $model.state.smartRestore
-                )
-                Switch(
-                    model.L("Tự sửa lỗi gõ nhầm", "Fix Typos"),
-                    model.L("Sửa khi gõ đảo phím, thiếu mũ, nhầm g và gh", "Fixes swapped keys, missing marks and g / gh mix-ups"),
-                    $model.state.autoCorrect
-                )
-            }
-            Section(model.L("Nâng cao", "Advanced")) {
-                Switch(
-                    model.L("Viết hoa đầu câu", "Capitalize Sentences"),
-                    model.L("Sau . ! ? và dấu cách, hoặc sau Enter", "After . ! ? plus space, or after Enter"),
-                    $model.state.autoCapitalize
-                )
-                Switch(
-                    model.L("Gõ nhanh phụ âm", "Quick Consonants"),
-                    model.L("cc → ch, nn → ng, f → ph, j → gi; cuối từ g → ng, h → nh", "cc → ch, nn → ng, f → ph, j → gi; final g → ng, h → nh"),
-                    $model.state.quickTyping
-                )
-                Switch(
-                    model.L("Bấm ESC khôi phục chữ gốc", "Press ESC to Restore Raw Text"),
-                    model.L("Hoàn tác 1 chạm về phím gốc khi đang gõ từ có dấu", "One-tap restore to raw ASCII while typing an accented word"),
-                    $model.state.escRestoreRaw
-                )
-                Picker(selection: $model.state.outputCharset) {
-                    Text(model.L("Unicode (Mặc định)", "Unicode (Default)")).tag(UInt8(0))
-                    Text("TCVN3 (ABC)").tag(UInt8(1))
-                    Text("VNI Windows").tag(UInt8(2))
-                } label: {
-                    Text(model.L("Bảng mã", "Character Set"))
-                    Text(model.L("Giữ Unicode cho hầu hết ứng dụng; chỉ đổi khi dùng phông cũ", "Keep Unicode for modern apps; switch only for legacy fonts"))
-                }
-                Switch(
-                    model.L("Gõ W đứng riêng ra chữ ư", "Standalone W → ư"),
-                    model.L("Tắt thì chỉ uw mới ra ư", "Turn off to require uw"), $model.state.wStandaloneUHorn
-                )
-                Switch(
-                    model.L("Tự tắt bộ gõ khác", "Quit Other Vietnamese Keyboards"),
-                    model.L("Hai bộ gõ chạy cùng lúc sẽ lặp chữ, sai dấu", "Two at once cause doubled letters and wrong tones"),
-                    $model.state.quitRivals
-                )
-                Picker(selection: $model.state.remoteMode) {
-                    Text(model.L("Để máy kia gõ", "Let the remote PC type")).tag(UInt8(0))
-                    Text(model.L("Gõ từ máy này", "Type from this Mac")).tag(UInt8(1))
-                } label: {
-                    Text(model.L("Khi điều khiển máy khác", "When Controlling Another PC"))
-                    Text(model.L("Chọn gõ từ máy này nếu máy kia chưa có bộ gõ", "Type from this Mac if the other PC has no Vietnamese keyboard"))
-                }
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(colorScheme == .dark ? Color(white: 0.16) : Color.white)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.05), radius: 3, y: 1)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.06), lineWidth: 0.5)
+            )
         }
     }
+}
 
-    private var permissionSection: some View {
-        Section {
-            LabeledContent {
-                Button(model.L("Mở Cài đặt…", "Open Settings…")) { openAccessibility() }
-            } label: {
-                Label(model.L("Cần quyền Trợ năng để gõ được", "Accessibility access is needed to type"),
-                      systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-            }
+/// Dòng công tắc gọn 1 hàng cho bố cục 2 cột.
+private struct CompactToggle: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            Text(title).font(.system(size: 12.5))
         }
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .frame(height: 30)
+    }
+}
+
+private struct TypingPage: View {
+    @ObservedObject var model: SettingsModel
+    let accent: Color
+    @State private var sampleText: String = ""
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if !model.isTrusted {
+                HStack(spacing: 8) {
+                    Label(model.L("Cần quyền Trợ năng để gõ được", "Accessibility access is needed to type"),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.orange)
+                    Spacer()
+                    Button(model.L("Mở Cài đặt…", "Open Settings…")) { openAccessibility() }
+                        .controlSize(.small)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
+            // Thẻ Hero 1 dòng: Bật/tắt gõ Việt + ô gõ thử trực tiếp ngay trên cùng.
+            HStack(spacing: 12) {
+                SymbolTile(symbol: "keyboard.fill", color: accent, size: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(model.L("Gõ tiếng Việt", "Vietnamese Typing")).font(.system(size: 13.5, weight: .semibold))
+                    Text(model.L("Nhớ riêng cho từng ứng dụng", "Remembered for each app"))
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                TextField(model.L("Gõ thử…", "Test…"), text: $sampleText)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
+                    .frame(width: 170)
+                Toggle("", isOn: $model.state.enabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(colorScheme == .dark ? Color(white: 0.16) : Color.white)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.05), radius: 3, y: 1)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.06), lineWidth: 0.5)
+            )
+
+            // Bố cục 2 cột đối xứng 0 cần cuộn (khớp Windows & Linux).
+            HStack(alignment: .top, spacing: 12) {
+                VStack(spacing: 10) {
+                    CompactCard(title: model.L("Cơ bản", "Basics")) {
+                        HStack {
+                            Text(model.L("Kiểu gõ", "Input Method")).font(.system(size: 12.5))
+                            Spacer()
+                            Picker("", selection: $model.state.method) {
+                                Text("Telex").tag(UInt8(0))
+                                Text("VNI").tag(UInt8(1))
+                                Text("VIQR").tag(UInt8(2))
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .controlSize(.small)
+                            .frame(width: 156)
+                        }
+                        .frame(height: 30)
+                        Divider()
+                        HStack {
+                            Text(model.L("Phím chuyển", "Switch Key")).font(.system(size: 12.5))
+                            Spacer()
+                            Picker("", selection: $model.state.toggleHotkey) {
+                                Text("Control + Shift").tag("ctrl+shift")
+                                Text("Option + Shift").tag("opt+shift")
+                                Text("Option + Z").tag("opt+z")
+                                Text("Control + Option + E").tag("ctrl+opt+e")
+                                Text("Control + Shift + E").tag("ctrl+shift+e")
+                                Text("Command + Shift + E").tag("cmd+shift+e")
+                            }
+                            .labelsHidden()
+                            .controlSize(.small)
+                            .frame(maxWidth: 162)
+                        }
+                        .frame(height: 30)
+                        Divider()
+                        HStack {
+                            Text(model.L("Bảng mã", "Charset")).font(.system(size: 12.5))
+                            Spacer()
+                            Picker("", selection: $model.state.outputCharset) {
+                                Text("Unicode").tag(UInt8(0))
+                                Text("TCVN3 (ABC)").tag(UInt8(1))
+                                Text("VNI Windows").tag(UInt8(2))
+                            }
+                            .labelsHidden()
+                            .controlSize(.small)
+                            .frame(maxWidth: 150)
+                        }
+                        .frame(height: 30)
+                        Divider()
+                        CompactToggle(title: model.L("Âm báo khi chuyển", "Switch Sound"), isOn: $model.state.toggleSound)
+                    }
+
+                    CompactCard(title: model.L("Tương thích", "Compatibility")) {
+                        CompactToggle(title: model.L("Tự tắt bộ gõ khác", "Quit Other IMEs"), isOn: $model.state.quitRivals)
+                        Divider()
+                        HStack {
+                            Text(model.L("Điều khiển từ xa", "Remote Desktop")).font(.system(size: 12.5))
+                            Spacer()
+                            Picker("", selection: $model.state.remoteMode) {
+                                Text(model.L("Nhường máy xa", "Yield to remote")).tag(UInt8(0))
+                                Text(model.L("Gõ trực tiếp", "Direct typing")).tag(UInt8(1))
+                            }
+                            .labelsHidden()
+                            .controlSize(.small)
+                            .frame(maxWidth: 146)
+                        }
+                        .frame(height: 30)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(spacing: 10) {
+                    CompactCard(title: model.L("Đặt dấu & Chính tả", "Tones & Spelling")) {
+                        CompactToggle(title: model.L("Đặt dấu mới (hoà, thuý)", "Modern Tones (hoà, thuý)"), isOn: $model.state.modernTone)
+                        Divider()
+                        CompactToggle(title: model.L("Giữ nguyên từ tiếng Anh", "Keep English Words"), isOn: $model.state.smartRestore)
+                        Divider()
+                        CompactToggle(title: model.L("Tự sửa lỗi gõ nhầm", "Fix Typos"), isOn: $model.state.autoCorrect)
+                        Divider()
+                        CompactToggle(title: model.L("Gõ W đứng riêng → ư", "Standalone W → ư"), isOn: $model.state.wStandaloneUHorn)
+                    }
+
+                    CompactCard(title: model.L("Tiện ích gõ nhanh", "Smart Typing")) {
+                        CompactToggle(title: model.L("Viết hoa đầu câu", "Capitalize Sentences"), isOn: $model.state.autoCapitalize)
+                        Divider()
+                        CompactToggle(title: model.L("Gõ nhanh phụ âm", "Quick Consonants"), isOn: $model.state.quickTyping)
+                        Divider()
+                        CompactToggle(title: model.L("Bấm ESC khôi phục gốc", "ESC Restores Raw"), isOn: $model.state.escRestoreRaw)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 

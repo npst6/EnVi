@@ -7,21 +7,23 @@ use super::model::{Action, Choice, Field, Item, Page, Toggle};
 use super::pages::{self, Block, Control, Line, View};
 use super::text::{text, Lang};
 
-pub const WINDOW_W: f32 = 584.0;
+pub const WINDOW_W: f32 = 660.0;
 pub const WINDOW_H: f32 = 468.0;
-const HEADER_H: f32 = 86.0;
-const NAV_Y: f32 = 46.0;
-const NAV_H: f32 = 30.0;
+const HEADER_H: f32 = 80.0;
+const NAV_Y: f32 = 42.0;
+const NAV_H: f32 = 28.0;
 pub const CONTENT_X: f32 = 16.0;
 /// Thanh cuộn nằm trong lề phải nên thẻ rộng như nhau dù trang có cuộn hay không.
 pub const CONTENT_W: f32 = WINDOW_W - 32.0;
+pub const COL_GAP: f32 = 12.0;
+pub const COL_W: f32 = (CONTENT_W - COL_GAP) / 2.0;
 const TOP: f32 = HEADER_H + 10.0;
 const GAP: f32 = 10.0;
 const HEADING_H: f32 = 17.0;
 const HEADING_GAP: f32 = 5.0;
-pub const PAD: f32 = 14.0;
+pub const PAD: f32 = 12.0;
 const ROW_TALL: f32 = 44.0;
-const ROW: f32 = 36.0;
+const ROW: f32 = 34.0;
 const BUTTON_H: f32 = 24.0;
 const FIELD_H: f32 = 26.0;
 
@@ -178,6 +180,8 @@ struct Builder<'a> {
     view: &'a View,
     lang: Lang,
     measure: &'a dyn Measure,
+    x: f32,
+    w: f32,
     y: f32,
 }
 
@@ -187,6 +191,8 @@ pub fn build(page: Page, view: &View, lang: Lang, _window_h: f32, measure: &dyn 
         view,
         lang,
         measure,
+        x: CONTENT_X,
+        w: CONTENT_W,
         y: TOP,
     };
     b.top_tabs(page);
@@ -238,9 +244,9 @@ impl Builder<'_> {
         let panel = Rect::new(0.0, 0.0, WINDOW_W, HEADER_H);
         add(panel, 0, Kind::Sidebar);
         // Hàng 1: Logo + tên EnVi + phiên bản bên trái; chấm xanh + trạng thái hoạt động bên phải.
-        add(Rect::new(CONTENT_X, 10.0, 26.0, 26.0), 0, Kind::AppIcon);
+        add(Rect::new(CONTENT_X, 9.0, 24.0, 24.0), 0, Kind::AppIcon);
         add(
-            Rect::new(CONTENT_X + 34.0, 12.0, 180.0, 22.0),
+            Rect::new(CONTENT_X + 32.0, 10.0, 180.0, 22.0),
             0,
             Kind::Text {
                 text: format!("EnVi v{}", env!("CARGO_PKG_VERSION")),
@@ -252,9 +258,9 @@ impl Builder<'_> {
         let active_txt = text("Đang hoạt động", "Active").get(self.lang);
         let status_w = self.measure.width(active_txt, Font::Small) + 8.0;
         let status_x = WINDOW_W - CONTENT_X - status_w;
-        add(Rect::new(status_x - 12.0, 20.0, 7.0, 7.0), 0, Kind::Dot);
+        add(Rect::new(status_x - 12.0, 18.0, 7.0, 7.0), 0, Kind::Dot);
         add(
-            Rect::new(status_x, 15.0, status_w, 16.0),
+            Rect::new(status_x, 13.0, status_w, 16.0),
             0,
             Kind::Text {
                 text: active_txt.to_owned(),
@@ -263,7 +269,7 @@ impl Builder<'_> {
                 align: Align::Left,
             },
         );
-        // Hàng 2: Thanh 5 Tab ngang dạng viên thuốc bo tròn (`Gõ · Gõ tắt · Ứng dụng · Hệ thống · Thông tin`).
+        // Hàng 2: Thanh 5 Tab ngang kiểu Apple Segmented (`Gõ phím · Gõ tắt · Ứng dụng · Hệ thống · Thông tin`).
         let track = Rect::new(CONTENT_X, NAV_Y, CONTENT_W, NAV_H);
         add(track, 0, Kind::Track);
         let count = Page::ALL.len() as f32;
@@ -285,7 +291,7 @@ impl Builder<'_> {
                     }
                 },
             );
-            let tone = if selected { Tone::OnAccent } else { Tone::Main };
+            let tone = if selected { Tone::Main } else { Tone::Muted };
             let nav_font = if selected { Font::Strong } else { Font::Body };
             let title = item.title().get(self.lang);
             add(
@@ -320,7 +326,7 @@ impl Builder<'_> {
         match block {
             Block::Hero { title, sub, toggle } => self.hero(title, sub, toggle),
             Block::Note(note) => {
-                let rect = Rect::new(CONTENT_X, self.y, CONTENT_W, HEADING_H);
+                let rect = Rect::new(self.x, self.y, self.w, HEADING_H);
                 self.text(rect, note, Font::Body, Tone::Muted, Align::Left);
                 self.y = rect.bottom() + 12.0;
             }
@@ -329,8 +335,28 @@ impl Builder<'_> {
                 actions,
                 lines,
             } => self.group(title, actions, &lines),
+            Block::Columns { left, right } => {
+                let (saved_x, saved_w, start_y) = (self.x, self.w, self.y);
+                self.x = saved_x;
+                self.w = COL_W;
+                self.y = start_y;
+                for sub in left {
+                    self.block(sub);
+                }
+                let left_bottom = self.y;
+                self.x = saved_x + COL_W + COL_GAP;
+                self.w = COL_W;
+                self.y = start_y;
+                for sub in right {
+                    self.block(sub);
+                }
+                let right_bottom = self.y;
+                self.x = saved_x;
+                self.w = saved_w;
+                self.y = left_bottom.max(right_bottom);
+            }
             Block::About { version, privacy } => {
-                let center = CONTENT_X + CONTENT_W / 2.0;
+                let center = self.x + self.w / 2.0;
                 self.push(
                     Rect::new(center - 48.0, self.y, 96.0, 96.0),
                     0,
@@ -342,7 +368,7 @@ impl Builder<'_> {
                     (version.as_str(), 20.0, Font::Body, Tone::Muted),
                     (privacy, 20.0, Font::Body, Tone::Muted),
                 ] {
-                    let rect = Rect::new(CONTENT_X, self.y, CONTENT_W, h);
+                    let rect = Rect::new(self.x, self.y, self.w, h);
                     self.text(rect, line, font, tone, Align::Center);
                     self.y += h + 2.0;
                 }
@@ -352,7 +378,7 @@ impl Builder<'_> {
     }
 
     fn card(&mut self, h: f32) -> Rect {
-        let rect = Rect::new(CONTENT_X, self.y, CONTENT_W, h);
+        let rect = Rect::new(self.x, self.y, self.w, h);
         self.push(rect, 0, Kind::Card);
         self.out.cards.push(rect);
         self.y += h + GAP;
@@ -360,7 +386,7 @@ impl Builder<'_> {
     }
 
     fn hero(&mut self, title: &str, sub: &str, toggle: Toggle) {
-        let card = self.card(68.0);
+        let card = self.card(52.0);
         self.out.rows.push(card);
         self.push(
             card,
@@ -372,25 +398,25 @@ impl Builder<'_> {
             },
         );
         self.push(
-            card.middle(card.x + PAD, 40.0, 40.0),
+            card.middle(card.x + PAD, 34.0, 34.0),
             0,
             Kind::Tile {
                 page: Page::Typing,
-                glyph: 22,
+                glyph: 19,
             },
         );
         let switch = card.middle(card.right() - PAD - 44.0, 44.0, 24.0);
-        let x = card.x + PAD + 40.0 + 12.0;
+        let x = card.x + PAD + 34.0 + 12.0;
         let w = switch.x - PAD - x;
         self.text(
-            Rect::new(x, card.y + 14.0, w, 21.0),
+            Rect::new(x, card.y + 8.0, w, 19.0),
             title,
             Font::Brand,
             Tone::Main,
             Align::Left,
         );
         self.text(
-            Rect::new(x, card.y + 36.0, w, 17.0),
+            Rect::new(x, card.y + 28.0, w, 16.0),
             sub,
             Font::Small,
             Tone::Muted,
@@ -413,7 +439,7 @@ impl Builder<'_> {
 
     fn group(&mut self, title: Option<&str>, actions: &[Action], lines: &[Line]) {
         if let Some(title) = title {
-            let rect = Rect::new(CONTENT_X, self.y, CONTENT_W, HEADING_H);
+            let rect = Rect::new(self.x, self.y, self.w, HEADING_H);
             let taken = self.buttons(rect, rect.right(), actions, title);
             self.text(
                 Rect {
@@ -600,7 +626,7 @@ impl Builder<'_> {
             .iter()
             .map(|o| self.measure.width(o.get(self.lang), Font::Body))
             .fold(30.0, f32::max);
-        let w = (widest + 24.0).ceil();
+        let w = (widest + 16.0).ceil();
         let track = row.middle(
             end - w * options.len() as f32,
             w * options.len() as f32,

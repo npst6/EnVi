@@ -190,7 +190,7 @@ impl Painter<'_> {
                 );
             }
             Kind::NavSelected => {
-                // Viên chọn Tab ngang nổi khối màu xanh dương chuẩn Win11 Fluent + Apple HIG.
+                // Kiểu Apple Segmented: nền trắng nổi (Sáng) hoặc xám sáng (Tối) với bóng mềm, không tô cục xanh chói.
                 canvas.round(
                     Rect {
                         y: rect.y + 1.0,
@@ -199,10 +199,16 @@ impl Painter<'_> {
                     6.0,
                     Shade {
                         color: Rgb::BLACK,
-                        alpha: if self.look.dark { 0.26 } else { 0.14 },
+                        alpha: if self.look.dark { 0.28 } else { 0.12 },
                     },
                 );
-                canvas.round(rect, 6.0, solid(colors.accent));
+                let fill = if self.look.dark {
+                    Rgb(0x4A_4A4E)
+                } else {
+                    Rgb::WHITE
+                };
+                canvas.round(rect, 6.0, solid(fill));
+                self.hairline(rect, 6.0);
                 self.focus_ring(id, rect, 6.0);
             }
             Kind::Card => {

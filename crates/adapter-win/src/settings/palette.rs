@@ -81,7 +81,7 @@ pub const LIGHT: Palette = Palette {
     hover: black(0.03),
     button: black(0.06),
     switch_off: black(0.12),
-    accent: Rgb(0x00_88FF),
+    accent: Rgb(0x0A_66D6),
 };
 
 pub const DARK: Palette = Palette {
@@ -94,7 +94,7 @@ pub const DARK: Palette = Palette {
     hover: white(0.045),
     button: white(0.10),
     switch_off: white(0.18),
-    accent: Rgb(0x00_91FF),
+    accent: Rgb(0x3B_82F6),
 };
 
 pub const fn palette(dark: bool) -> Palette {
@@ -108,7 +108,7 @@ pub const fn palette(dark: bool) -> Palette {
 /// Màu ô biểu tượng của từng trang.
 pub const fn tile(page: Page, dark: bool) -> Rgb {
     let (light, night) = match page {
-        Page::Typing => (0x00_88FF, 0x00_91FF),
+        Page::Typing => (0x0A_66D6, 0x3B_82F6),
         Page::Macros => (0x61_55F5, 0x6D_7CFF),
         Page::Apps => (0x34_C759, 0x30_D158),
         Page::System => (0x8E_8E93, 0x98_989D),

@@ -19,16 +19,16 @@ Chữ Việt / Anh lấy nguyên từ `macos/EnViMenuBarApp/Sources/SettingsPage
 | rê chuột lên hàng | đen 3% | trắng 4,5% |
 | nút phụ | đen 6% | trắng 10% |
 | công tắc tắt | đen 12% | trắng 18% |
-| nhấn (công tắc bật, mục đang chọn, nút chính) | 0088FF | 0091FF |
+| nhấn (công tắc bật, nút chính) | 0A66D6 | 3B82F6 |
 
-Ô biểu tượng: Gõ phím xanh dương 0088FF / 0091FF · Gõ tắt chàm 6155F5 / 6D7CFF · Ứng dụng lục 34C759 / 30D158 ·
+Ô biểu tượng: Gõ phím xanh lam sâu 0A66D6 / 3B82F6 · Gõ tắt chàm 6155F5 / 6D7CFF · Ứng dụng lục 34C759 / 30D158 ·
 Hệ thống xám 8E8E93 / 98989D · Thông tin lam 00C3D0 / 00D2E0. Màu chuyển nhẹ: trên pha 22% trắng, dưới nguyên màu.
 
 ## Kích thước (điểm, nhân theo tỉ lệ màn hình)
 
-- Cửa sổ gọn **584 × 468**, không đổi cỡ khi chuyển trang (kết hợp tinh hoa gọn gàng 1 tầm mắt + vật liệu nổi khối Apple HIG / Windows 11 Fluent).
-- Thanh đầu cố định cao 86: hàng 1 hiển thị logo 26 + `EnVi vX.Y.Z` bên trái và chấm xanh trạng thái bên phải; hàng 2 là **thanh 5 Tab ngang dạng viên thuốc** (`Gõ · Gõ tắt · Ứng dụng · Hệ thống · Thông tin`, cao 30, bo 6), tab đang chọn nổi khối xanh dương có bóng mềm.
-- Nội dung: lề trái 16, lề phải 16, bề rộng thẻ **như nhau ở mọi trang** (`552px`) dù có thanh cuộn hay không.
+- Cửa sổ gọn **660 × 468**, không đổi cỡ khi chuyển trang (bố cục 2 cột đối xứng 0 cần cuộn trên trang Gõ phím + vật liệu nổi khối Apple HIG / Windows 11 Fluent).
+- Thanh đầu cố định cao 80: hàng 1 hiển thị logo 24 + `EnVi vX.Y.Z` bên trái và chấm xanh trạng thái bên phải; hàng 2 là **thanh 5 Tab ngang kiểu Apple Segmented** (`Gõ phím · Gõ tắt · Ứng dụng · Hệ thống · Thông tin`, cao 28, bo 6), tab đang chọn nổi khối nền trắng (sáng) hoặc xám sáng `#4A4A4E` (tối) với chữ đậm màu chính.
+- Nội dung: lề trái 16, lề phải 16, bề rộng vùng chính `628px`; riêng trang Gõ phím chia **2 cột đối xứng** (`308px` mỗi cột, cách nhau `12px`) dưới thẻ Hero 1 dòng (`52px`) để hiển thị toàn bộ cài đặt trong 1 màn hình không cần cuộn.
 - Tên nhóm 13 nửa đậm, cách thẻ 5; nhóm cách nhóm 10.
 - Thẻ bo 12, nền trắng tinh ở Sáng (`#FFFFFF`) nổi trên nền `#F5F5F7` có **bóng đổ mềm 2 tầng** + viền mảnh 1px. Hàng cao 44 (có dòng phụ) hoặc 36; lề trong 14; kẻ thụt 14 hai bên.
 - Cột trái và nút phụ có viền mảnh cùng tông; ô biểu tượng có viền sáng mảnh bên trong để không chìm vào thanh chọn xanh.

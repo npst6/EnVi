@@ -259,7 +259,7 @@ impl Choice {
             text("VIQR", "VIQR"),
         ];
         const HOTKEY: &[Text] = &[
-            text("Ctrl + Shift (Mặc định)", "Ctrl + Shift (Default)"),
+            text("Ctrl + Shift", "Ctrl + Shift"),
             text("Alt + Shift", "Alt + Shift"),
             text("Alt + Z", "Alt + Z"),
             text("Ctrl + Shift + Z", "Ctrl + Shift + Z"),
@@ -267,13 +267,13 @@ impl Choice {
             text("Ctrl + Alt + E", "Ctrl + Alt + E"),
         ];
         const CHARSET: &[Text] = &[
-            text("Unicode (Mặc định)", "Unicode (Default)"),
+            text("Unicode", "Unicode"),
             text("TCVN3 (ABC)", "TCVN3 (ABC)"),
             text("VNI Windows", "VNI Windows"),
         ];
         const REMOTE: &[Text] = &[
-            text("Tự nhường máy từ xa", "Yield to remote IME"),
-            text("Gõ trực tiếp từ máy này", "Type directly from here"),
+            text("Nhường máy xa", "Yield to remote"),
+            text("Gõ trực tiếp", "Direct typing"),
         ];
         const APPEARANCE: &[Text] = &[
             text("Hệ thống", "System"),

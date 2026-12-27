@@ -73,6 +73,11 @@ pub enum Block {
         actions: &'static [Action],
         lines: Vec<Line>,
     },
+    /// Hai cột đối xứng cạnh nhau để hiển thị gọn mọi cài đặt chính không cần cuộn.
+    Columns {
+        left: Vec<Block>,
+        right: Vec<Block>,
+    },
     About {
         version: String,
         privacy: &'static str,
@@ -106,140 +111,95 @@ pub fn build(page: Page, view: &View, lang: Lang) -> Vec<Block> {
 }
 
 fn typing(lang: Lang) -> Vec<Block> {
-    let row = |title, sub, control| setting(lang, title, Some(sub), control);
+    let row = |title, control| setting(lang, title, None, control);
     vec![
         Block::Hero {
             title: text("Gõ tiếng Việt", "Vietnamese Input").get(lang),
             sub: text("Nhớ riêng cho từng ứng dụng", "Remembered for each app").get(lang),
             toggle: Toggle::Enabled,
         },
-        group(
-            None,
-            vec![
-                row(
-                    text("Kiểu gõ", "Input Method"),
-                    text(
-                        "Telex: vieetj → việt · VNI: vie6t5 → việt · VIQR: vie^t. → việt",
-                        "Telex: vieetj → việt · VNI: vie6t5 → việt · VIQR: vie^t. → việt",
-                    ),
-                    Control::Segment(Choice::Method),
+        Block::Columns {
+            left: vec![
+                group(
+                    Some(text("Cơ bản", "Basics").get(lang)),
+                    vec![
+                        row(
+                            text("Kiểu gõ", "Input Method"),
+                            Control::Segment(Choice::Method),
+                        ),
+                        row(
+                            text("Phím chuyển", "Switch Key"),
+                            Control::Dropdown(Choice::Hotkey),
+                        ),
+                        row(
+                            text("Bảng mã", "Charset"),
+                            Control::Dropdown(Choice::Charset),
+                        ),
+                        row(
+                            text("Âm báo khi chuyển", "Switch Sound"),
+                            Control::Switch(Toggle::SwitchSound),
+                        ),
+                    ],
                 ),
-                row(
-                    text("Phím chuyển Việt – Anh", "Switch Vietnamese / English"),
-                    text(
-                        "Bấm rồi nhả cùng lúc, hoặc bấm chữ V / E ở khay hệ thống",
-                        "Press and release together, or click V / E in the system tray",
-                    ),
-                    Control::Dropdown(Choice::Hotkey),
-                ),
-                row(
-                    text("Âm báo khi chuyển", "Sound When Switching"),
-                    text(
-                        "Lỡ chạm phím chuyển là biết ngay",
-                        "Notice accidental switches right away",
-                    ),
-                    Control::Switch(Toggle::SwitchSound),
-                ),
-            ],
-        ),
-        group(
-            Some(text("Đặt dấu và chính tả", "Tones and spelling").get(lang)),
-            vec![
-                row(
-                    text(
-                        "Đặt dấu kiểu mới (hoà, thuý)",
-                        "Modern Tone Marks (hoà, thuý)",
-                    ),
-                    text("Tắt thì gõ ra hòa, thúy", "Turn off for hòa, thúy"),
-                    Control::Switch(Toggle::ModernTone),
-                ),
-                row(
-                    text("Giữ nguyên từ tiếng Anh", "Keep English Words"),
-                    text(
-                        "Không đặt dấu vào từ tiếng Anh và địa chỉ web",
-                        "No tone marks on English words and web addresses",
-                    ),
-                    Control::Switch(Toggle::SmartRestore),
-                ),
-                row(
-                    text("Tự sửa lỗi gõ nhầm", "Fix Typos"),
-                    text(
-                        "Sửa khi gõ đảo phím, nhầm g và gh",
-                        "Fixes swapped keys and g / gh mix-ups",
-                    ),
-                    Control::Switch(Toggle::AutoCorrect),
+                group(
+                    Some(text("Tương thích", "Compatibility").get(lang)),
+                    vec![
+                        row(
+                            text("Sửa gợi ý trình duyệt", "Fix Address Bar"),
+                            Control::Switch(Toggle::FixAutocomplete),
+                        ),
+                        row(
+                            text("Tự tắt bộ gõ khác", "Quit Other IMEs"),
+                            Control::Switch(Toggle::QuitRivals),
+                        ),
+                        row(
+                            text("Điều khiển từ xa", "Remote Desktop"),
+                            Control::Dropdown(Choice::Remote),
+                        ),
+                    ],
                 ),
             ],
-        ),
-        group(
-            Some(text("Nâng cao", "Advanced").get(lang)),
-            vec![
-                row(
-                    text("Viết hoa đầu câu", "Capitalize sentences"),
-                    text(
-                        "Sau . ! ? và dấu cách, hoặc sau Enter",
-                        "After . ! ? plus space, or after Enter",
-                    ),
-                    Control::Switch(Toggle::AutoCapitalize),
+            right: vec![
+                group(
+                    Some(text("Đặt dấu & Chính tả", "Tones & Spelling").get(lang)),
+                    vec![
+                        row(
+                            text("Đặt dấu mới (hoà, thuý)", "Modern Tones (hoà, thuý)"),
+                            Control::Switch(Toggle::ModernTone),
+                        ),
+                        row(
+                            text("Giữ nguyên từ tiếng Anh", "Keep English Words"),
+                            Control::Switch(Toggle::SmartRestore),
+                        ),
+                        row(
+                            text("Tự sửa lỗi gõ nhầm", "Fix Typos"),
+                            Control::Switch(Toggle::AutoCorrect),
+                        ),
+                        row(
+                            text("Gõ W đứng riêng → ư", "Standalone W → ư"),
+                            Control::Switch(Toggle::StandaloneW),
+                        ),
+                    ],
                 ),
-                row(
-                    text("Gõ nhanh phụ âm", "Quick consonants"),
-                    text(
-                        "cc → ch, nn → ng, f → ph, j → gi; cuối từ g → ng, h → nh",
-                        "cc → ch, nn → ng, f → ph, j → gi; final g → ng, h → nh",
-                    ),
-                    Control::Switch(Toggle::QuickTyping),
-                ),
-                row(
-                    text("Bấm ESC khôi phục chữ gốc", "Press ESC to Restore Raw Text"),
-                    text(
-                        "Hoàn tác 1 chạm về phím gốc khi đang gõ từ có dấu",
-                        "One-tap restore to raw ASCII while typing an accented word",
-                    ),
-                    Control::Switch(Toggle::EscRestoreRaw),
-                ),
-                row(
-                    text("Bảng mã", "Character Set"),
-                    text(
-                        "Giữ Unicode cho hầu hết ứng dụng; chỉ đổi khi dùng phông cũ",
-                        "Keep Unicode for modern apps; switch only for legacy fonts",
-                    ),
-                    Control::Dropdown(Choice::Charset),
-                ),
-                row(
-                    text("Gõ W đứng riêng ra chữ ư", "Standalone W → ư (Telex)"),
-                    text(
-                        "Bật: gõ w hoặc tw ra ư/tư · Tắt: chỉ dùng uw",
-                        "On: w / tw → ư / tư · Off: require uw",
-                    ),
-                    Control::Switch(Toggle::StandaloneW),
-                ),
-                row(
-                    text("Sửa lỗi gợi ý trình duyệt", "Fix Browser Suggestions"),
-                    text(
-                        "Tránh mất dấu trên thanh địa chỉ Chrome, Edge",
-                        "Keeps tones correct in the Chrome and Edge address bar",
-                    ),
-                    Control::Switch(Toggle::FixAutocomplete),
-                ),
-                row(
-                    text("Tự tắt bộ gõ khác", "Quit Other Vietnamese Keyboards"),
-                    text(
-                        "Hai bộ gõ chạy cùng lúc sẽ lặp chữ, sai dấu",
-                        "Two at once cause doubled letters and wrong tones",
-                    ),
-                    Control::Switch(Toggle::QuitRivals),
-                ),
-                row(
-                    text("Điều khiển từ xa", "Remote Desktop"),
-                    text(
-                        "Chọn gõ trực tiếp nếu máy từ xa chưa cài bộ gõ Việt",
-                        "Choose direct typing if the remote PC has no VN IME",
-                    ),
-                    Control::Dropdown(Choice::Remote),
+                group(
+                    Some(text("Tiện ích gõ nhanh", "Smart Typing").get(lang)),
+                    vec![
+                        row(
+                            text("Viết hoa đầu câu", "Capitalize Sentences"),
+                            Control::Switch(Toggle::AutoCapitalize),
+                        ),
+                        row(
+                            text("Gõ nhanh phụ âm", "Quick Consonants"),
+                            Control::Switch(Toggle::QuickTyping),
+                        ),
+                        row(
+                            text("Bấm ESC khôi phục gốc", "ESC Restores Raw"),
+                            Control::Switch(Toggle::EscRestoreRaw),
+                        ),
+                    ],
                 ),
             ],
-        ),
+        },
     ]
 }
 
