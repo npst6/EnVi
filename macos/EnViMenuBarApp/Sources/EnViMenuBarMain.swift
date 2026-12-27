@@ -270,7 +270,7 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
 
     /// Chỉ bật bộ hẹn giờ kiểm tra rảnh 10 giây/lần khi thật sự có bản mới chờ cài (tự hủy sau khi cài).
     func schedulePendingIdleUpdateTimer() {
-        guard !pendingUpdateTag.isEmpty else {
+        guard config.autoUpdate, !pendingUpdateTag.isEmpty else {
             pendingIdleUpdateTimer?.invalidate()
             pendingIdleUpdateTimer = nil
             return

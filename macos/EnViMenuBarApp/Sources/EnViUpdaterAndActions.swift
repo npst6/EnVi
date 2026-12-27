@@ -189,7 +189,7 @@ extension EnViMenuBarAppDelegate {
     /// Tự ép cập nhật lên bản mới nhất và mở lại im lặng ngay khi người dùng ngơi tay 5 giây
     /// (tránh để người dùng kẹt ở bản cũ tiềm ẩn lỗi). Hỏng tạm thời thì 2 phút sau thử lại.
     func installUpdateWhenIdle() {
-        guard !pendingUpdateTag.isEmpty, Date() >= autoRetryAfter, !isUpdating,
+        guard config.autoUpdate, !pendingUpdateTag.isEmpty, Date() >= autoRetryAfter, !isUpdating,
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > 5,
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) > 5,
               isAppWritable else { return }
@@ -367,7 +367,7 @@ extension EnViMenuBarAppDelegate {
     }
 
     @objc func openPreferences() {
-        if Date().timeIntervalSince(lastUpdateCheckAt) >= 60 {
+        if config.autoUpdate, Date().timeIntervalSince(lastUpdateCheckAt) >= 60 {
             checkForUpdates(silent: true)
         }
         if let existing = self.prefsWindow {
