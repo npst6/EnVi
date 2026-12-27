@@ -174,6 +174,20 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             reason: "Real-time Vietnamese IME keystroke processing"
         )
         self.eventSource = CGEventSource(stateID: .privateState)
+        // Tự nạp êm từ điển mở rộng rời `envi.dict` (182k+ từ) nếu có trong Application Support hoặc Resources.
+        let sidecarCandidates: [URL?] = [
+            EnViMenuConfig.fileURL.deletingLastPathComponent().appendingPathComponent("envi.dict"),
+            Bundle.main.resourceURL?.appendingPathComponent("envi.dict"),
+        ]
+        for url in sidecarCandidates.compactMap({ $0 }) {
+            if let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= 8 * 1024 * 1024 {
+                let loaded = data.withUnsafeBytes { raw -> UInt8 in
+                    guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                    return envi_mac_load_sidecar_dict(base, data.count)
+                }
+                if loaded == 1 { break }
+            }
+        }
         let h = envi_mac_new(config.method, config.modernTone)
         if let h = h {
             envi_mac_set_legacy_mode(h, 1)

@@ -713,6 +713,24 @@ pub unsafe extern "C" fn envi_mac_clear_macros(handle: *mut EnViMacHandle) {
     }));
 }
 
+/// Nạp bộ từ điển mở rộng rời `envi.dict` (`ENVIDICT` v1 + FNV-1a) cho toàn bộ tiến trình macOS.
+/// Trả về `1` nếu nạp thành công, `0` nếu dữ liệu không hợp lệ hoặc rỗng.
+///
+/// # Safety
+/// `data` có thể là NULL; nếu khác NULL phải trỏ tới vùng nhớ hợp lệ dài tối thiểu `len` byte.
+#[no_mangle]
+pub unsafe extern "C" fn envi_mac_load_sidecar_dict(data: *const u8, len: usize) -> u8 {
+    if data.is_null() || len == 0 || len > 8 * 1024 * 1024 {
+        return 0;
+    }
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: Đã kiểm `data` khác NULL và `len` nằm trong giới hạn 8 MiB.
+        let slice = unsafe { std::slice::from_raw_parts(data, len) };
+        u8::from(core_ime::sidecar_dict::load_sidecar_dict_bytes(slice))
+    }));
+    res.unwrap_or(0)
+}
+
 /// Bật/tắt chế độ Telex mở rộng `w` đứng riêng → `ư`.
 ///
 /// # Safety
