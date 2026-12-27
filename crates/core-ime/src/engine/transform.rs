@@ -477,6 +477,15 @@ impl EnViEngine {
                 let next = match base {
                     VowelBase::O => Some(VowelBase::OHorn),
                     VowelBase::U => Some(VowelBase::UHorn),
+                    // `horn_swap`: tiếng Việt không có vần `ơng`/`ơc`, bấm `w`/`7` trên `ông`/`ôc`
+                    // (vd `công` + `w` → `cưng`, `cống` + `w` → `cứng`, `cốc` + `w` → `cức`).
+                    VowelBase::OCirc => {
+                        let tail: String = chars[idx + 1..]
+                            .iter()
+                            .map(|c| c.to_ascii_lowercase())
+                            .collect();
+                        matches!(tail.as_str(), "ng" | "c").then_some(VowelBase::UHorn)
+                    }
                     _ => None,
                 };
                 if let Some(target_base) = next {

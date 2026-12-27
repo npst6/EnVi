@@ -2,6 +2,16 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.56](https://github.com/npst6/EnVi/releases/tag/v1.0.56) — 2026-12-27
+
+- Phát hành EnVi v1.0.56 (Cài đặt v2 584x468 đồng bộ 3 hệ, Alt+Shift, ESC hoàn tác 1 chạm, bảng mã trực tiếp TCVN3/VNI, tối ưu pin và bảo mật) (`3f9b9f0`)
+- Bổ sung chọn bảng mã gõ trực tiếp (Unicode, TCVN3, VNI Windows) đồng bộ 3 hệ điều hành (#79) (`5f89633`)
+- Đồng bộ Cài đặt v2 (584x468, 5 Tab ngang) cho macOS và Linux GTK (#74) (`73e0230`)
+- Đồng bộ khóa cấu hình 3 hệ (remoteHosts/Linux defaults) và thêm danh sách từ ngoại lệ riêng neverAccentWords (#78) (`d368a6a`)
+- Vá escape AppleScript cập nhật macOS, tối ưu timer tiết kiệm pin và tách hook_helpers.rs (#77) (`e4ee3e3`)
+- Bổ sung tùy chọn phím chuyển Alt+Shift (Option+Shift) đồng bộ 3 hệ điều hành, giữ mặc định Ctrl+Shift (#75) (`890cc66`)
+- Bổ sung tùy chọn bấm ESC hoàn tác 1 chạm về chữ gốc ASCII đồng bộ 3 hệ điều hành (#76) (`56360cc`)
+
 ## [v1.0.55](https://github.com/npst6/EnVi/releases/tag/v1.0.55) — 2026-12-27
 
 - Cài đặt v2: cửa sổ gọn 584x468 với 5 Tab ngang viên thuốc, chữ sắc nét, thẻ nổi và xoay khóa kép 3 hệ (v1.0.55) (`1997c54`)
@@ -144,18 +154,7 @@
 - fix: dọn sạch cảnh báo vàng Python và liên kết Markdown hỏng (`c1e7ca2`)
 - ui: làm sắc nét giao diện Cài đặt đồng bộ Mac, Windows và Linux (`ef51ebb`)
 - feat: tự cập nhật ngầm khi đang chạy trên cả Mac, Windows và Linux (`ac80978`)
-
-## [v1.0.36](https://github.com/npst6/EnVi/releases/tag/v1.0.36) — 2026-12-25
-
 - Sửa lỗi giữ phím (v1.0.36) (`a6ab81a`)
 - Đồng bộ đủ số phiên bản khi phát hành (`d20df75`)
 - fix: cập nhật bản Mac xong luôn mở lại được EnVi (`3ee24f6`)
 - fix: khóa bàn phím vừa nhả thì không nối lại bộ bắt phím giữa chừng (`2eda9b6`)
-- fix: giữ phím hơi lâu không còn làm hỏng từ; tự cập nhật khi máy rảnh (`649680e`)
-- fix: báo ngay khi app khác khóa bàn phím, Cài đặt Mac dùng khung của Apple (`b38807f`)
-- Thêm ca kiểm: lưu đoạn vừa gõ không bao giờ giữ chữ trong ô mật khẩu (`bee946a`)
-- Dựng lại cửa sổ Cài đặt Windows theo chuẩn giao diện chung (`ad2e734`)
-- fix: Linux không còn tự bật cửa sổ Cài đặt mỗi lần đăng nhập (`21dbb8a`)
-- feat: dựng lại cửa sổ Cài đặt Linux theo chuẩn giao diện chung (`f6a6f26`)
-- feat: Cài đặt Mac dựng lại theo chuẩn giao diện chung (`05344ea`)
-- docs: một chuẩn giao diện chung cho Mac, Windows, Linux (`af01cfb`)

@@ -115,6 +115,9 @@ jobs:
           targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc,aarch64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
       - name: Build adapter-win release & EnVi.exe (x64 + x86 + ARM64)
+        env:
+          # Liên kết tĩnh CRT (0 phụ thuộc VCRUNTIME140.dll) + trì hoãn tải DLL tùy chọn để chạy mượt cả trên WinPE rút gọn.
+          RUSTFLAGS: "-C target-feature=+crt-static -C link-arg=/OPT:REF -C link-arg=/OPT:ICF -C link-arg=/DELAYLOAD:winhttp.dll -C link-arg=/DELAYLOAD:crypt32.dll -C link-arg=/DELAYLOAD:winmm.dll -C link-arg=/DELAYLOAD:comdlg32.dll -C link-arg=delayimp.lib"
         run: |
           cargo build --release --target x86_64-pc-windows-msvc -p adapter-win --bins --lib
           cargo build --release --target i686-pc-windows-msvc -p adapter-win --bins --lib

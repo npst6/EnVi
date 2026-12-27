@@ -470,6 +470,63 @@ fn output_charset_tcvn3_and_vni_windows_emit_exact_encoded_text() {
 }
 
 #[test]
+fn bilingual_sentence_context_elongated_chat_and_horn_swap() {
+    let focus = FocusContext {
+        focus_epoch: 1,
+        commit_mode: CommitMode::Composition,
+        ..FocusContext::default()
+    };
+    let mut eng = EnViEngine::new(LayoutConfig::default());
+
+    // 1. Ngữ cảnh tiếng Anh theo câu (`I think this`, `low cost`)
+    let mut seq = 1u64;
+    let mut out = String::new();
+    for ch in "I think this has low cost ".chars() {
+        let key = if ch == ' ' {
+            KeyCode::Space
+        } else {
+            KeyCode::Char(ch)
+        };
+        if let ImeAction::CommitComposition { text, .. } =
+            eng.process_event(&focus, &make_event(1, seq, key, 5))
+        {
+            out.push_str(&text);
+        }
+        seq += 1;
+    }
+    assert_eq!(out, "I think this has low cost ");
+
+    // 2. Tên riêng viết hoa giữa câu (`dùng Rust và Docker`) giữ nguyên không bỏ dấu, còn tiếng Việt giữ chuẩn
+    let mut eng2 = EnViEngine::new(LayoutConfig::default());
+    seq = 1;
+    let mut out2 = String::new();
+    for ch in "dungf Rust vaf Docker ".chars() {
+        let key = if ch == ' ' {
+            KeyCode::Space
+        } else {
+            KeyCode::Char(ch)
+        };
+        if let ImeAction::CommitComposition { text, .. } =
+            eng2.process_event(&focus, &make_event(1, seq, key, 5))
+        {
+            out2.push_str(&text);
+        }
+        seq += 1;
+    }
+    assert_eq!(out2, "dùng Rust và Docker ");
+
+    // 3. Kéo dài chữ cảm xúc khi chat (`đẹpppp`, `ngonnnn`) không bị Smart Restore phá dấu
+    let mut eng3 = EnViEngine::new(LayoutConfig::default());
+    assert_eq!(type_word(&mut eng3, &focus, "ddepjppp"), "đẹpppp");
+    assert_eq!(type_word(&mut eng3, &focus, "ngonnnn"), "ngonnnn");
+
+    // 4. `horn_swap`: `công` + `w` -> `cưng`, `cống` + `w` -> `cứng`
+    let mut eng4 = EnViEngine::new(LayoutConfig::default());
+    assert_eq!(type_word(&mut eng4, &focus, "coongw"), "cưng");
+    assert_eq!(type_word(&mut eng4, &focus, "coongsw"), "cứng");
+}
+
+#[test]
 fn snapshot_backspace_and_epoch_and_backspace_cap_guards() {
     // 1. Exact snapshot backspace
     let comp_focus = FocusContext {

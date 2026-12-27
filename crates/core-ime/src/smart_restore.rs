@@ -57,11 +57,74 @@ const NON_VN_ONSETS: [&str; 16] = [
     "bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "pl", "pr", "sc", "sh", "sk", "sl", "st",
 ];
 
+/// Từ tiếng Anh thường giao thoa với âm tiết Việt: chỉ tự động giữ nguyên tiếng Anh khi đứng
+/// ngay sau một từ tiếng Anh khác trong cùng câu (vd: `I think this`, `he has`, `low cost`).
+const ENGLISH_AFTER_ENGLISH: &[&str] = &[
+    "air", "arm", "as", "away", "bar", "best", "bias", "born", "box", "burn", "car", "chair",
+    "chose", "cost", "dawn", "days", "died", "door", "down", "dust", "far", "gas", "has", "her",
+    "here", "his", "host", "how", "if", "is", "last", "lets", "list", "lose", "lost", "lots",
+    "low", "maps", "mix", "most", "must", "nor", "now", "of", "or", "own", "owns", "pair", "rest",
+    "rust", "test", "that", "this", "war",
+];
+
+/// Tên riêng / công nghệ viết hoa chữ đầu ở giữa câu (vd `Mary`, `Docker`, `Rust`, `Safari`)
+/// thường bị đánh dấu nhầm (`Mảy`, `Rút`). Không áp dụng ở đầu câu để không ảnh hưởng từ Việt viết hoa.
+const MID_SENTENCE_PROPER_NAMES: &[&str] = &[
+    "apple", "chrome", "claude", "docker", "edge", "gary", "gemini", "github", "google", "java",
+    "linux", "lisa", "luis", "mary", "node", "python", "react", "rust", "safari", "swift",
+    "windows",
+];
+
+/// Trả `true` nếu từ có thể là từ tiếng Anh giao thoa khi đứng ngay sau một từ tiếng Anh khác.
+#[must_use]
+pub fn is_english_after_english(raw_ascii: &str) -> bool {
+    if !raw_ascii.is_ascii() || raw_ascii.len() < 2 {
+        return false;
+    }
+    let lower = raw_ascii.to_ascii_lowercase();
+    ENGLISH_AFTER_ENGLISH.binary_search(&lower.as_str()).is_ok()
+}
+
+/// Trả `true` nếu từ viết hoa chữ cái đầu ở giữa câu khớp danh sách tên riêng / công nghệ phổ biến.
+#[must_use]
+pub fn is_mid_sentence_proper_name(raw_ascii: &str) -> bool {
+    let bytes = raw_ascii.as_bytes();
+    if bytes.len() < 4 || !bytes[0].is_ascii_uppercase() || !bytes[1].is_ascii_lowercase() {
+        return false;
+    }
+    let lower = raw_ascii.to_ascii_lowercase();
+    MID_SENTENCE_PROPER_NAMES
+        .binary_search(&lower.as_str())
+        .is_ok()
+}
+
+/// Nhận diện từ tiếng Việt kéo dài chữ cuối để biểu cảm khi chat (`đẹppp`, `ngonnnn`, `trờiiii`).
+/// Nếu rút gọn các ký tự lặp ở cuối mà ra đúng âm tiết tiếng Việt có dấu thì giữ nguyên, không hoàn tác ASCII.
+fn is_elongated_vietnamese(rendered: &str) -> bool {
+    if rendered.is_ascii() {
+        return false;
+    }
+    let chars: Vec<char> = rendered.chars().collect();
+    let Some(&last) = chars.last() else {
+        return false;
+    };
+    let tail_run = chars
+        .iter()
+        .rev()
+        .take_while(|&&c| vn_to_lower(&c.to_string()) == vn_to_lower(&last.to_string()))
+        .count();
+    if tail_run < 2 {
+        return false;
+    }
+    let trimmed: String = chars[..=chars.len() - tail_run].iter().collect();
+    is_valid_vietnamese_syllable(&trimmed)
+}
+
 /// Trả về `true` nếu bộ đệm thô có dấu hiệu là từ phi tiếng Việt (URL, định danh mã nguồn,
 /// cụm phụ âm bất hợp lệ) cần khôi phục nguyên văn ASCII.
 #[must_use]
 pub fn should_smart_restore(raw_ascii: &str, rendered: &str) -> bool {
-    if raw_ascii.len() < 2 {
+    if raw_ascii.len() < 2 || is_elongated_vietnamese(rendered) {
         return false;
     }
 
