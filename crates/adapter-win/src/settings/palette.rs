@@ -75,7 +75,7 @@ pub const LIGHT: Palette = Palette {
     window: Rgb(0xF5_F5F7),
     sidebar: Rgb(0xEC_ECEF),
     card: Rgb(0xFF_FFFF),
-    line: black(0.10),
+    line: black(0.075),
     text: black(0.90),
     muted: black(0.66),
     hover: black(0.03),

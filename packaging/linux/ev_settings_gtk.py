@@ -27,7 +27,7 @@ def stylesheet(dark: bool, motion: bool) -> str:
     hair = "rgba(255,255,255,0.08)" if dark else "rgba(0,0,0,0.06)"
     seg_bg = "#48484A" if dark else "#FFFFFF"
     seg_shadow = "0 1px 2px rgba(0,0,0,0.28)" if dark else "0 1px 2px rgba(0,0,0,0.12)"
-    card_shadow = "0 2px 8px rgba(0,0,0,0.28)" if dark else "0 1px 4px rgba(0,0,0,0.06)"
+    card_shadow = "inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 8px rgba(0,0,0,0.28)" if dark else "0 1px 4px rgba(0,0,0,0.05)"
     move = "180ms" if motion else "0ms"
     tiles = "".join(
         f".tile.{n} {{ background-image: linear-gradient(to bottom, mix({c[n]}, #FFFFFF, 0.22), {c[n]}); }}\n"
@@ -47,8 +47,8 @@ window.envi {{ background: {c['window']}; color: {c['text']}; }}
 .envi list, .envi list row {{ background: transparent; }}
 .envi .side list row {{ min-height: 32px; border-radius: 8px; margin-bottom: 2px; padding: 0 5px; }}
 .envi .side list row:hover {{ background: {c['hover']}; }}
-.envi .side list row:selected {{ background: {c['accent']}; }}
-.envi .side list row:selected label {{ color: #FFFFFF; font-weight: 600; }}
+.envi .side list row:selected {{ background: alpha({c['accent']}, 0.16); border-left: 3px solid {c['accent']}; }}
+.envi .side list row:selected label {{ color: {c['text']}; font-weight: 600; }}
 .tile {{ border-radius: 6px; min-width: 22px; min-height: 22px;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.24); }}
 .envi .side list row:selected .tile {{ box-shadow: inset 0 0 0 1px rgba(255,255,255,0.48); }}
@@ -450,8 +450,9 @@ class SettingsWindow:
         else:
             widget = styled(Gtk.Box(), "seg")
             first = None
-            for index, option in enumerate(row.options):
-                choice = Gtk.RadioButton.new_with_label_from_widget(first, self.t(option))
+            order = data.APPEARANCE_ORDER if row.key == "appearanceMode" else range(len(row.options))
+            for index in order:
+                choice = Gtk.RadioButton.new_with_label_from_widget(first, self.t(row.options[index]))
                 first = first or choice
                 choice.set_mode(False)
                 choice.set_active(index == current)

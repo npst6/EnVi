@@ -50,16 +50,8 @@ struct SettingsRoot: View {
             : Color(red: 0x0A / 255.0, green: 0x66 / 255.0, blue: 0xD6 / 255.0)
     }
 
-    private var sidebarBg: Color {
-        colorScheme == .dark
-            ? Color(red: 0x25 / 255.0, green: 0x25 / 255.0, blue: 0x27 / 255.0)
-            : Color(red: 0xEC / 255.0, green: 0xEC / 255.0, blue: 0xEF / 255.0)
-    }
-
     private var navSelectedFill: Color {
-        colorScheme == .dark
-            ? Color(red: 0x3A / 255.0, green: 0x3A / 255.0, blue: 0x3E / 255.0)
-            : Color.white
+        accentColor.opacity(colorScheme == .dark ? 0.20 : 0.12)
     }
 
     var body: some View {
@@ -90,13 +82,17 @@ struct SettingsRoot: View {
                             model.selectPage(page)
                         } label: {
                             HStack(spacing: 10) {
+                                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                    .fill(selected ? accentColor : Color.clear)
+                                    .frame(width: 3, height: 18)
                                 SymbolTile(symbol: page.symbol, color: page == .typing ? accentColor : page.color, size: 22)
                                 Text(page.title(model))
                                     .font(.system(size: 13, weight: selected ? .semibold : .regular))
                                     .foregroundStyle(selected ? Color.primary : Color.secondary)
                                 Spacer()
                             }
-                            .padding(.horizontal, 8)
+                            .padding(.leading, 4)
+                            .padding(.trailing, 8)
                             .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .leading)
                             .background(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -129,7 +125,7 @@ struct SettingsRoot: View {
             }
             .frame(width: 188)
             .frame(maxHeight: .infinity)
-            .background(sidebarBg)
+            .background(.ultraThinMaterial)
 
             Divider()
 
@@ -174,8 +170,16 @@ private struct TypingPage: View {
                 SettingsCard(title: nil) {
                     HStack(spacing: 12) {
                         SymbolTile(symbol: "keyboard.fill", color: accent, size: 36)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(model.L("Gõ tiếng Việt", "Vietnamese Typing")).font(.system(size: 14, weight: .semibold))
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(model.L("Gõ tiếng Việt", "Vietnamese Typing")).font(.system(size: 14, weight: .semibold))
+                                Text(model.state.enabled ? "VI" : "EN")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(model.state.enabled ? .white : .secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(model.state.enabled ? accent : Color.primary.opacity(0.08), in: Capsule())
+                            }
                             Text(model.L("Tự nhớ riêng cho từng ứng dụng", "Remembered for each app"))
                                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
                         }
@@ -524,9 +528,9 @@ private struct SystemPage: View {
                         Text(model.L("Giao diện", "Appearance")).font(.system(size: 13))
                         Spacer()
                         Picker("", selection: $model.state.appearanceMode) {
-                            Text(model.L("Tự động", "Auto")).tag(UInt8(0))
                             Text(model.L("Sáng", "Light")).tag(UInt8(1))
                             Text(model.L("Tối", "Dark")).tag(UInt8(2))
+                            Text(model.L("Hệ thống", "System")).tag(UInt8(0))
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
@@ -629,16 +633,35 @@ private struct AboutPage: View {
         ScrollView {
             VStack(spacing: 16) {
                 VStack(spacing: 8) {
-                    Image(nsImage: NSApp.applicationIconImage)
-                        .resizable()
-                        .frame(width: 88, height: 88)
+                    ZStack {
+                        Circle()
+                            .fill(Color.accentColor.opacity(0.14))
+                            .frame(width: 104, height: 104)
+                        Image(nsImage: NSApp.applicationIconImage)
+                            .resizable()
+                            .frame(width: 84, height: 84)
+                    }
                     Text("EnVi").font(.system(size: 22, weight: .bold))
-                    Text("v\(version)")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3)
-                        .background(.quaternary, in: Capsule())
+                    HStack(spacing: 6) {
+                        Text("v\(version)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3)
+                            .background(.quaternary, in: Capsule())
+                        Text(model.L("100% Ngoại tuyến", "100% Offline"))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(.quaternary, in: Capsule())
+                        Text("Ed25519")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(.quaternary, in: Capsule())
+                    }
                     Label(
                         model.L("Mọi phím gõ chỉ xử lý trên máy này, không gửi đi đâu.", "Keystrokes stay on this Mac and are never sent anywhere."),
                         systemImage: "lock.shield.fill"

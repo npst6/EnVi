@@ -269,9 +269,11 @@ fn each_switch_changes_exactly_one_setting() {
 
 #[test]
 fn each_choice_changes_only_itself_and_survives_saving() {
+    let base = EnViRuntimeConfig::default();
     for choice in Choice::SAVED {
+        let orig = choice.get(&base);
         for index in 0..choice.options().len() {
-            let mut cfg = EnViRuntimeConfig::default();
+            let mut cfg = base.clone();
             choice.set(&mut cfg, index);
             assert_eq!(choice.get(&cfg), index, "{choice:?}");
             let saved = envi_runtime::serialize_config(&cfg, None);
@@ -280,18 +282,20 @@ fn each_choice_changes_only_itself_and_survives_saving() {
                 cfg,
                 "{choice:?} {index}"
             );
-            choice.set(&mut cfg, 0);
-            assert_eq!(
-                cfg,
-                EnViRuntimeConfig::default(),
-                "{choice:?} đổi cả thứ khác"
-            );
+            choice.set(&mut cfg, orig);
+            assert_eq!(cfg, base, "{choice:?} đổi cả thứ khác");
             choice.set(&mut cfg, 99);
-            assert_eq!(cfg, EnViRuntimeConfig::default());
+            assert_eq!(cfg, base);
         }
     }
+    let labels: Vec<&str> = Choice::Appearance
+        .options()
+        .iter()
+        .map(|t| t.get(Lang::Vi))
+        .collect();
+    assert_eq!(labels, vec!["Sáng", "Tối", "Hệ thống"]);
     let mut cfg = EnViRuntimeConfig::default();
-    Choice::Appearance.set(&mut cfg, 2);
+    Choice::Appearance.set(&mut cfg, 1);
     Choice::Language.set(&mut cfg, 1);
     assert_eq!(cfg.appearance, Appearance::Dark);
     assert_eq!(cfg.ui_language, UiLanguage::Vietnamese);

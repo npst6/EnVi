@@ -190,13 +190,16 @@ impl Painter<'_> {
                 );
             }
             Kind::NavSelected => {
-                // Mục Sidebar đang chọn: nền trắng nổi (Sáng) hoặc xám sáng #3A3A3E (Tối) + viền mảnh chuẩn Raycast/Apple.
+                // Mục Sidebar đang chọn: nền màu nhấn dịu + vạch nhấn dọc 3px chuẩn Fluent/Sequoia.
                 let fill = if self.look.dark {
-                    Rgb(0x3A_3A3E)
+                    colors.sidebar.mix(colors.accent, 0.22)
                 } else {
-                    Rgb::WHITE
+                    colors.sidebar.mix(colors.accent, 0.12)
                 };
                 canvas.round(rect, 8.0, solid(fill));
+                let pill_h = (rect.h - 14.0).max(12.0);
+                let pill = Rect::new(rect.x + 2.0, rect.y + (rect.h - pill_h) * 0.5, 3.0, pill_h);
+                canvas.round(pill, 1.5, solid(colors.accent));
                 self.hairline(rect, 8.0);
                 self.focus_ring(id, rect, 8.0);
             }
@@ -230,6 +233,23 @@ impl Painter<'_> {
                     },
                 );
                 canvas.round(rect, 12.0, solid(colors.card));
+                if self.look.dark {
+                    // Viền sáng mảnh ở mép trên thẻ (top specular highlight) tạo chiều sâu kính nổi trong Dark Mode.
+                    let px = 1.0 / canvas.scale;
+                    canvas.round(
+                        Rect::new(
+                            rect.x + 12.0,
+                            rect.y + px * 0.5,
+                            (rect.w - 24.0).max(0.0),
+                            px,
+                        ),
+                        0.0,
+                        Shade {
+                            color: Rgb::WHITE,
+                            alpha: 0.14,
+                        },
+                    );
+                }
                 self.hairline(rect, 12.0);
                 self.edge(rect, 12.0);
             }

@@ -34,7 +34,7 @@ struct SettingsPageShell<Content: View>: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let title {
                     Text(title)
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 22, weight: .bold))
                         .padding(.leading, 2)
                 }
                 content
@@ -72,7 +72,16 @@ struct SettingsCard<Content: View>: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08), lineWidth: 0.5)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: colorScheme == .dark
+                                ? [Color.white.opacity(0.16), Color.white.opacity(0.06)]
+                                : [Color.black.opacity(0.07), Color.black.opacity(0.07)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
             )
         }
     }
