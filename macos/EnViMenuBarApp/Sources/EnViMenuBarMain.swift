@@ -418,7 +418,7 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         if !keyboardHolder.isEmpty {
             btn.image = makeWarningStatusBadge()
             btn.imagePosition = .imageOnly
-            btn.toolTip = keyboardHeldText
+            btn.toolTip = "\(keyboardHeldText) — \(keyboardHeldHint)"
             return
         }
         btn.image = makeStatusBarBadge(vietnamese: config.vietnameseEnabled)

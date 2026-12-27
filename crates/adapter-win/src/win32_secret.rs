@@ -23,8 +23,14 @@ const fn is_winpe() -> bool {
     false
 }
 
+/// Chế độ Portable USB: có `portable.flag` cùng thư mục với `config.json` → không khóa cứng DPAPI theo 1 máy.
+fn is_portable(path: &Path) -> bool {
+    path.parent()
+        .is_some_and(|dir| dir.join("portable.flag").is_file())
+}
+
 pub fn load(path: &Path) -> EnViRuntimeConfig {
-    if is_winpe() {
+    if is_winpe() || is_portable(path) {
         return load_config_with_backup(path);
     }
     unseal(load_config_with_backup(path), dpapi::unprotect)
@@ -40,7 +46,7 @@ pub fn save(path: &Path, cfg: &EnViRuntimeConfig) -> std::io::Result<()> {
             ));
         }
     }
-    if is_winpe() {
+    if is_winpe() || is_portable(path) {
         return save_config_atomic(path, cfg);
     }
     save_config_atomic(path, &seal(cfg, dpapi::protect))
@@ -48,7 +54,7 @@ pub fn save(path: &Path, cfg: &EnViRuntimeConfig) -> std::io::Result<()> {
 
 /// Tệp của bản cũ để chữ thường: mã hóa ngay khi mở app. Ghi hai lần để bản sao lưu cũng hết chữ thường.
 pub fn seal_old_file(path: &Path) {
-    if is_winpe() {
+    if is_winpe() || is_portable(path) {
         return;
     }
     if has_private(&load_config_with_backup(path)) {

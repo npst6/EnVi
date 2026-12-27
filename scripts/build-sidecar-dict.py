@@ -89,7 +89,7 @@ def load_repo_corpus(root: pathlib.Path) -> tuple[list[str], list[str]]:
     if vn_dict.is_file():
         vn_syllables = {line.strip().lower() for line in vn_dict.read_text(encoding="utf-8").splitlines() if line.strip()}
     en_words: list[str] = []
-    for name in ("english_exceptions.txt", "english_mangled.txt"):
+    for name in ("english_exceptions.txt", "english_mangled.txt", "english_glued.txt"):
         p = corpus / name
         if p.is_file():
             for line in p.read_text(encoding="utf-8").splitlines():
@@ -98,7 +98,12 @@ def load_repo_corpus(root: pathlib.Path) -> tuple[list[str], list[str]]:
                 if w and w.isascii() and len(w) >= 2 and w not in vn_syllables:
                     en_words.append(w)
     vn_pairs: list[str] = []
-    for name in ("vietnamese_words.txt", "vietnamese_phrases.txt"):
+    for name in (
+        "vietnamese_words.txt",
+        "vietnamese_phrases.txt",
+        "vietnamese_corpus.txt",
+        "vietnamese_modern_phrases.txt",
+    ):
         p = corpus / name
         if p.is_file():
             for line in p.read_text(encoding="utf-8").splitlines():
