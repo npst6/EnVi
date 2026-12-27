@@ -487,3 +487,12 @@ pub fn narrow(buffer: &[u16]) -> String {
     let end = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
     String::from_utf16_lossy(&buffer[..end])
 }
+
+/// Trả các trang RAM lạnh (DLL đồ họa Cài đặt / khởi động) về vùng Standby của Windows.
+/// Chỉ gọi sau khi khởi động xong hoặc khi đóng Cài đặt/popup (tuyệt đối không gọi lúc đang gõ).
+pub fn trim_working_set() {
+    // SAFETY: `GetCurrentProcess()` trả pseudo-handle hợp lệ; `(-1, -1)` là lệnh chuẩn Win32.
+    unsafe {
+        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+    }
+}

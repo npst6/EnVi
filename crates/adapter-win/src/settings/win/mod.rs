@@ -19,6 +19,7 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+pub use ffi::trim_working_set;
 use ffi::*;
 use state::with;
 pub use system::{is_admin, use_language};
@@ -578,7 +579,10 @@ fn handle(hwnd: Handle, message: u32, w: usize, l: isize) -> Option<isize> {
                 let _ = DestroyWindow(hwnd);
             }
         }
-        WM_DESTROY => closed(hwnd),
+        WM_DESTROY => {
+            closed(hwnd);
+            trim_working_set();
+        }
         _ => return None,
     }
     Some(0)
