@@ -158,9 +158,6 @@ struct TraySyncMsg {
     tip: [u16; 128],
 }
 
-static TRAY_SYNC_TX: std::sync::OnceLock<std::sync::mpsc::SyncSender<TraySyncMsg>> =
-    std::sync::OnceLock::new();
-
 /// Hạ ưu tiên luồng nền xuống `BELOW_NORMAL` để không bao giờ tranh CPU với luồng hook bàn phím.
 fn lower_background_thread_priority() {
     // SAFETY: `GetCurrentThread` trả về pseudo-handle hợp lệ của luồng hiện tại.
@@ -170,27 +167,33 @@ fn lower_background_thread_priority() {
 }
 
 /// Luồng nền chuyên gọi `Shell_NotifyIconW(NIM_MODIFY)` ngoài luồng hook bàn phím:
-/// khi Explorer khựng (có thể treo tới 4 giây), hook `WH_KEYBOARD_LL` vẫn phản hồi <0,1 ms.
-fn tray_sync_sender() -> &'static std::sync::mpsc::SyncSender<TraySyncMsg> {
-    TRAY_SYNC_TX.get_or_init(|| {
-        let (tx, rx) = std::sync::mpsc::sync_channel::<TraySyncMsg>(1);
+/// dùng ô lưu trạng thái mới nhất (`TRAY_LATEST`) để khi Explorer chậm vẫn luôn hiển thị đúng V/E cuối cùng.
+static TRAY_LATEST: Mutex<Option<TraySyncMsg>> = Mutex::new(None);
+
+fn tray_sync_wake() -> &'static std::sync::mpsc::SyncSender<()> {
+    static WAKE_TX: std::sync::OnceLock<std::sync::mpsc::SyncSender<()>> =
+        std::sync::OnceLock::new();
+    WAKE_TX.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
         let _ = std::thread::Builder::new()
             .name("envi-tray-sync".to_owned())
             .spawn(move || {
                 lower_background_thread_priority();
-                while let Ok(msg) = rx.recv() {
-                    let nid = NOTIFYICONDATAW {
-                        cb_size: size_of::<NOTIFYICONDATAW>() as u32,
-                        h_wnd: msg.hwnd as *mut c_void,
-                        u_id: 1,
-                        u_flags: NIF_TIP | NIF_ICON,
-                        u_callback_message: WM_TRAYICON,
-                        h_icon: msg.hicon as *mut c_void,
-                        sz_tip: msg.tip,
-                    };
-                    // SAFETY: `hwnd` và `hicon` sống suốt vòng đời ứng dụng.
-                    unsafe {
-                        let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+                while rx.recv().is_ok() {
+                    while let Some(msg) = TRAY_LATEST.lock().ok().and_then(|mut g| g.take()) {
+                        let nid = NOTIFYICONDATAW {
+                            cb_size: size_of::<NOTIFYICONDATAW>() as u32,
+                            h_wnd: msg.hwnd as *mut c_void,
+                            u_id: 1,
+                            u_flags: NIF_TIP | NIF_ICON,
+                            u_callback_message: WM_TRAYICON,
+                            h_icon: msg.hicon as *mut c_void,
+                            sz_tip: msg.tip,
+                        };
+                        // SAFETY: `hwnd` và `hicon` sống suốt vòng đời ứng dụng.
+                        unsafe {
+                            let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+                        }
                     }
                 }
             });
@@ -244,7 +247,10 @@ fn update_tray_tip(state: &HostState) {
         },
         tip,
     };
-    let _ = tray_sync_sender().try_send(msg);
+    if let Ok(mut slot) = TRAY_LATEST.lock() {
+        *slot = Some(msg);
+    }
+    let _ = tray_sync_wake().try_send(());
 }
 
 fn foreground_window_title(hwnd: *mut c_void) -> String {

@@ -118,13 +118,15 @@ final class SettingsModel: ObservableObject {
         }
     }
 
-    /// Mỗi dòng `từ tắt:nội dung`; dòng trống hoặc bắt đầu bằng `#` bỏ qua.
+    /// Mỗi dòng `từ tắt:nội dung` hoặc `từ tắt=nội dung`; bỏ qua dòng trống và chú thích `#`/`;`.
     static func parseMacros(_ text: String) -> [String: String] {
         var result: [String: String] = [:]
-        for line in text.split(whereSeparator: \.isNewline) {
-            guard !line.hasPrefix("#"), let colon = line.firstIndex(of: ":") else { continue }
-            let key = line[..<colon].trimmingCharacters(in: .whitespaces)
-            let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        for rawLine in text.split(whereSeparator: \.isNewline) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty, !line.hasPrefix("#"), !line.hasPrefix(";") else { continue }
+            guard let sep = line.firstIndex(of: ":") ?? line.firstIndex(of: "=") else { continue }
+            let key = line[..<sep].trimmingCharacters(in: .whitespaces)
+            let value = line[line.index(after: sep)...].trimmingCharacters(in: .whitespaces)
             if !key.isEmpty && !value.isEmpty { result[key] = value }
         }
         return result
@@ -139,8 +141,9 @@ final class SettingsModel: ObservableObject {
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
-        guard let size, size <= 1_000_000, let text = try? String(contentsOf: url, encoding: .utf8) else {
-            alert(L("Không đọc được tệp (cần tệp chữ UTF-8, dưới 1 MB)", "Could not read the file (UTF-8 text under 1 MB)"))
+        guard let size, size <= 1_000_000, let raw = try? Data(contentsOf: url),
+              let text = String(data: raw, encoding: .utf8) ?? String(data: raw, encoding: .utf16) else {
+            alert(L("Không đọc được tệp (cần tệp chữ UTF-8/UTF-16, dưới 1 MB)", "Could not read the file (UTF-8/UTF-16 text under 1 MB)"))
             return
         }
         let incoming = Self.parseMacros(text)

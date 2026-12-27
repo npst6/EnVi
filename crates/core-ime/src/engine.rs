@@ -348,21 +348,15 @@ impl EnViEngine {
             );
         }
 
-        // 3. Instant hotkeys (always honored regardless of lag/bypass).
-        match event.key {
-            KeyCode::HotkeyPanicReset => {
-                self.reset_word();
-                self.state_epoch = focus.focus_epoch;
-                self.last_seq = event.epoch.seq;
-                return ImeAction::ResetWord {
-                    reason: ResetReason::PanicHotkey,
-                    epoch: event.epoch,
-                };
-            }
-            KeyCode::HotkeyRevertRaw => {
-                return self.handle_revert_raw(focus, event);
-            }
-            _ => {}
+        // 3. Instant Panic Reset (always honored regardless of lag/bypass).
+        if event.key == KeyCode::HotkeyPanicReset {
+            self.reset_word();
+            self.state_epoch = focus.focus_epoch;
+            self.last_seq = event.epoch.seq;
+            return ImeAction::ResetWord {
+                reason: ResetReason::PanicHotkey,
+                epoch: event.epoch,
+            };
         }
 
         // 4. Secure input / PassThrough / bypassed app -> never touch keystrokes.
@@ -390,6 +384,10 @@ impl EnViEngine {
         } else if focus.focus_epoch != self.state_epoch {
             self.reset_word();
             self.state_epoch = focus.focus_epoch;
+        }
+
+        if event.key == KeyCode::HotkeyRevertRaw {
+            return self.handle_revert_raw(focus, event);
         }
 
         // 5b. Chặn sự kiện đến trễ / lệch thứ tự trong cùng một `focus_epoch`.

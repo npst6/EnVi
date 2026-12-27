@@ -235,3 +235,43 @@ fn dynamic_date_time_tokens_match_exact_utc_and_timezone_offsets() {
         Some("27/12/2026|2026-12-27|19:00|27/12/2026 19:00")
     );
 }
+
+#[test]
+fn hotkey_revert_raw_respects_secure_input_and_cursor_left_handles_vni_charset() {
+    // #131: HotkeyRevertRaw trong ô mật khẩu phải trả PassThrough, không bao giờ gửi Backspace.
+    let mut engine = EnViEngine::new(LayoutConfig::default());
+    let _ = type_sequence(&mut engine, "vieetj", CommitMode::LegacyInject);
+    let pw_focus = FocusContext {
+        focus_epoch: 2,
+        is_secure_input: true,
+        commit_mode: CommitMode::LegacyInject,
+        ..FocusContext::default()
+    };
+    let ev = InputEvent {
+        epoch: EpochToken::new(2, 99),
+        timestamp_ms: 990,
+        rtt_ms: 1,
+        scan_code: 0,
+        virtual_key: 0,
+        key: KeyCode::HotkeyRevertRaw,
+        modifiers: KeyModifiers::default(),
+        is_synthetic: false,
+    };
+    assert!(matches!(
+        engine.process_event(&pw_focus, &ev),
+        ImeAction::PassThrough
+    ));
+
+    // #130: `{cursor}` sau chữ có dấu ở bảng mã VNI Windows phải tính đúng độ dài sau chuyển mã.
+    let mut vni_eng = EnViEngine::new(LayoutConfig {
+        output_charset: ime_protocol::OutputCharset::VniWindows,
+        ..LayoutConfig::default()
+    });
+    assert!(vni_eng
+        .dictionary_mut()
+        .insert("tg".to_owned(), "{cursor}việt".to_owned())
+        .is_ok());
+    let _ = type_sequence(&mut vni_eng, "tg ", CommitMode::Composition);
+    // "việt" trong VNI Windows là "vieät" (5 ký tự) + 1 dấu cách = 6 bước lùi (Unicode chỉ 4+1=5).
+    assert_eq!(vni_eng.take_cursor_left(), 6);
+}

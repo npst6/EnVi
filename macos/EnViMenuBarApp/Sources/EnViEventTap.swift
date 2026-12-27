@@ -398,8 +398,10 @@ extension EnViMenuBarAppDelegate {
         if (!snap.vietnameseEnabled && !snap.macrosOnly) || snap.isBypassApp || snap.isMacBuiltinVnActive {
             return Unmanaged.passUnretained(event)
         }
-        // Thoát sớm 0 µs cho mọi tổ hợp Cmd+* và Ctrl+* (Cmd+C/V/X/A/Z, Ctrl+C/V, Ctrl+Shift+C/V
-        // trong Terminal/Linux/VS Code, Ctrl+Opt+* không phải hotkey) để không bao giờ cản copy/dán 2 chiều.
+        // Thoát sớm 0 µs cho mọi tổ hợp Cmd+* và Ctrl+* (trừ Ctrl+Option+Z = hoàn tác chữ gốc
+        // gửi xuống lõi Rust) để không bao giờ cản copy/dán 2 chiều.
+        let isRevertRawHotkey = isCtrl && isOpt && !isCmd && !isShift && keyCode == 6
+        if !isRevertRawHotkey {
         if isCmd || isCtrl {
             if snap.isBrowser {
                 let isTabNav = (isCtrl && keyCode == 48)
@@ -413,6 +415,7 @@ extension EnViMenuBarAppDelegate {
             }
             notifyRustFocus(bundleId: snap.activeBundleId, isRemoteBrowser: snap.isRemoteBrowser)
             return Unmanaged.passUnretained(event)
+        }
         }
         // Trang có thể thành phiên từ xa mà không đổi tên tab: đang gõ thì thỉnh thoảng xem lại.
         if snap.isBrowser, Date().timeIntervalSince(lastRemoteCheck) > 2 {
