@@ -95,6 +95,15 @@ pub extern "C" fn envi_wasm_set_options(smart_restore: u8, auto_correct: u8, qui
     });
 }
 
+#[no_mangle]
+pub extern "C" fn envi_wasm_set_tz_offset_secs(offset_secs: i32) {
+    STATE.with(|cell| {
+        if let Ok(mut st) = cell.try_borrow_mut() {
+            st.engine.dictionary_mut().set_tz_offset_secs(offset_secs);
+        }
+    });
+}
+
 /// Process a single word string end-to-end through real `EnViEngine` and write UTF-8 result into `out_buf`.
 /// Returns byte length of result; read bytes via `envi_wasm_out_ptr()`.
 #[no_mangle]

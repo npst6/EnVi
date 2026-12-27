@@ -272,6 +272,9 @@ fn ffi_full_surface_coverage_and_null_guards() {
         envi_mac_set_remote_policy(ptr::null_mut(), 1);
         envi_mac_set_auto_correct(ptr::null_mut(), 1);
         envi_mac_set_w_standalone_u_horn(ptr::null_mut(), 1);
+        assert_eq!(envi_mac_take_cursor_left(ptr::null_mut()), 0);
+        envi_mac_set_tz_offset_secs(ptr::null_mut(), 25_200);
+        envi_mac_set_never_accent_words(ptr::null_mut(), ptr::null());
         envi_mac_clear_macros(ptr::null_mut());
         envi_mac_recall_text(ptr::null_mut(), ptr::null());
         assert_eq!(
@@ -308,6 +311,11 @@ fn ffi_full_surface_coverage_and_null_guards() {
         envi_mac_set_esc_restore_raw(h, 1);
         envi_mac_set_output_charset(h, 0);
         envi_mac_set_macros_only(h, 0);
+        envi_mac_set_tz_offset_secs(h, 7 * 3600);
+        if let Ok(excluded) = CString::new("EnVi\nSonTung") {
+            envi_mac_set_never_accent_words(h, excluded.as_ptr());
+        }
+        assert_eq!(envi_mac_take_cursor_left(h), 0);
         envi_mac_set_remote_policy(h, 0);
         envi_mac_set_auto_correct(h, 1);
         envi_mac_set_w_standalone_u_horn(h, 1);

@@ -444,6 +444,46 @@ fn is_ctrl_or_shift_vk(vk: u32) -> bool {
     )
 }
 
+#[repr(C)]
+struct TIME_ZONE_INFORMATION {
+    bias: i32,
+    standard_name: [u16; 32],
+    standard_date: [u16; 8],
+    standard_bias: i32,
+    daylight_name: [u16; 32],
+    daylight_date: [u16; 8],
+    daylight_bias: i32,
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetTimeZoneInformation(lp_time_zone_information: *mut TIME_ZONE_INFORMATION) -> u32;
+}
+
+/// Đọc độ lệch múi giờ cục bộ Windows (tính bằng giây so với UTC, vd UTC+7 = +25200).
+fn local_tz_offset_secs() -> i32 {
+    let mut tzi = TIME_ZONE_INFORMATION {
+        bias: -420,
+        standard_name: [0; 32],
+        standard_date: [0; 8],
+        standard_bias: 0,
+        daylight_name: [0; 32],
+        daylight_date: [0; 8],
+        daylight_bias: 0,
+    };
+    // SAFETY: `tzi` là struct `TIME_ZONE_INFORMATION` hợp lệ trên stack.
+    let id = unsafe { GetTimeZoneInformation(&mut tzi) };
+    if id == 0xFFFF_FFFF {
+        return 7 * 3600;
+    }
+    let extra = if id == 2 {
+        tzi.daylight_bias
+    } else {
+        tzi.standard_bias
+    };
+    -(tzi.bias.saturating_add(extra)).saturating_mul(60)
+}
+
 thread_local! {
     static HOST: RefCell<Option<HostState>> = const { RefCell::new(None) };
 }

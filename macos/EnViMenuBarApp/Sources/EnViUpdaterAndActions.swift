@@ -401,7 +401,8 @@ extension EnViMenuBarAppDelegate {
             appearanceMode: config.appearanceMode,
             accentColor: config.accentColor,
             macros: config.macros,
-            bypassApps: config.bypassApps
+            bypassApps: config.bypassApps,
+            neverAccentWords: config.neverAccentWords
         )
         let controller = EnViPreferencesWindowController(
             state: initial,
@@ -444,6 +445,7 @@ extension EnViMenuBarAppDelegate {
                 self.config.accentColor = st.accentColor
                 self.config.macros = st.macros
                 self.config.bypassApps = st.bypassApps
+                self.config.neverAccentWords = st.neverAccentWords
                 self.isBypassAppCached = Self.isAutoBypassGameBundle(self.activeBundleId)
                     || st.bypassApps.contains { $0.caseInsensitiveCompare(self.activeBundleId) == .orderedSame }
                 self.publishTapState()
@@ -463,6 +465,7 @@ extension EnViMenuBarAppDelegate {
                     envi_mac_set_smart_restore(h, st.smartRestore ? 1 : 0)
                     envi_mac_set_auto_correct(h, st.autoCorrect ? 1 : 0)
                     envi_mac_set_auto_capitalize(h, st.autoCapitalize ? 1 : 0)
+                    st.neverAccentWords.joined(separator: "\n").withCString { envi_mac_set_never_accent_words(h, $0) }
                     envi_mac_set_quick_typing(h, st.quickTyping ? 1 : 0)
                     envi_mac_set_esc_restore_raw(h, st.escRestoreRaw ? 1 : 0)
                     envi_mac_set_output_charset(h, st.outputCharset)

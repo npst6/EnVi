@@ -574,7 +574,7 @@ class SettingsWindow:
             button(self.t(data.TEXT["export"]), export_file),
             button(self.t(data.TEXT["delete"]), remove),
         )
-        return [card([self.setting(data.MACRO_ENABLED)]),
+        return [card([self.setting(data.MACRO_ENABLED), self.setting(data.MACRO_IN_ENGLISH)]),
                 self._group(self.t(data.TEXT["macro_list"]), holder, actions)]
 
     def _choose(self, action, title) -> str | None:
@@ -687,7 +687,7 @@ class SettingsWindow:
         text = data.TEXT
         return [
             card([self.setting(data.APPEARANCE), self.setting(data.ACCENT), self.setting(data.LANGUAGE)]),
-            card([self._link(text["updates"], text["updates_sub"], text["check"], data.RELEASES_URL, "primary")]),
+            card([self.setting(data.AUTO_UPDATE), self._link(text["updates"], text["updates_sub"], text["check"], data.RELEASES_URL, "primary")]),
         ]
 
     def _about(self) -> list:

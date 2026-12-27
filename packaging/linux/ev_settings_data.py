@@ -132,6 +132,11 @@ TYPING_GROUPS: tuple[tuple[tuple[str, str], tuple[Row, ...]], ...] = (
 
 MACRO_ENABLED = Row("macroEnabled", "switch", ("Bật gõ tắt", "Text Shortcuts"),
                     ("Gõ từ tắt rồi bấm phím cách", "Type a shortcut, then press Space"))
+MACRO_IN_ENGLISH = Row("macroInEnglish", "switch", ("Dùng cả khi gõ tiếng Anh", "Also in English Mode"),
+                       ("Chỉ thay từ tắt, không đặt dấu", "Expands shortcuts without adding tones"))
+AUTO_UPDATE = Row("autoUpdate", "switch", ("Tự động cập nhật", "Automatic Updates"),
+                  ("Tắt để chạy 100% ngoại tuyến, không kết nối GitHub",
+                   "Turn off for 100% offline mode with no GitHub checks"))
 
 APPEARANCE = Row("appearanceMode", "segment", ("Giao diện", "Appearance"),
                  ("Mặc định theo máy tính", "Follows this computer by default"),
@@ -148,7 +153,7 @@ LANGUAGE = Row("uiLanguage", "choice", ("Ngôn ngữ ứng dụng", "App Languag
                (("Hệ thống", "System"), ("Tiếng Việt", "Tiếng Việt"), ("English", "English")))
 LANGUAGE_VALUES = ("auto", "vi", "en")
 
-ALL_ROWS = (ENABLED, MACRO_ENABLED, APPEARANCE, ACCENT, LANGUAGE) + tuple(r for _, rows in TYPING_GROUPS for r in rows)
+ALL_ROWS = (ENABLED, MACRO_ENABLED, MACRO_IN_ENGLISH, AUTO_UPDATE, APPEARANCE, ACCENT, LANGUAGE) + tuple(r for _, rows in TYPING_GROUPS for r in rows)
 
 # Mặc định trùng bộ lõi, để công tắc hiện đúng việc bộ gõ đang làm khi tệp chưa có khóa.
 DEFAULTS = {

@@ -143,6 +143,10 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                             st.session.set_config(loaded.cfg);
                             st.session
                                 .engine_mut()
+                                .dictionary_mut()
+                                .set_tz_offset_secs(local_tz_offset_secs());
+                            st.session
+                                .engine_mut()
                                 .set_never_accent_words(&loaded.never_accent_words);
                             apply_macros(&mut st.session, &loaded.macros);
                             update_tray_tip(st);
@@ -421,6 +425,10 @@ pub fn run() {
 
         let init_method = loaded.cfg.method;
         let mut init_session = WinSession::new(loaded.cfg.clone());
+        init_session
+            .engine_mut()
+            .dictionary_mut()
+            .set_tz_offset_secs(local_tz_offset_secs());
         init_session
             .engine_mut()
             .set_never_accent_words(&loaded.never_accent_words);

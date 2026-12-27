@@ -410,6 +410,7 @@ private struct ShortcutsPage: View {
 private struct AppsPage: View {
     @ObservedObject var model: SettingsModel
     @State private var openApps: [String] = []
+    @State private var newNeverWord: String = ""
 
     var body: some View {
         SettingsPageShell(title: model.L("Ứng dụng", "Apps")) {
@@ -446,8 +447,49 @@ private struct AppsPage: View {
                     }
                     .padding(.vertical, 8)
                 }
+
+            SettingsCard(title: model.L("Từ không bỏ dấu", "Never Accent Words")) {
+                if model.state.neverAccentWords.isEmpty {
+                    Text(model.L("Chưa có từ ngoại lệ nào", "No excluded words yet"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                } else {
+                    ForEach(Array(model.state.neverAccentWords.enumerated()), id: \.element) { idx, w in
+                        if idx > 0 { Divider() }
+                        HStack {
+                            Text(w).font(.system(size: 13))
+                            Spacer()
+                            RemoveButton(label: model.L("Xóa", "Remove")) {
+                                model.state.neverAccentWords.removeAll { $0 == w }
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
+                Divider()
+                HStack(spacing: 8) {
+                    TextField(model.L("Từ giữ nguyên (vd: EnVi)", "Keep literal (e.g. EnVi)"), text: $newNeverWord)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(addNeverWord)
+                    Button(model.L("Thêm", "Add"), action: addNeverWord)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(newNeverWord.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding(.vertical, 8)
+            }
         }
         .onAppear(perform: refreshOpenApps)
+    }
+
+    private func addNeverWord() {
+        let w = newNeverWord.trimmingCharacters(in: .whitespaces)
+        guard !w.isEmpty else { return }
+        if !model.state.neverAccentWords.contains(where: { $0.caseInsensitiveCompare(w) == .orderedSame }) {
+            model.state.neverAccentWords.append(w)
+        }
+        newNeverWord = ""
     }
 
     private var candidates: [String] {

@@ -406,10 +406,10 @@ def run_ibus_engine() -> None:
             self._is_remote = False
             self._is_password = False
             self._vn_enabled = True
+            self._app_vn: dict[str, bool] = {}
             self._toggle_hotkey = load_toggle_hotkey()
             self._ctrl_shift_armed = False
             self._focus_gen = 0
-            # IBus giữ chữ xung quanh của ô trước trong bộ gõ: chỉ tin sau khi ô hiện tại gửi lại.
             self._surrounding_fresh = False
             self._last_commit_ts = 0.0
             self._held = HeldKey()
@@ -473,6 +473,7 @@ def run_ibus_engine() -> None:
         def reload_config(self) -> None:
             self._toggle_hotkey = load_toggle_hotkey()
             self._send("RELOAD")
+            self._send(f"TZ {int(time.localtime().tm_gmtoff)}")
 
         def _clear_preedit(self) -> None:
             if self._preedit:
@@ -484,9 +485,8 @@ def run_ibus_engine() -> None:
             self._ctrl_shift_armed = False
             self._focus_gen += 1
             gen = self._focus_gen
-            # Không xóa `_is_password` tại đây vì trên Qt5/6 & GTK4 Wayland, `set_content_type(PASSWORD)`
-            # có thể tới TRƯỚC `focus_in`. Chỉ đặt lại `_is_password` khi `focus_out`/`disable`.
             self._app_token, self._is_remote = detect_linux_remote_session()
+            self._vn_enabled = self._app_vn.get(self._app_token, True)
             self._send(
                 f"FOCUS {self._app_token} {1 if self._is_password else 0} {1 if self._is_remote else 0}"
             )
@@ -601,6 +601,7 @@ def run_ibus_engine() -> None:
                         self.commit_text(IBus.Text.new_from_string(self._preedit))
                         self._clear_preedit()
                     self._vn_enabled = not self._vn_enabled
+                    self._app_vn[self._app_token] = self._vn_enabled
                     self._send("RESET")
                 return False
 
@@ -692,12 +693,14 @@ def run_ibus_engine() -> None:
                 else:
                     self.hide_preedit_text()
                 return True
-            if resp.startswith("COMMIT|"):
-                text = resp.split("|", 1)[1].replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
+            if resp.startswith(("COMMIT|", "COMMIT_CURSOR|")):
+                left, raw_t = (int(resp.split("|", 2)[1]), resp.split("|", 2)[2]) if resp.startswith("COMMIT_CURSOR|") else (0, resp.split("|", 1)[1])
+                text = raw_t.replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
                 self._clear_preedit()
                 if text:
                     self.commit_text(IBus.Text.new_from_string(text))
                     self._last_commit_ts = time.monotonic()
+                    for _ in range(min(left, 64)): self.forward_key_event(IBus.KEY_Left, 113, 0)
                 return True
             if resp in ("HIDE", "CLEAR"):
                 self._clear_preedit()

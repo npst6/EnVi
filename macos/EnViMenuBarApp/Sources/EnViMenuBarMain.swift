@@ -207,6 +207,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             envi_mac_set_output_charset(h, config.outputCharset)
             envi_mac_set_w_standalone_u_horn(h, config.wStandaloneUHorn ? 1 : 0)
             envi_mac_set_remote_policy(h, config.remoteMode)
+            envi_mac_set_tz_offset_secs(h, Int32(TimeZone.current.secondsFromGMT()))
+            config.neverAccentWords.joined(separator: "\n").withCString { envi_mac_set_never_accent_words(h, $0) }
             self.handle = h
             if config.macroEnabled {
                 loadMacrosIntoEngine()

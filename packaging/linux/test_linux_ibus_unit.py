@@ -87,6 +87,9 @@ def _make_fake_gi():
             return FakeText(txt), cur, anc
         def delete_surrounding_text(self, offset: int, nchars: int) -> None:
             self.deleted_surrounding.append((offset, nchars))
+        def forward_key_event(self, keyval: int, keycode: int, state: int) -> None:
+            self.forwarded_keys = getattr(self, "forwarded_keys", [])
+            self.forwarded_keys.append((keyval, keycode, state))
         def do_destroy(self) -> None: self.destroyed = True
         def do_set_surrounding_text(self, text_obj, cursor_pos: int, anchor_pos: int) -> None:
             self._surrounding = (text_obj.get_text(), cursor_pos, anchor_pos)
@@ -114,7 +117,7 @@ def _make_fake_gi():
         Bus = Factory = Component = EngineDesc = _NoopObj
         KEY_Control_L, KEY_Control_R, KEY_Shift_L, KEY_Shift_R = 0xFFE3, 0xFFE4, 0xFFE1, 0xFFE2
         KEY_Alt_L, KEY_Alt_R = 0xFFE9, 0xFFEA
-        KEY_BackSpace, KEY_space, KEY_Return, KEY_KP_Enter, KEY_Escape, KEY_Tab = 0xFF08, 0x0020, 0xFF0D, 0xFF8D, 0xFF1B, 0xFF09
+        KEY_BackSpace, KEY_space, KEY_Return, KEY_KP_Enter, KEY_Escape, KEY_Tab, KEY_Left = 0xFF08, 0x0020, 0xFF0D, 0xFF8D, 0xFF1B, 0xFF09, 0xFF51
         KEY_KP_0, KEY_KP_9 = 0xFFB0, 0xFFB9
         @staticmethod
         def init(): pass

@@ -94,6 +94,10 @@ void envi_mac_set_w_standalone_u_horn(
     uint8_t enabled
 );
 
+size_t envi_mac_take_cursor_left(EnViMacHandle *handle);
+void envi_mac_set_tz_offset_secs(EnViMacHandle *handle, int32_t offset_secs);
+void envi_mac_set_never_accent_words(EnViMacHandle *handle, const char *lines_utf8);
+
 uint8_t envi_mac_load_sidecar_dict(
     const uint8_t *data,
     size_t len

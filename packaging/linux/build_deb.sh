@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$ROOT_DIR/Cargo.toml" | head -n 1)"
 VERSION="${VERSION:-1.0.8}"
-ARCH="amd64"
+ARCH="${ARCH:-amd64}"
 PKG_DIR="$ROOT_DIR/dist/deb-staging"
 DEB_OUT="$ROOT_DIR/dist/ev-ime_${VERSION}_${ARCH}.deb"
 
@@ -62,6 +62,12 @@ install -m 644 "$ROOT_DIR/packaging/linux/ev.xml" "$PKG_DIR/usr/share/ibus/compo
 install -m 644 "$ROOT_DIR/packaging/linux/ev.desktop" "$PKG_DIR/usr/share/applications/ev.desktop"
 install -m 644 "$ROOT_DIR/packaging/linux/ev.png" "$PKG_DIR/usr/share/icons/hicolor/256x256/apps/ev.png"
 install -m 644 "$ROOT_DIR/packaging/linux/io.github.npst6.EV.metainfo.xml" "$PKG_DIR/usr/share/metainfo/io.github.npst6.EV.metainfo.xml"
+if [ -f "$ROOT_DIR/packaging/linux/fcitx5/build/libenvi.so" ]; then
+    mkdir -p "$PKG_DIR/usr/lib/fcitx5" "$PKG_DIR/usr/share/fcitx5/addon" "$PKG_DIR/usr/share/fcitx5/inputmethod"
+    install -m 644 "$ROOT_DIR/packaging/linux/fcitx5/build/libenvi.so" "$PKG_DIR/usr/lib/fcitx5/libenvi.so"
+    install -m 644 "$ROOT_DIR/packaging/linux/fcitx5/envi-addon.conf" "$PKG_DIR/usr/share/fcitx5/addon/envi.conf"
+    install -m 644 "$ROOT_DIR/packaging/linux/fcitx5/envi.conf" "$PKG_DIR/usr/share/fcitx5/inputmethod/envi.conf"
+fi
 
 dpkg-deb --build --root-owner-group "$PKG_DIR" "$DEB_OUT"
 echo "SUCCESS: Built $DEB_OUT"

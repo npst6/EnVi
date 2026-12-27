@@ -2,6 +2,13 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.70](https://github.com/npst6/EnVi/releases/tag/v1.0.70) — 2026-12-28
+
+- Phát hành EnVi v1.0.70 (khắc phục tổng kiểm toán đa nền tảng: lõi IME, {cursor}, tùy chọn tắt tự cập nhật, Linux IPC/IBus/fcitx5, Windows/TSF, macOS IMK, Android/iOS và thứ tự ký SignPath) (`4ffb4d8`)
+- Bổ sung KEY_Tab và KEY_KP_0..9 vào FakeIBus trong kiểm thử đơn vị Linux (`ad5f212`)
+- Khắc phục toàn bộ nhược điểm kiểm toán đa nền tảng (lõi IME, Windows/TSF, Linux IPC/IBus/fcitx5, macOS IMK, Android/iOS, tự cập nhật opt-out và thứ tự ký SignPath) (`3d37a90`)
+- Tăng tốc CI/CD: tách nhỏ và chạy song song Windows (3 runner) & macOS (2 runner) (#101) (`e9f72f4`)
+
 ## [v1.0.69](https://github.com/npst6/EnVi/releases/tag/v1.0.69) — 2026-12-28
 
 - Phát hành EnVi v1.0.69 (tự học từ không bỏ dấu, gõ tắt {cursor} + nhập UTF-16, chuyển mã RTF Linux, chuẩn Apple HIG 216px, 3 thẻ giao diện & 5 màu nhấn đồng bộ 3 nền tảng) (`f56653f`)
@@ -113,9 +120,6 @@
 
 - Sửa lỗi copy 2 chiều điều khiển từ xa và lệch chữ khi xóa đi viết lại trên Win/macOS/Linux (v1.0.51) (`a050642`)
 - Sửa copy 2 chiều điều khiển từ xa và lỗi xóa đi viết lại trên Win/macOS/Linux (#67) (`fb2afda`)
-
-## [v1.0.50](https://github.com/npst6/EnVi/releases/tag/v1.0.50) — 2026-12-26
-
 - Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (v1.0.50) (`b5af7cb`)
 - Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (#66) (`a89a1c5`)
 - Hoàn thiện Quick Tray Popup Windows 11, link tải trực tiếp & ARM64, bảo mật RAM DPAPI và fcitx5 C++20 (v1.0.49) (`56a9c3b`)
@@ -126,5 +130,3 @@
 - Sửa lệch khóa install-windows.ps1 và tự động hóa cài đặt 0-click trên cả 3 HĐH (`2cd9d97`)
 - Sửa CurPageChanged chỉ tự bấm Install khi mở tay (giữ exit 0 cho /VERYSILENT) (v1.0.47) (`397a06d`)
 - Sửa lỗi EnVi-Setup.exe bị che nút Cài đặt và tự bấm Install 1-click (v1.0.46) (`aa6ed30`)
-- Sửa lỗi EnVi-Setup.exe bị OuterNotebook che khuất nút Cài đặt và tự bấm Install 1-click (`f3ba9fb`)
-- Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (v1.0.45) (`20a16b8`)

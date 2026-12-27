@@ -277,6 +277,17 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             let _ = out.flush();
             continue;
         }
+        if let Some(secs_s) = trimmed.strip_prefix("TZ ") {
+            if let Ok(secs) = secs_s.trim().parse::<i32>() {
+                session
+                    .engine_mut()
+                    .dictionary_mut()
+                    .set_tz_offset_secs(secs);
+            }
+            let _ = writeln!(out, "OK");
+            let _ = out.flush();
+            continue;
+        }
         if let Some(word) = trimmed.strip_prefix("RECALL ") {
             if !vietnamese_enabled || active_app_bypassed || !session.recall_word(word.trim()) {
                 let _ = writeln!(out, "PASS");
@@ -362,7 +373,12 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
                 let _ = writeln!(out, "PREEDIT|{}", escape_ipc_text(&text));
             }
             LinuxDirective::CommitText { text, .. } => {
-                let _ = writeln!(out, "COMMIT|{}", escape_ipc_text(&text));
+                let left = session.engine_mut().take_cursor_left();
+                if left > 0 {
+                    let _ = writeln!(out, "COMMIT_CURSOR|{left}|{}", escape_ipc_text(&text));
+                } else {
+                    let _ = writeln!(out, "COMMIT|{}", escape_ipc_text(&text));
+                }
             }
             LinuxDirective::HidePreedit { .. } => {
                 let _ = writeln!(out, "HIDE");

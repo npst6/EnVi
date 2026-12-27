@@ -30,6 +30,7 @@ struct EnViPrefsState: Equatable {
     var accentColor: UInt8 = 0 // 0=Blue, 1=Indigo, 2=Green, 3=Orange, 4=Pink
     var macros: [String: String]
     var bypassApps: [String]
+    var neverAccentWords: [String] = []
 }
 
 /// Bộ trợ giúp song ngữ Việt / Anh không phụ thuộc ngoài, mặc định theo ngôn ngữ macOS.

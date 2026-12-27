@@ -478,6 +478,7 @@ extension EnViMenuBarAppDelegate {
         }
         keysSeen &+= 1
         let res = envi_mac_handle_key(h, keyCode, nsMods, scalar, tsMs, 0, 0)
+        let cursorLeft = envi_mac_take_cursor_left(h)
         engineLock.unlock()
         if !isShift && keyCode != 51 && res.kind != ENVI_MAC_INSERT_TEXT && (isOpt || Self.caretKeys.contains(keyCode)) { recallTextSoon() }
         defer {
@@ -520,6 +521,17 @@ extension EnViMenuBarAppDelegate {
                 }
             } else {
                 injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: text, isLowPower: snap.isLowPower, clearingSuggestion: clearing)
+                if cursorLeft > 0, let src = eventSource {
+                    for _ in 0..<min(cursorLeft, 64) {
+                        if let dn = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: true),
+                           let up = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: false) {
+                            dn.setIntegerValueField(.eventSourceUserData, value: Self.syntheticTag)
+                            up.setIntegerValueField(.eventSourceUserData, value: Self.syntheticTag)
+                            dn.tapPostEvent(proxy)
+                            up.tapPostEvent(proxy)
+                        }
+                    }
+                }
             }
             // Enter / Tab không nằm trong chữ chèn lại: nuốt đi thì tin nhắn không gửi (24/12).
             // Chữ đã vào hàng bằng tapPostEvent nên phím thật đến sau, đúng thứ tự.
