@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.66](https://github.com/npst6/EnVi/releases/tag/v1.0.66) — 2026-12-27
+
+- Phát hành EnVi v1.0.66: chuyển mã RTF giữ định dạng Word/Excel (Win+Mac), Portable USB, mở rộng envi.dict & hỗ trợ Mac Intel/Apple Silicon (`2133b68`)
+- Chuyển mã RTF giữ định dạng Word/Excel, Portable USB, mở rộng từ điển envi.dict & hướng dẫn phân phối OSS (#95) (`9ebeb1e`)
+
 ## [v1.0.65](https://github.com/npst6/EnVi/releases/tag/v1.0.65) — 2026-12-27
 
 - Phát hành EnVi v1.0.65: tối ưu dung lượng triệt để trên cả 3 hệ (macOS ULMO <1MB, Win zip ~578KB, Linux deb ~471KB) + tự đồng bộ envi.dict theo SHA-256 (`ad89475`)
@@ -112,9 +117,6 @@
 ## [v1.0.47](https://github.com/npst6/EnVi/releases/tag/v1.0.47) — 2026-12-26
 
 - Sửa CurPageChanged chỉ tự bấm Install khi mở tay (giữ exit 0 cho /VERYSILENT) (v1.0.47) (`397a06d`)
-
-## [v1.0.46](https://github.com/npst6/EnVi/releases/tag/v1.0.46) — 2026-12-26
-
 - Sửa lỗi EnVi-Setup.exe bị che nút Cài đặt và tự bấm Install 1-click (v1.0.46) (`aa6ed30`)
 - Sửa lỗi EnVi-Setup.exe bị OuterNotebook che khuất nút Cài đặt và tự bấm Install 1-click (`f3ba9fb`)
 - Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (v1.0.45) (`20a16b8`)
@@ -126,4 +128,3 @@
 - Hỗ trợ phát hành 1-click Windows và xoay khóa ký cập nhật Ed25519 (v1.0.43) (`19788c5`)
 - chore(release): hỗ trợ phát hành 1-click trên Windows và tự chờ CI ký đủ 3 hệ (`51d525a`)
 - Đóng gói all-in-one, chống lag Windows, im lặng 3 hệ, sửa gợi ý web và Linux IBus (v1.0.42) (`b66581d`)
-- fix(win): không chặn đồng bộ Clipboard ngược sang máy điều khiển và thoát sớm Win+* (#59) (`d811d64`)
