@@ -94,7 +94,7 @@ else
         SWIFT_FLAGS+=(-target "$SWIFT_TARGET")
     fi
     swiftc \
-        "${SWIFT_FLAGS[@]}" \
+        ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} \
         -Osize \
         -whole-module-optimization \
         -Xlinker -dead_strip \
