@@ -148,7 +148,11 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var isCheckingUpdates: Bool = false
     var isUpdating: Bool = false
     var pendingUpdateTag: String = ""
+    #if arch(x86_64)
+    static let macDmgName = "EnVi-macos-x86_64.dmg"
+    #else
     static let macDmgName = "EnVi-macos-arm64.dmg"
+    #endif
 
     static let reopenNotification = Notification.Name("io.github.npst6.EV.openPreferences")
 
@@ -243,6 +247,9 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         // Always-on silent background auto-update: check 5s after launch and every 15 minutes
         // (with 90s coalesced tolerance = 0.0% idle CPU, TLS 1.2, bản tải về luôn phải đúng chữ ký).
         config.autoUpdate = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+            self?.ensureSidecarDictAsync()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
             self?.checkForUpdates(silent: true)
         }

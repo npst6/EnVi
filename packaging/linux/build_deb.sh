@@ -62,10 +62,6 @@ install -m 644 "$ROOT_DIR/packaging/linux/ev.xml" "$PKG_DIR/usr/share/ibus/compo
 install -m 644 "$ROOT_DIR/packaging/linux/ev.desktop" "$PKG_DIR/usr/share/applications/ev.desktop"
 install -m 644 "$ROOT_DIR/packaging/linux/ev.png" "$PKG_DIR/usr/share/icons/hicolor/256x256/apps/ev.png"
 install -m 644 "$ROOT_DIR/packaging/linux/io.github.npst6.EV.metainfo.xml" "$PKG_DIR/usr/share/metainfo/io.github.npst6.EV.metainfo.xml"
-if [ -f "$ROOT_DIR/dist/envi.dict" ]; then
-    mkdir -p "$PKG_DIR/usr/share/envi"
-    install -m 644 "$ROOT_DIR/dist/envi.dict" "$PKG_DIR/usr/share/envi/envi.dict"
-fi
 
 dpkg-deb --build --root-owner-group "$PKG_DIR" "$DEB_OUT"
 echo "SUCCESS: Built $DEB_OUT"

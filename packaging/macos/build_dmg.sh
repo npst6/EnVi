@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 APP_DIR="$ROOT_DIR/dist/EnVi.app"
-ARCH="$(uname -m)"
+ARCH="${MACOS_ARCH:-$(uname -m)}"
 DMG_PATH="$ROOT_DIR/dist/EnVi-macos-${ARCH}.dmg"
 
 if [ ! -d "$APP_DIR" ]; then
@@ -23,7 +23,7 @@ hdiutil create \
     -volname "EnVi" \
     -srcfolder "$STAGING" \
     -ov \
-    -format UDZO \
+    -format ULMO \
     "$DMG_PATH"
 
 echo "SUCCESS: Created $DMG_PATH"
