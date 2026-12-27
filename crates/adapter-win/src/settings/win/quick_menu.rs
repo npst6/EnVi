@@ -58,12 +58,6 @@ pub struct QuickMenuModel {
     pub cmd_vni: usize,
     pub cmd_viqr: usize,
     pub cmd_update: usize,
-    pub cmd_tcvn3_uni: usize,
-    pub cmd_vni_uni: usize,
-    pub cmd_strip: usize,
-    pub cmd_upper: usize,
-    pub cmd_lower: usize,
-    pub cmd_title: usize,
     pub cmd_elevate: usize,
     pub cmd_settings: usize,
     pub cmd_exit: usize,
@@ -83,7 +77,6 @@ enum HitKind {
     Method(InputMethod),
     Update,
     Row(&'static str),
-    ChipBtn(&'static str),
     FooterSettings,
     FooterExit,
 }
@@ -149,46 +142,6 @@ fn build_layout(m: &QuickMenuModel) -> (Vec<HitItem>, Vec<f32>, f32) {
         });
         y += 38.0;
     }
-
-    dividers.push(y);
-    y += 7.0;
-
-    // 4. Các công cụ chuyển mã nhanh 1-click
-    for (label, cmd) in [
-        ("TCVN3 (ABC) → Unicode", m.cmd_tcvn3_uni),
-        ("VNI Windows → Unicode", m.cmd_vni_uni),
-        (
-            tr("Loại bỏ dấu tiếng Việt", "Remove Tone Marks"),
-            m.cmd_strip,
-        ),
-    ] {
-        items.push(HitItem {
-            rect: Rect::new(PAD, y, inner_w, 27.0),
-            cmd,
-            close_after: true,
-            kind: HitKind::Row(label),
-        });
-        y += 29.0;
-    }
-
-    // Hàng 3 nút đổi chữ gọn: HOA · thường · Đầu Từ
-    let third_w = (inner_w - 10.0) / 3.0;
-    for (i, (label, cmd)) in [
-        (tr("CHỮ HOA", "UPPER"), m.cmd_upper),
-        (tr("chữ thường", "lower"), m.cmd_lower),
-        (tr("Đầu Từ", "Title"), m.cmd_title),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        items.push(HitItem {
-            rect: Rect::new(PAD + (i as f32) * (third_w + 5.0), y + 3.0, third_w, 25.0),
-            cmd,
-            close_after: true,
-            kind: HitKind::ChipBtn(label),
-        });
-    }
-    y += 35.0;
 
     if !m.is_admin {
         items.push(HitItem {
@@ -706,13 +659,6 @@ fn paint_popup(dc: Handle, dirty: &RECT, st: &PopupState) {
                     text_main,
                     Align::Left,
                 );
-            }
-            HitKind::ChipBtn(label) => {
-                c.round(item.rect, 7.0, p.button);
-                if hovered {
-                    c.round(item.rect, 7.0, p.hover);
-                }
-                c.text(item.rect, label, Font::Small, text_main, Align::Center);
             }
             HitKind::FooterSettings => {
                 c.round(item.rect, 8.0, solid(p.card));
