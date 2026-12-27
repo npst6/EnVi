@@ -94,6 +94,11 @@ void envi_mac_set_w_standalone_u_horn(
     uint8_t enabled
 );
 
+uint8_t envi_mac_load_sidecar_dict(
+    const uint8_t *data,
+    size_t len
+);
+
 uint8_t envi_mac_verify_update(
     const char *tag_utf8,
     const uint8_t *sums,

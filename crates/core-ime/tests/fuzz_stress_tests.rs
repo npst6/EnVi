@@ -90,3 +90,32 @@ fn fuzz_stress_sidecar_dict_parser_survives_5000_corrupted_blobs() {
         let _ = SidecarDict::from_bytes(&buf);
     }
 }
+
+#[test]
+fn dynamic_macro_tokens_expand_date_time_without_panic() {
+    let mut dict = core_ime::BoundedDictionary::new(64 * 1024);
+    assert!(dict
+        .insert(
+            "hnay".to_owned(),
+            "Hôm nay là {date} ({iso_date}) lúc {time} [{datetime}]".to_owned()
+        )
+        .is_ok());
+    let expanded = dict.lookup_smart_case("hnay").unwrap_or_default();
+    assert!(
+        !expanded.contains("{date}"),
+        "phải mở rộng {{date}}: {expanded}"
+    );
+    assert!(
+        !expanded.contains("{iso_date}"),
+        "phải mở rộng {{iso_date}}: {expanded}"
+    );
+    assert!(
+        !expanded.contains("{time}"),
+        "phải mở rộng {{time}}: {expanded}"
+    );
+    assert!(
+        !expanded.contains("{datetime}"),
+        "phải mở rộng {{datetime}}: {expanded}"
+    );
+    assert!(expanded.contains('/') && expanded.contains('-') && expanded.contains(':'));
+}
