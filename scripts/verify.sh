@@ -162,6 +162,7 @@ if [ "$(uname)" = "Darwin" ] && [ "$FAST_MODE" = "0" ]; then
         run_swift_suite t6 macos/EnViMenuBarApp/Sources/KeyDeliveryWatch.swift macos/EnViMenuBarApp/Tests/KeyDeliveryWatchTests.swift & SWIFT_PIDS+=($!)
         run_swift_suite t7 macos/EnViMenuBarApp/Sources/PreferencesWindow.swift macos/EnViMenuBarApp/Sources/SettingsComponents.swift macos/EnViMenuBarApp/Sources/SettingsPages.swift macos/EnViMenuBarApp/Tests/SettingsLayoutTests.swift & SWIFT_PIDS+=($!)
         run_swift_suite t8 macos/EnViMenuBarApp/Sources/SecretBox.swift macos/EnViMenuBarApp/Sources/EnViConfig.swift macos/EnViMenuBarApp/Tests/EnViConfigTests.swift & SWIFT_PIDS+=($!)
+        swiftc -typecheck -import-objc-header crates/adapter-mac/include/envi_mac.h macos/EnViMenuBarApp/Sources/*.swift & SWIFT_PIDS+=($!)
         for sp in "${SWIFT_PIDS[@]}"; do wait "$sp"; done
     ) > "$WORK_TMP/swift.log" 2>&1 &
     PID_SWIFT=$!

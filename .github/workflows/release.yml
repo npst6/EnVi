@@ -79,9 +79,10 @@ jobs:
             gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx SHA256SUMS.txt && break
             sleep 20
           done
-          # Chỉ bỏ qua nếu DMG macOS đã được gắn sẵn (vd từ máy Mac cục bộ).
-          if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'EnVi-macos-arm64\.dmg'; then
-            echo "macOS DMG already attached to $TAG — skipping duplicate upload."
+          # Chỉ bỏ qua nếu CẢ HAI DMG macOS (arm64 và x86_64) đã được gắn sẵn (vd từ máy Mac cục bộ).
+          ASSETS_LIST="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          if printf '%s\n' "$ASSETS_LIST" | grep -qx 'EnVi-macos-arm64\.dmg' && printf '%s\n' "$ASSETS_LIST" | grep -qx 'EnVi-macos-x86_64\.dmg'; then
+            echo "Both macOS DMGs (arm64 + x86_64) already attached to $TAG — skipping duplicate upload."
             exit 0
           fi
           cd dist
@@ -194,7 +195,9 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/dev/test-windows-typing.ps1 -Exe dist/EnVi-windows-x64/EnVi.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/dev/test-windows-typing.ps1 -Setup dist/EnVi-Setup.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: EnVi-windows

@@ -96,6 +96,10 @@ def main() -> int:
         ("crates/adapter-win/src/win32_tray/updater.rs", "verify_update_trusted(", "Windows updater supports zero-downtime dual-key rotation"),
         ("crates/adapter-mac/src/ffi.rs", "verify_update_trusted(", "macOS updater supports zero-downtime dual-key rotation"),
         ("crates/adapter-linux/src/bin/ev-ime-daemon.rs", "verify_update_trusted(", "Linux updater supports zero-downtime dual-key rotation"),
+        ("scripts/release.py", '"--atomic"', "release.py pushes main and tag atomically so orphan tags cannot release off-main commits"),
+        ("scripts/release.py", 'MACOS_ARCH', "release.py builds both arm64 and x86_64 macOS DMGs"),
+        (".github/workflows/release.yml", "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }", "release.yml never swallows Windows -Exe E2E failure"),
+        ("scripts/verify.sh", "swiftc -typecheck", "verify.sh typechecks all macOS Swift app sources on Darwin"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")
