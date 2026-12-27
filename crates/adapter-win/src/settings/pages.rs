@@ -119,8 +119,8 @@ fn typing(lang: Lang) -> Vec<Block> {
                 row(
                     text("Kiểu gõ", "Input Method"),
                     text(
-                        "Telex: aa → â, s → sắc · VNI: a6 → â, 1 → sắc",
-                        "Telex: aa → â, s → acute · VNI: a6 → â, 1 → acute",
+                        "Telex: vieetj → việt · VNI: vie6t5 → việt · VIQR: vie^t. → việt",
+                        "Telex: vieetj → việt · VNI: vie6t5 → việt · VIQR: vie^t. → việt",
                     ),
                     Control::Segment(Choice::Method),
                 ),

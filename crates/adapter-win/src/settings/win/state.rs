@@ -307,7 +307,12 @@ impl State {
 /// Đổi màu theo Sáng / Tối và các lựa chọn trợ năng của Windows.
 pub fn dress() {
     let Some((hwnd, dark)) = with(|st| {
-        st.dark = system::is_dark(st.view.cfg.appearance);
+        let next_dark = system::is_dark(st.view.cfg.appearance);
+        if next_dark != st.dark {
+            st.scroll = 0.0;
+            st.target = 0.0;
+        }
+        st.dark = next_dark;
         st.contrast = system::high_contrast();
         (st.hwnd, st.dark)
     }) else {

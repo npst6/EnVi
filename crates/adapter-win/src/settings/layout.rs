@@ -379,7 +379,7 @@ impl Builder<'_> {
                 glyph: 22,
             },
         );
-        let switch = card.middle(card.right() - PAD - 52.0, 52.0, 30.0);
+        let switch = card.middle(card.right() - PAD - 44.0, 44.0, 24.0);
         let x = card.x + PAD + 40.0 + 12.0;
         let w = switch.x - PAD - x;
         self.text(
@@ -417,7 +417,8 @@ impl Builder<'_> {
             let taken = self.buttons(rect, rect.right(), actions, title);
             self.text(
                 Rect {
-                    w: rect.w - taken,
+                    x: rect.x + PAD,
+                    w: (rect.w - PAD - taken).max(0.0),
                     ..rect
                 },
                 title,
