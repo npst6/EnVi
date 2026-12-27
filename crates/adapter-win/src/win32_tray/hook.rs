@@ -246,6 +246,9 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             let hwnd_changed = fg_id != st.last_fg_hwnd;
             if hwnd_changed {
                 st.last_fg_hwnd = fg_id;
+                // Xóa trạng thái phím bổ trợ tự theo dõi khi đổi cửa sổ để tránh kẹt phím Ctrl/Alt/Shift/Win
+                // nếu mất WM_KEYUP lúc Alt+Tab, UAC, khóa màn hình hoặc Remote Desktop mất focus.
+                st.key_is_down = [false; 256];
                 let proc_name = foreground_process_name(fg);
                 if !proc_name.is_empty() {
                     let enabled = envi_runtime::vietnamese_for_app(
@@ -361,6 +364,14 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                     if caps_on {
                         key_state[VK_CAPITAL as usize] |= 0x01;
                     }
+                    // Win+Space đổi layout mà không đổi cửa sổ: hỏi lại mỗi phím và tự nhường
+                    // nếu người dùng đang bật bộ gõ Trung (0x04), Nhật (0x11) hoặc Hàn (0x12).
+                    let hkl = GetKeyboardLayout(GetWindowThreadProcessId(fg, ptr::null_mut()));
+                    let primary_lang = (hkl as usize) & 0x03FF;
+                    if matches!(primary_lang, 0x04 | 0x11 | 0x12) {
+                        st.session.reset_word();
+                        return false;
+                    }
                     let n = ToUnicodeEx(
                         kb.vk_code,
                         kb.scan_code,
@@ -368,8 +379,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                         uni_buf.as_mut_ptr(),
                         4,
                         0x0000_0004,
-                        // Win+Space đổi layout mà không đổi cửa sổ: phải hỏi lại mỗi phím.
-                        GetKeyboardLayout(GetWindowThreadProcessId(fg, ptr::null_mut())),
+                        hkl,
                     );
                     if n == 1 {
                         (char::from_u32(u32::from(uni_buf[0])), false)

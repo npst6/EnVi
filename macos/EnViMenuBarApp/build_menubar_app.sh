@@ -21,6 +21,9 @@ rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$CONTENTS_DIR/Resources"
 cp "$ROOT_DIR/macos/EnViMenuBarApp/Info.plist" "$CONTENTS_DIR/Info.plist"
 cp "$ROOT_DIR/scripts/install-macos.sh" "$CONTENTS_DIR/Resources/install-macos.sh"
+if command -v python3 >/dev/null 2>&1 && [ -f "$ROOT_DIR/scripts/build-sidecar-dict.py" ]; then
+    python3 "$ROOT_DIR/scripts/build-sidecar-dict.py" --from-repo --out "$CONTENTS_DIR/Resources/envi.dict"
+fi
 
 ICONSET_TMP="$(mktemp -d)/AppIcon.iconset"
 swift "$ROOT_DIR/macos/EnViMenuBarApp/generate_icons.swift" "$ICONSET_TMP"

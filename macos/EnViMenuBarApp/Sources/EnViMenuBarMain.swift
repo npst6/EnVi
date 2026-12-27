@@ -89,10 +89,12 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var isReconnectingTap = false
     var latencyActivity: NSObjectProtocol?
     var cachedBadgeImages: [String: NSImage] = [:]
-    /// Lưu tạm nội dung Clipboard gốc khi dán từ có dấu sang Remote Desktop (chế độ Gõ trực tiếp).
-    var remoteClipBackup: String?
+    /// Lưu tạm toàn bộ định dạng Clipboard gốc (chữ, ảnh, file, RTF/HTML) khi dán sang Remote Desktop.
+    var remoteClipBackup: [[NSPasteboard.PasteboardType: Data]]?
     var remoteClipGen: UInt64 = 0
     var remoteClipExpectedChange: Int = -1
+    /// Thời điểm (uptime ns) nhận phím cuối cùng trên `tapThread` để ngủ timer giữ ấm sau 60 giây idle.
+    var lastKeyUptimeNs: UInt64 = 0
     var config: EnViMenuConfig = EnViMenuConfig.load()
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?

@@ -44,6 +44,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "..\..\dist\EnVi-windows-x64\EnVi.exe"; DestDir: "{app}"; Check: Is64BitInstallMode; Flags: ignoreversion
 Source: "..\..\dist\EnVi-windows-x86\EnVi.exe"; DestDir: "{app}"; Check: not Is64BitInstallMode; Flags: ignoreversion
+Source: "..\..\dist\EnVi-windows-x64\envi.dict"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\..\dist\EnVi-windows-x64\LICENSE-MIT"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\dist\EnVi-windows-x64\LICENSE-APACHE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\dist\EnVi-windows-x64\NOTICE"; DestDir: "{app}"; Flags: ignoreversion

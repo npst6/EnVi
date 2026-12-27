@@ -452,7 +452,6 @@ fn download_and_apply_portable_zip(
         .arg(&zip_path)
         .args(["-C"])
         .arg(&stage)
-        .arg("EnVi.exe")
         .status()
         .map_err(|e| format!("không giải nén được zip bằng tar.exe: {e}"))?;
     if !status.success() || !stage.join("EnVi.exe").is_file() {
@@ -469,6 +468,10 @@ fn download_and_apply_portable_zip(
         let _ = std::fs::rename(&old_exe, &cur_exe);
         let _ = std::fs::remove_dir_all(&stage);
         return Err(format!("không ghi được EnVi.exe mới: {e}"));
+    }
+    // Cập nhật kèm từ điển mở rộng rời `envi.dict` nếu gói `.zip` có mang theo.
+    if stage.join("envi.dict").is_file() {
+        let _ = std::fs::copy(stage.join("envi.dict"), install_dir.join("envi.dict"));
     }
     // Dọn các tệp rời thừa từ bản cũ (EnVi.exe nay đã tự mang biểu tượng & lõi tất cả trong 1).
     let _ = std::fs::remove_file(install_dir.join("adapter_win.dll"));
