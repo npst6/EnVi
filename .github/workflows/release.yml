@@ -181,6 +181,10 @@ jobs:
           Compress-Archive -Path dist/EnVi-windows-x86/* -DestinationPath dist/EnVi-windows-x86.zip -Force
           Compress-Archive -Path dist/EnVi-windows-arm64/* -DestinationPath dist/EnVi-windows-arm64.zip -Force
           $ver = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_NAME -match '^v' -and $env:GITHUB_REF_NAME -ne "v$ver") {
+            Write-Error "Tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version v$ver"
+            exit 1
+          }
           iscc "/DENVI_VERSION=$ver" packaging/windows/EnVi.iss
       - name: Sign EnVi-Setup.exe via SignPath OSS (optional when secrets configured)
         if: env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORG_ID != ''

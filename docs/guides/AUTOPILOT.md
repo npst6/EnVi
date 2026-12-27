@@ -19,7 +19,7 @@ Trước mọi thay đổi, tự phản biện qua **12 tình huống xấu th�
 7. **Bàn phím ngoài US QWERTY:** Phím tắt đổi chế độ phải hỗ trợ cả mã phím lẫn ký tự Unicode (`AZERTY`/`Dvorak`/`Colemak`).
 8. **Hỏng tệp cấu hình do mất điện:** Ghi nguyên tử + duy trì bản sao lưu xoay vòng `config.json.bak` (`0600`) trên macOS, Windows và Linux.
 9. **Chống kẹt bộ đệm (Panic Reset):** Luôn có phím thoát hiểm tức thì (`Ctrl+Option+Esc` macOS, `Ctrl+Alt+Esc` Windows).
-10. **Lỗi mã hóa tiếng Việt Windows PowerShell 5.1:** Mọi tệp `.ps1` có tiếng Việt bắt buộc có **UTF-8 BOM** (`EF BB BF`) — tự động kiểm tra và tự vá.
+10. **Lỗi mã hóa tiếng Việt Windows PowerShell 5.1:** `install-windows.ps1` giữ UTF-8 **không BOM** (để chạy sạch qua `iex`); các tệp `.ps1` mở trực tiếp có tiếng Việt kiểm qua Gate 10.
 11. **Kiến trúc phần cứng đa dạng:** macOS Universal Binary (`arm64 + x86_64`), Windows x64, Linux x86_64 `.deb` + `.tar.gz`.
 12. **Quyền riêng tư Clipboard:** Đánh dấu `org.nspasteboard.TransientType` khi chuyển mã Clipboard (tuyệt đối không dùng `ConcealedType` vì làm lỗi web app trên Chromium).
 
@@ -30,9 +30,8 @@ Trước mọi thay đổi, tự phản biện qua **12 tình huống xấu th�
 
 ### Vòng 3 — Tiêu chuẩn UI/UX Đỉnh cao (Tối giản × Zero Friction)
 
-- **Không gian kính thống nhất:** 1 nền `NSVisualEffectView(.hudWindow)` không đường kẻ dọc ngăn cách, thanh tab viên thuốc nổi phía trên, bảng cài đặt gọn không trống đáy.
-- **Chi tiết chuẩn Apple:** Icon SF Symbol squircle `26×26` đồng nhất từng dòng, `masksToBounds = true`, bảng `NSTableView` trong suốt (`headerView = nil`, `style = .plain`, `drawsBackground = false`), tự theo Light/Dark của OS, song ngữ Việt/Anh.
-- **0% ma sát người dùng:** Khởi động im lặng trên thanh menu (không tự bật cửa sổ Cài đặt), mở lại `<15ms`, mọi cơ chế bảo vệ (mật khẩu, Remote Desktop, auto-repeat) **chạy tự động ngầm** — không bày nút bật/tắt gây rối.
+- **Thiết kế thống nhất 3 hệ điều hành:** Xem chuẩn duy nhất tại `docs/guides/GIAO-DIEN.md` — cột trái cố định 188px với 5 mục (`Gõ phím`, `Gõ tắt`, `Ứng dụng`, `Hệ thống`, `Thông tin`), macOS dùng SwiftUI `Form`/`NavigationSplitView` bản địa, tự theo Sáng/Tối và 5 màu nhấn, song ngữ Việt/Anh.
+- **0% ma sát người dùng:** Khởi động im lặng trên thanh menu/khay (không tự bật cửa sổ Cài đặt), mọi cơ chế bảo vệ (mật khẩu, Remote Desktop, auto-repeat) **chạy tự động ngầm** — không bày nút bật/tắt gây rối.
 
 ### Vòng 4 — Tiêu chuẩn Hiệu năng & Dung lượng Cực hạn
 

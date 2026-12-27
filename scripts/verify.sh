@@ -17,7 +17,7 @@ while [ $# -gt 0 ]; do
         --fast) FAST_MODE=1; shift ;;
         --cov)  COV_MODE=1; shift ;;
         --only) ONLY_TARGET="${2:-}"; shift 2 ;;
-        *)      shift ;;
+        *)      echo "ERROR: tham số không hợp lệ: $1" >&2; exit 1 ;;
     esac
 done
 
@@ -65,7 +65,7 @@ if [ -n "$ONLY_TARGET" ]; then
             for sp in "${SWIFT_PIDS[@]}"; do wait "$sp"; done
             ;;
         cov)    ./scripts/coverage.sh ;;
-        *)      cargo test --workspace "$ONLY_TARGET" --quiet ;;
+        *)      echo "ERROR: mục --only không hợp lệ: $ONLY_TARGET (hợp lệ: static|core|clippy|linux|win|swift|cov)" >&2; exit 1 ;;
     esac
     ELAPSED="$(python3 -c "import time; print(f'{time.time() - float(${T_START}):.1f}s')")"
     echo "PASS: --only ${ONLY_TARGET} (${ELAPSED})."
