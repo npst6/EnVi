@@ -346,12 +346,28 @@ fn extract_json_tag_name(body: &str) -> String {
 /// Dùng `github.com/npst6/EnVi/releases/latest` (Accept: application/json) thay cho `api.github.com`
 /// để không bao giờ dính giới hạn 60 req/giờ trên IP văn phòng dùng chung.
 static LAST_UPDATE_CHECK_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static UPDATE_FAIL_COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static LAST_UPDATE_FAIL_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn now_unix_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn record_update_install_failure() {
+    UPDATE_FAIL_COUNT.fetch_add(1, Ordering::Relaxed);
+    LAST_UPDATE_FAIL_SECS.store(now_unix_secs(), Ordering::Relaxed);
+}
+
+fn can_attempt_auto_install() -> bool {
+    let fails = UPDATE_FAIL_COUNT.load(Ordering::Relaxed);
+    let last_fail = LAST_UPDATE_FAIL_SECS.load(Ordering::Relaxed);
+    crate::win_os::should_attempt_auto_install(fails, now_unix_secs().saturating_sub(last_fail))
+}
 
 fn check_for_update(manual: bool) {
-    let now_s = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    LAST_UPDATE_CHECK_SECS.store(now_s, Ordering::Relaxed);
+    LAST_UPDATE_CHECK_SECS.store(now_unix_secs(), Ordering::Relaxed);
     match winhttp_get_bytes_with_headers(
         "github.com",
         "/npst6/EnVi/releases/latest",
@@ -376,6 +392,10 @@ fn check_for_update(manual: bool) {
             }
             if has_setup {
                 if let Ok(mut t) = UPDATE_TAG.lock() {
+                    if *t != tag {
+                        UPDATE_FAIL_COUNT.store(0, Ordering::Relaxed);
+                        LAST_UPDATE_FAIL_SECS.store(0, Ordering::Relaxed);
+                    }
                     *t = tag.clone();
                 }
                 write_update_log(&format!("có bản mới {tag}"));
@@ -437,6 +457,7 @@ fn spawn_update_checker() {
                     }
                     if !pending_update_tag().is_empty()
                         && (settings::is_admin() || portable_install_dir().is_some())
+                        && can_attempt_auto_install()
                     {
                         while idle_ms() < 5_000 {
                             std::thread::sleep(std::time::Duration::from_secs(2));
@@ -444,7 +465,9 @@ fn spawn_update_checker() {
                         start_update_install(true);
                     }
                 }
-                settings::trim_working_set();
+                if crate::win_os::should_trim_working_set(idle_ms()) {
+                    settings::trim_working_set();
+                }
                 std::thread::sleep(std::time::Duration::from_secs(300));
             }
         });
@@ -472,6 +495,7 @@ fn spawn_quiet_check_if_stale() {
             check_for_update(false);
             if !pending_update_tag().is_empty()
                 && (settings::is_admin() || portable_install_dir().is_some())
+                && can_attempt_auto_install()
             {
                 while idle_ms() < 5_000 {
                     std::thread::sleep(std::time::Duration::from_secs(2));
@@ -698,6 +722,7 @@ fn start_update_install(quiet: bool) {
                         return;
                     }
                     Err(e) => {
+                        record_update_install_failure();
                         UPDATE_BUSY.store(0, Ordering::Relaxed);
                         write_update_log(&format!("LỖI cập nhật tàng hình {tag}: {e}"));
                         notify(&format!("{}: {e}.", tr("Chưa cập nhật được", "Update failed")));
@@ -725,6 +750,7 @@ fn start_update_install(quiet: bool) {
                         )
                     };
                     if rc <= 32 {
+                        record_update_install_failure();
                         UPDATE_BUSY.store(0, Ordering::Relaxed);
                         write_update_log("người dùng hủy UAC hoặc không chạy được bộ cài");
                         notify(tr(
@@ -739,6 +765,7 @@ fn start_update_install(quiet: bool) {
                     }
                 }
                 Err(e) => {
+                    record_update_install_failure();
                     UPDATE_BUSY.store(0, Ordering::Relaxed);
                     write_update_log(&format!("LỖI cập nhật {tag}: {e}"));
                     notify(&format!("{}: {e}.", tr("Chưa cập nhật được", "Update failed")));

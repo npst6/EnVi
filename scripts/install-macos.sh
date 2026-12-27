@@ -9,11 +9,20 @@ else
     DMG_NAME="EnVi-macos-arm64.dmg"
 fi
 echo "==> Detected macOS $(uname -m) (Universal EnVi.app binary supports both Apple Silicon & Intel)"
-LOCK_DIR="/tmp/envi-update-$(id -u).lock"
+LOCK_DIR="${TMPDIR:-/tmp}/envi-update-$(id -u).lock"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-    echo "EnVi installer is already running — skipping duplicate invocation." >&2
-    exit 0
+    OLD_PID="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+    if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+        echo "EnVi installer is already running (pid $OLD_PID) — skipping duplicate invocation." >&2
+        exit 0
+    fi
+    rm -rf "$LOCK_DIR" 2>/dev/null || true
+    if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+        echo "EnVi installer is already running — skipping duplicate invocation." >&2
+        exit 0
+    fi
 fi
+printf '%s\n' "$$" > "$LOCK_DIR/pid" 2>/dev/null || true
 TMP_DIR="$(mktemp -d)"
 MOUNT_POINT="$TMP_DIR/mnt"
 INSTALL_OK=0

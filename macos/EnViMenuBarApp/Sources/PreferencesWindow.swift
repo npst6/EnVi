@@ -246,6 +246,10 @@ final class EnViPreferencesWindowController: NSWindowController, NSWindowDelegat
 
     deinit { statusTimer?.invalidate() }
 
+    func refreshWindowTitle() {
+        window?.title = "EnVi — \((model.page ?? .typing).title(model))"
+    }
+
     func windowWillClose(_ notification: Notification) {
         statusTimer?.invalidate()
         statusTimer = nil

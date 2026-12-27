@@ -109,15 +109,22 @@ extension EnViMenuBarAppDelegate {
     func commitRemoteTextViaTransientClipboard(_ text: String) {
         let pb = NSPasteboard.general
         if remoteClipBackup == nil {
-            // Bảo toàn toàn bộ định dạng gốc (ảnh, file, RTF/HTML, chữ) thay vì chỉ chuỗi thuần.
-            let snapshot: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).compactMap { item in
+            // Bảo toàn định dạng gốc (ảnh, file, RTF/HTML, chữ) với trần 4 MiB/kiểu & 8 MiB tổng
+            // (đồng bộ bản Windows) để không khựng khi Clipboard đang giữ ảnh/tệp lớn.
+            let maxItemBytes = 4 * 1024 * 1024
+            let maxTotalBytes = 8 * 1024 * 1024
+            var totalBytes = 0
+            var snapshot: [[NSPasteboard.PasteboardType: Data]] = []
+            for item in (pb.pasteboardItems ?? []) {
                 var map: [NSPasteboard.PasteboardType: Data] = [:]
                 for t in item.types {
-                    if let d = item.data(forType: t) {
+                    guard totalBytes < maxTotalBytes else { break }
+                    if let d = item.data(forType: t), d.count <= maxItemBytes, totalBytes + d.count <= maxTotalBytes {
                         map[t] = d
+                        totalBytes += d.count
                     }
                 }
-                return map.isEmpty ? nil : map
+                if !map.isEmpty { snapshot.append(map) }
             }
             remoteClipBackup = snapshot
         }

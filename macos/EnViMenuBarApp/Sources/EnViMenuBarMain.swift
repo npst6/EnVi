@@ -231,6 +231,18 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             self?.refreshMacInputSourceState()
         }
+        NotificationCenter.default.addObserver(
+            forName: .NSSystemTimeZoneDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            self.engineLock.lock()
+            if let h = self.handle {
+                envi_mac_set_tz_offset_secs(h, Int32(TimeZone.current.secondsFromGMT()))
+            }
+            self.engineLock.unlock()
+        }
         publishTapState()
         setupStatusBar()
         let savedConfig = try? Data(contentsOf: EnViMenuConfig.fileURL)

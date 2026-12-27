@@ -480,6 +480,9 @@ extension EnViMenuBarAppDelegate {
                 if oldEnabled != st.enabled || oldMethod != st.method || oldLang != st.uiLanguage {
                     self.rebuildMenu()
                 }
+                if oldLang != st.uiLanguage {
+                    self.prefsWindow?.refreshWindowTitle()
+                }
                 if oldMacros != st.macros || oldMacroEnabled != st.macroEnabled {
                     self.loadMacrosIntoEngine()
                 }
@@ -547,8 +550,10 @@ extension EnViMenuBarAppDelegate {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             saved = FileManager.default.createFile(atPath: url.path, contents: Data(body.utf8), attributes: [.posixPermissions: 0o600])
         }
-        // Báo ngay trên thanh menu, không cướp con trỏ.
-        statusItem?.button?.title = saved ? " ✓ đã lưu" : " ✗ chưa có gì"
+        // Báo ngay trên thanh menu theo ngôn ngữ giao diện đã chọn, không cướp con trỏ.
+        statusItem?.button?.title = saved
+            ? EnViL10n.t(config.uiLanguage, vi: " ✓ đã lưu", en: " ✓ saved")
+            : EnViL10n.t(config.uiLanguage, vi: " ✗ chưa có gì", en: " ✗ nothing yet")
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
             self?.statusItem?.button?.title = ""
             self?.updateStatusIcon()

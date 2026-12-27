@@ -222,6 +222,21 @@ pub const fn should_check_update_on_open(auto_update: bool, busy: bool, elapsed_
     auto_update && !busy && elapsed_secs >= 60
 }
 
+/// Chỉ ép trả working set khi người dùng đã rảnh ít nhất 60 giây để tránh page fault lúc đang gõ.
+pub const fn should_trim_working_set(idle_ms: u32) -> bool {
+    idle_ms >= 60_000
+}
+
+/// Lùi nhịp cài đặt tự động khi thất bại liên tiếp (10 phút -> 30 phút -> dừng ở lần thứ 3 cho tới khi đổi bản).
+pub const fn should_attempt_auto_install(fail_count: u32, elapsed_since_fail_secs: u64) -> bool {
+    match fail_count {
+        0 => true,
+        1 => elapsed_since_fail_secs >= 600,
+        2 => elapsed_since_fail_secs >= 1_800,
+        _ => false,
+    }
+}
+
 /// Chọn thư mục giải nén `.zip` an toàn: khi đang chạy quyền quản trị, tuyệt đối không dùng `%TEMP%`
 /// (người dùng thường ghi được -> TOCTOU leo quyền) mà dùng `%ProgramFiles%\EnVi\updates`.
 pub fn select_zip_stage_root(
@@ -396,5 +411,23 @@ mod tests {
             },
             true,
         ));
+    }
+
+    #[test]
+    fn working_set_trim_requires_60s_idle() {
+        assert!(!super::should_trim_working_set(0));
+        assert!(!super::should_trim_working_set(59_999));
+        assert!(super::should_trim_working_set(60_000));
+        assert!(super::should_trim_working_set(300_000));
+    }
+
+    #[test]
+    fn update_install_backoff_caps_and_delays_retries() {
+        assert!(super::should_attempt_auto_install(0, 0));
+        assert!(!super::should_attempt_auto_install(1, 300));
+        assert!(super::should_attempt_auto_install(1, 600));
+        assert!(!super::should_attempt_auto_install(2, 1_799));
+        assert!(super::should_attempt_auto_install(2, 1_800));
+        assert!(!super::should_attempt_auto_install(3, 999_999));
     }
 }

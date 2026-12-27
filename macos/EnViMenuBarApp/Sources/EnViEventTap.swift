@@ -351,7 +351,7 @@ extension EnViMenuBarAppDelegate {
         // - Ctrl+Shift+F5 (96): Open Settings
         // - Ctrl+Shift+F6 (97): Quick-convert Clipboard -> Unicode NFC
         // - Ctrl+Shift+F9 (101): Quick-strip Vietnamese diacritics in Clipboard
-        if isCtrl && isShift && !isOpt && !isCmd {
+        if isCtrl && isShift && !isOpt && !isCmd && !yieldsToRemote && !snap.isBypassApp {
             if keyCode == 96 {
                 DispatchQueue.main.async { [weak self] in self?.openPreferences() }
                 return nil
@@ -383,8 +383,8 @@ extension EnViMenuBarAppDelegate {
             return nil
         }
 
-        // Ctrl+Option+L ("lỗi"): lưu đoạn vừa gõ để tra lỗi bộ gõ.
-        if isCtrl && isOpt && !isCmd && !isShift && keyCode == 37 {
+        // Ctrl+Option+L ("lỗi"): lưu đoạn vừa gõ để tra lỗi bộ gõ (nhường app bỏ qua & phiên từ xa).
+        if isCtrl && isOpt && !isCmd && !isShift && keyCode == 37 && !yieldsToRemote && !snap.isBypassApp {
             DispatchQueue.main.async { [weak self] in self?.saveTypingReport() }
             return nil
         }

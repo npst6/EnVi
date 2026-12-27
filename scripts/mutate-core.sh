@@ -7,6 +7,7 @@ set -euo pipefail
 
 export PATH="$HOME/.cargo/bin:$PATH"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT_DIR"
 BACKUP_DIR="$(mktemp -d)"
 ACTIVE_TARGET=""
 ACTIVE_BAK=""
@@ -51,6 +52,12 @@ PY
         echo "KILLED: $name"
     fi
 }
+
+echo "==> Running baseline cargo test -p core-ime..."
+if ! cargo test --quiet -p core-ime; then
+    echo "FAIL: Baseline cargo test -p core-ime FAILED — aborting mutation run." >&2
+    exit 1
+fi
 
 echo "==> Running 7-mutant suite across core-ime (engine + smart_restore + autocorrect)..."
 test_mutant "crates/core-ime/src/engine/recall.rs" "backspace_cap_guard" "if backspaces > self.config.max_backspaces_cap {" "if false && backspaces > self.config.max_backspaces_cap {"
