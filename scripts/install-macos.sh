@@ -2,7 +2,12 @@
 set -euo pipefail
 
 REPO="npst6/EnVi"
-DMG_NAME="EnVi-macos-arm64.dmg"
+ARCH="$(uname -m)"
+if [ "$ARCH" = "x86_64" ]; then
+    DMG_NAME="EnVi-macos-x86_64.dmg"
+else
+    DMG_NAME="EnVi-macos-arm64.dmg"
+fi
 echo "==> Detected macOS $(uname -m) (Universal EnVi.app binary supports both Apple Silicon & Intel)"
 LOCK_DIR="/tmp/envi-update-$(id -u).lock"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then

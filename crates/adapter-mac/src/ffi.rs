@@ -731,6 +731,27 @@ pub unsafe extern "C" fn envi_mac_load_sidecar_dict(data: *const u8, len: usize)
     res.unwrap_or(0)
 }
 
+/// Chuyển mã chuỗi Rich Text Format (RTF) giữ nguyên toàn bộ định dạng Word/Pages/Excel.
+/// Người gọi phải giải phóng chuỗi trả về bằng `envi_mac_free_string`.
+///
+/// # Safety
+/// `rtf_utf8` có thể là NULL; nếu khác NULL phải là chuỗi C kết thúc bằng NUL hợp lệ.
+#[no_mangle]
+pub unsafe extern "C" fn envi_mac_convert_rtf(rtf_utf8: *const c_char, mode: u8) -> *mut c_char {
+    if rtf_utf8.is_null() {
+        return ptr::null_mut();
+    }
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `rtf_utf8` đã được kiểm tra khác NULL và là chuỗi C kết thúc NUL.
+        let s = unsafe { CStr::from_ptr(rtf_utf8) }.to_string_lossy();
+        let converted = core_ime::convert_rtf_charset(&s, mode);
+        CString::new(converted)
+            .map(CString::into_raw)
+            .unwrap_or(ptr::null_mut())
+    }));
+    res.unwrap_or(ptr::null_mut())
+}
+
 /// Bật/tắt chế độ Telex mở rộng `w` đứng riêng → `ư`.
 ///
 /// # Safety

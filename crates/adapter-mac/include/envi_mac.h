@@ -99,6 +99,11 @@ uint8_t envi_mac_load_sidecar_dict(
     size_t len
 );
 
+char *envi_mac_convert_rtf(
+    const char *rtf_utf8,
+    uint8_t mode
+);
+
 uint8_t envi_mac_verify_update(
     const char *tag_utf8,
     const uint8_t *sums,
