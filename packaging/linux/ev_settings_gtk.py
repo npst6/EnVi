@@ -321,7 +321,10 @@ class SettingsWindow:
             row_box.pack_start(tile(icon_name, color_name), False, False, 0)
             row_box.pack_start(label(title, wrap=False), False, False, 0)
             btn.add(row_box)
-            btn.connect("toggled", lambda w, i=index: w.get_active() and self.show_page(i))
+            btn.connect(
+                "toggled",
+                lambda w, i=index: self.show_page(i) if w.get_active() else (i == self.page and w.set_active(True)),
+            )
             nav.pack_start(btn, False, False, 0)
             self.tab_buttons.append(btn)
             # Chỉ dựng nội dung khi người dùng mở tới tab (tránh gọi Gio.AppInfo.get_all() gây trễ lúc mở cửa sổ).
