@@ -2,6 +2,14 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.57](https://github.com/npst6/EnVi/releases/tag/v1.0.57) — 2026-12-27
+
+- Phát hành EnVi v1.0.57 (Cài đặt v4 2 cột 0 cuộn đồng bộ 3 hệ, lõi gõ v3, WinPE-native, từ điển rời envi.dict và giảm 45 KB icon) (`96487aa`)
+- Kiến trúc từ điển rời envi.dict (FNV-1a) cho WinPE/Desktop và bỏ nhúng trùng 45 KB EnVi.ico (#82) (`726453f`)
+- Thiết kế lại Cài đặt v4: 2 cột đối xứng 0 cuộn, xanh lam sâu và Tab Apple Segmented đồng bộ 3 hệ (#83) (`09090d2`)
+- Lõi gõ v3 (ngữ cảnh Anh-Việt, chat kéo dài, horn_swap), WinPE-native và trang trí lại README Sáng/Tối (#80) (`a58a789`)
+- Tinh chỉnh UI/UX Cài đặt v3 đa nền tảng: căn thẳng tiêu đề nhóm, sửa lỗi cuộn khi đổi Sáng/Tối, nút gạt cân đối và ô gõ thử trực tiếp (#81) (`82d36d7`)
+
 ## [v1.0.56](https://github.com/npst6/EnVi/releases/tag/v1.0.56) — 2026-12-27
 
 - Phát hành EnVi v1.0.56 (Cài đặt v2 584x468 đồng bộ 3 hệ, Alt+Shift, ESC hoàn tác 1 chạm, bảng mã trực tiếp TCVN3/VNI, tối ưu pin và bảo mật) (`3f9b9f0`)
@@ -143,18 +151,3 @@
 - Sửa các lỗi P1 đa nền tảng: auto_to_unicode, auto_capitalize, dọn .tmp đĩa đầy, trap verify/mutate, nút copy STK và cập nhật TASKS (`9cfab26`)
 - Sửa các lỗi P0 Windows và Linux: vá UAF HFONT, GlobalSize, GdipDisposeImage, AltGr, SIGUSR1, RELOAD FocusContext và bảo vệ sealed (`a6bd062`)
 - Sửa các lỗi P0 macOS và phát hành: vá UAF handle, kiểm CFGetTypeID, đồng bộ quyền Trợ năng, UNIVERSAL=1 và hoàn nguyên install-macos (`4e62f33`)
-
-## [v1.0.37](https://github.com/npst6/EnVi/releases/tag/v1.0.37) — 2026-12-25
-
-- Tự cập nhật ngầm 3 OS, giao diện sắc nét và sửa lỗi bộ lõi (v1.0.37) (`b876a26`)
-- fix: sửa lỗi z xóa dấu + tiếng Anh, baroa và từ tiếng Anh có chữ đôi (`96c4857`)
-- docs: Việt hóa và bổ sung đầy đủ chú thích Windows, Linux và scripts (Đợt 3 & 4) (`9fa4a7b`)
-- docs: Việt hóa và bổ sung đầy đủ chú thích bản macOS (Đợt 2) (`b557d5f`)
-- docs: Việt hóa và bổ sung đầy đủ chú thích bộ lõi Rust (Đợt 1) (`f28da0e`)
-- fix: dọn sạch cảnh báo vàng Python và liên kết Markdown hỏng (`c1e7ca2`)
-- ui: làm sắc nét giao diện Cài đặt đồng bộ Mac, Windows và Linux (`ef51ebb`)
-- feat: tự cập nhật ngầm khi đang chạy trên cả Mac, Windows và Linux (`ac80978`)
-- Sửa lỗi giữ phím (v1.0.36) (`a6ab81a`)
-- Đồng bộ đủ số phiên bản khi phát hành (`d20df75`)
-- fix: cập nhật bản Mac xong luôn mở lại được EnVi (`3ee24f6`)
-- fix: khóa bàn phím vừa nhả thì không nối lại bộ bắt phím giữa chừng (`2eda9b6`)
