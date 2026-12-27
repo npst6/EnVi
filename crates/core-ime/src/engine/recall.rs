@@ -292,8 +292,45 @@ impl EnViEngine {
 
     #[must_use]
     pub fn is_never_accent_word(&self, raw: &str) -> bool {
-        !self.never_accent_words.is_empty()
-            && self.never_accent_words.contains(&raw.to_ascii_lowercase())
+        if self.never_accent_words.is_empty() && self.learned_never_accent.is_empty() {
+            return false;
+        }
+        let lower = raw.to_ascii_lowercase();
+        self.never_accent_words.contains(&lower) || self.learned_never_accent.contains(&lower)
+    }
+
+    /// Tự học cục bộ từ không bỏ dấu (100% offline): khi người dùng chủ động hoàn tác dấu
+    /// cùng một từ ASCII (3–32 chữ cái) đủ 3 lần, tự thêm vào danh sách miễn bỏ dấu của phiên.
+    pub(super) fn record_auto_learn_revert(&mut self, word: &str) {
+        const AUTO_LEARN_THRESHOLD: u8 = 3;
+        const MAX_TRACKED_REVERTS: usize = 256;
+        const MAX_LEARNED_WORDS: usize = 500;
+        if word.len() < 3 || word.len() > 32 || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return;
+        }
+        let lower = word.to_ascii_lowercase();
+        if self.never_accent_words.contains(&lower) || self.learned_never_accent.contains(&lower) {
+            return;
+        }
+        if !self.revert_counts.contains_key(&lower)
+            && self.revert_counts.len() >= MAX_TRACKED_REVERTS
+        {
+            if let Some(first_key) = self.revert_counts.keys().next().cloned() {
+                self.revert_counts.remove(&first_key);
+            }
+        }
+        let count = self.revert_counts.entry(lower.clone()).or_insert(0);
+        *count = count.saturating_add(1);
+        if *count >= AUTO_LEARN_THRESHOLD && self.learned_never_accent.len() < MAX_LEARNED_WORDS {
+            self.learned_never_accent.insert(lower.clone());
+            self.revert_counts.remove(&lower);
+        }
+    }
+
+    /// Danh sách các từ đã tự học miễn bỏ dấu trong phiên hiện tại.
+    #[must_use]
+    pub fn learned_never_accent_words(&self) -> &std::collections::BTreeSet<String> {
+        &self.learned_never_accent
     }
 
     /// Dòng đang gõ đã có chữ Việt: đang chat / ghi chú chứ không phải viết code.

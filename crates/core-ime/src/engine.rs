@@ -12,7 +12,7 @@
 //! - Khóa hai chiều `focus_epoch` + `seq` và trần cứng `max_backspaces_cap`.
 //! - Smart Restore + `RevertRaw` + tự nhường theo ứng dụng khi xung đột + vòng đệm chẩn đoán che ký tự.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ime_protocol::{
     CommitMode, ConflictSignal, DiagnosticEntry, EpochToken, FocusContext, ImeAction, InputEvent,
@@ -114,6 +114,10 @@ pub struct EnViEngine {
     bypassed_apps: BTreeSet<String>,
     /// Danh sách từ ngoại lệ của riêng người dùng (chữ thường): không bao giờ đặt dấu.
     never_accent_words: BTreeSet<String>,
+    /// Bộ đếm cục bộ số lần hoàn tác dấu cho từng từ ASCII (tự học offline khi đạt ≥ 3 lần).
+    revert_counts: BTreeMap<String, u8>,
+    /// Các từ đã tự học không bỏ dấu trong phiên (tối đa 500 từ, 100% cục bộ).
+    learned_never_accent: BTreeSet<String>,
     dictionary: BoundedDictionary,
     diagnostics: RedactedRingBuffer<128>,
 }
@@ -138,6 +142,8 @@ impl EnViEngine {
             sentence: Sentence::Inside,
             bypassed_apps: BTreeSet::new(),
             never_accent_words: BTreeSet::new(),
+            revert_counts: BTreeMap::new(),
+            learned_never_accent: BTreeSet::new(),
             dictionary: BoundedDictionary::new(max_dict),
             diagnostics: RedactedRingBuffer::new(),
         }
@@ -565,6 +571,9 @@ impl EnViEngine {
         }
 
         let prev = self.rendered.clone();
+        if self.reverted_raw && !expanded_macro && !self.config.macros_only {
+            self.record_auto_learn_revert(&final_text);
+        }
         // Không âm tiết Việt nào kết thúc bằng "ươ": `thuowr` là "thuở", không phải "thưở".
         if final_text == prev {
             final_text = unhorn_open_uo(final_text);

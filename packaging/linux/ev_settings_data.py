@@ -14,6 +14,7 @@ import os
 import pathlib
 import re
 import secrets
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -469,12 +470,16 @@ def set_bypass(store: Store, app: str, present: bool) -> dict:
 
 
 def parse_macros(text: str) -> dict[str, str]:
-    """Cùng định dạng bản Mac: mỗi dòng `từ tắt:nội dung`, dòng bắt đầu bằng # bỏ qua."""
+    """Cùng định dạng bản Windows/Mac: `từ tắt:nội dung` hoặc `=`, bỏ dòng chú thích `#`/`;`."""
     result = {}
-    for line in text.lstrip(chr(0xFEFF)).splitlines():
-        key, colon, value = line.partition(":")
-        if line.startswith("#") or not colon:
+    for raw_line in text.lstrip(chr(0xFEFF)).splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or line.startswith(";"):
             continue
+        sep = ":" if ":" in line else ("=" if "=" in line else "")
+        if not sep:
+            continue
+        key, _, value = line.partition(sep)
         key, value = key.strip(), value.strip()
         if key and value:
             result[key] = value
@@ -485,14 +490,72 @@ def format_macros(macros: dict[str, str]) -> str:
     return "".join(f"{k}:{macros[k]}\n" for k in sorted(macros))
 
 
+def decode_import_bytes(raw: bytes) -> str:
+    """Tự nhận diện UTF-16LE/BE BOM (tệp gõ tắt Windows cũ) và UTF-8."""
+    if raw.startswith(b"\xff\xfe"):
+        return raw[2:].decode("utf-16-le", errors="replace")
+    if raw.startswith(b"\xfe\xff"):
+        return raw[2:].decode("utf-16-be", errors="replace")
+    return raw.decode("utf-8-sig", errors="replace")
+
+
 def read_import(path: str) -> dict[str, str] | None:
     try:
         source = pathlib.Path(path)
         if source.stat().st_size > MAX_IMPORT_BYTES:
             return None
-        return parse_macros(source.read_text(encoding="utf-8"))
+        return parse_macros(decode_import_bytes(source.read_bytes()))
     except (OSError, ValueError):
         return None
+
+
+def convert_clipboard_charset(mode: int, daemon_bin: str = "ev-ime-daemon", env: dict | None = None) -> bool:
+    """Chuyển mã Clipboard trên Linux (Wayland/X11), giữ nguyên Rich Text Format (`text/rtf`) nếu có."""
+    cur_env = env if env is not None else os.environ
+    is_wayland = bool(cur_env.get("WAYLAND_DISPLAY")) and bool(shutil.which("wl-paste")) and bool(shutil.which("wl-copy"))
+    has_xclip = bool(shutil.which("xclip"))
+    if not is_wayland and not has_xclip:
+        return False
+
+    def _convert(flag: str, payload: bytes) -> bytes | None:
+        try:
+            done = subprocess.run([daemon_bin, flag, str(mode)], input=payload, capture_output=True, timeout=5, check=False)
+            return done.stdout if done.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+    try:
+        if is_wayland:
+            types_out = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=2, check=False).stdout.splitlines()
+            rtf_mime = next((t for t in types_out if t in ("text/rtf", "application/rtf")), None)
+            if rtf_mime:
+                raw_rtf = subprocess.run(["wl-paste", "--type", rtf_mime], capture_output=True, timeout=3, check=False).stdout
+                out_rtf = _convert("--convert-rtf", raw_rtf) if raw_rtf else None
+                if out_rtf is not None:
+                    subprocess.run(["wl-copy", "--type", rtf_mime], input=out_rtf, timeout=3, check=False)
+                    return True
+            raw_txt = subprocess.run(["wl-paste", "--no-newline"], capture_output=True, timeout=3, check=False).stdout
+            out_txt = _convert("--convert-text", raw_txt) if raw_txt else None
+            if out_txt is not None:
+                subprocess.run(["wl-copy"], input=out_txt, timeout=3, check=False)
+                return True
+            return False
+        targets = subprocess.run(["xclip", "-o", "-selection", "clipboard", "-t", "TARGETS"], capture_output=True, text=True, timeout=2, check=False).stdout.splitlines()
+        rtf_mime = next((t for t in targets if t in ("text/rtf", "application/rtf")), None)
+        if rtf_mime:
+            raw_rtf = subprocess.run(["xclip", "-o", "-selection", "clipboard", "-t", rtf_mime], capture_output=True, timeout=3, check=False).stdout
+            out_rtf = _convert("--convert-rtf", raw_rtf) if raw_rtf else None
+            if out_rtf is not None:
+                subprocess.run(["xclip", "-i", "-selection", "clipboard", "-t", rtf_mime], input=out_rtf, timeout=3, check=False)
+                return True
+        raw_txt = subprocess.run(["xclip", "-o", "-selection", "clipboard"], capture_output=True, timeout=3, check=False).stdout
+        out_txt = _convert("--convert-text", raw_txt) if raw_txt else None
+        if out_txt is not None:
+            subprocess.run(["xclip", "-i", "-selection", "clipboard"], input=out_txt, timeout=3, check=False)
+            return True
+        return False
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def app_token(wm_class: str) -> str:

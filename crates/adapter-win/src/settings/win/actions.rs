@@ -390,19 +390,19 @@ fn import_macros() {
         return;
     };
     let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= macro_file::MAX_BYTES);
-    let text = if small {
-        std::fs::read_to_string(&path).ok()
+    let raw = if small {
+        std::fs::read(&path).ok()
     } else {
         None
     };
-    let Some(text) = text else {
+    let Some(raw) = raw else {
         toast(tr(
-            "Không đọc được tệp (cần tệp chữ UTF-8, dưới 1 MB)",
-            "Could not read the file (UTF-8 text under 1 MB)",
+            "Không đọc được tệp (cần tệp chữ UTF-8/UTF-16, dưới 1 MB)",
+            "Could not read the file (UTF-8/UTF-16 text under 1 MB)",
         ));
         return;
     };
-    let macros = macro_file::parse(&text);
+    let macros = macro_file::parse_bytes(&raw);
     let count = macros.len();
     if count == 0 {
         toast(tr(

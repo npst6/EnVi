@@ -119,3 +119,55 @@ fn dynamic_macro_tokens_expand_date_time_without_panic() {
     );
     assert!(expanded.contains('/') && expanded.contains('-') && expanded.contains(':'));
 }
+
+#[test]
+fn cursor_macro_splits_marker_and_reports_left_steps() {
+    let mut dict = core_ime::BoundedDictionary::new(64 * 1024);
+    assert!(dict
+        .insert("fnx".to_owned(), "fn {cursor}() {}".to_owned())
+        .is_ok());
+    let hit = dict.lookup_smart_case_with_cursor("fnx");
+    assert_eq!(hit, Some(("fn () {}".to_owned(), 5)));
+    assert_eq!(dict.lookup_smart_case("fnx").as_deref(), Some("fn () {}"));
+}
+
+#[test]
+fn auto_learn_never_accent_after_three_explicit_reverts() {
+    let mut engine = EnViEngine::new(LayoutConfig {
+        esc_restore_raw: true,
+        ..LayoutConfig::default()
+    });
+    let focus = FocusContext {
+        focus_epoch: 1,
+        ..FocusContext::default()
+    };
+    let mut seq = 1u64;
+    let mut send = |eng: &mut EnViEngine, key: KeyCode| {
+        let ev = InputEvent {
+            epoch: EpochToken::new(1, seq),
+            timestamp_ms: seq * 10,
+            rtt_ms: 0,
+            scan_code: 0,
+            virtual_key: 0,
+            key,
+            modifiers: KeyModifiers::default(),
+            is_synthetic: false,
+        };
+        seq += 1;
+        eng.process_event(&focus, &ev)
+    };
+
+    // Gõ "tuns" -> "tún", bấm Esc hoàn nguyên -> "tuns", lặp 3 lần -> tự học "tuns".
+    for _ in 0..3 {
+        for ch in ['t', 'u', 'n', 's'] {
+            let _ = send(&mut engine, KeyCode::Char(ch));
+        }
+        let _ = send(&mut engine, KeyCode::Escape);
+        let _ = send(&mut engine, KeyCode::Space);
+    }
+    assert!(
+        engine.is_never_accent_word("tuns"),
+        "phải tự học 'tuns' sau 3 lần hoàn tác dấu"
+    );
+    assert!(engine.learned_never_accent_words().contains("tuns"));
+}
