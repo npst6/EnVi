@@ -148,3 +148,19 @@ begin
   Sleep(200);
   Result := '';
 end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  DataDir: String;
+begin
+  if (CurUninstallStep = usPostUninstall) and (not UninstallSilent) then
+  begin
+    DataDir := ExpandConstant('{userappdata}\EV');
+    if DirExists(DataDir) then
+    begin
+      if MsgBox('Bạn có muốn xóa luôn cấu hình và từ gõ tắt của EnVi không?'#13#10'(Chọn No nếu định cài lại sau.)',
+                mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(DataDir, True, True, True);
+    end;
+  end;
+end;
