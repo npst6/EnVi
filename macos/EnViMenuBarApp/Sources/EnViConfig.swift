@@ -33,6 +33,7 @@ struct EnViMenuConfig: Codable {
     var toggleHotkey: String = "ctrl+shift"
     var uiLanguage: String = "auto" // "auto" | "vi" | "en"
     var appearanceMode: UInt8 = 0 // 0=Hệ thống, 1=Sáng, 2=Tối
+    var accentColor: UInt8 = 0 // 0=Xanh, 1=Tím, 2=Xanh lá, 3=Cam, 4=Hồng
     private var stored = StoredPrivateSettings()
     var macros: [String: String] {
         get { stored.settings.macros }
@@ -49,7 +50,7 @@ struct EnViMenuConfig: Codable {
 
     enum CodingKeys: String, CodingKey {
         case method, modernTone, outputCharset, vietnameseEnabled, smartRestore, autoCorrect, autoCapitalize, quickTyping, escRestoreRaw, macroInEnglish, toggleSound, launchAtLogin, quitRivals, wStandaloneUHorn, macroEnabled
-        case badgeStyle, remoteMode, knownRemoteHosts, remoteHosts, neverAccentWords, autoUpdate, toggleHotkey, uiLanguage, appearanceMode
+        case badgeStyle, remoteMode, knownRemoteHosts, remoteHosts, neverAccentWords, autoUpdate, toggleHotkey, uiLanguage, appearanceMode, accentColor
     }
 
     init() {}
@@ -81,6 +82,7 @@ struct EnViMenuConfig: Codable {
         toggleHotkey = try c.decodeIfPresent(String.self, forKey: .toggleHotkey) ?? "ctrl+shift"
         uiLanguage = try c.decodeIfPresent(String.self, forKey: .uiLanguage) ?? "auto"
         appearanceMode = try c.decodeIfPresent(UInt8.self, forKey: .appearanceMode) ?? 0
+        accentColor = try c.decodeIfPresent(UInt8.self, forKey: .accentColor) ?? 0
         stored = try StoredPrivateSettings(from: decoder, key: SecretBox.key)
     }
 
@@ -110,6 +112,7 @@ struct EnViMenuConfig: Codable {
         try c.encode(toggleHotkey, forKey: .toggleHotkey)
         try c.encode(uiLanguage, forKey: .uiLanguage)
         try c.encode(appearanceMode, forKey: .appearanceMode)
+        try c.encode(accentColor, forKey: .accentColor)
         try stored.encode(to: encoder, key: SecretBox.key)
     }
 

@@ -399,6 +399,7 @@ extension EnViMenuBarAppDelegate {
             toggleHotkey: config.toggleHotkey,
             uiLanguage: config.uiLanguage,
             appearanceMode: config.appearanceMode,
+            accentColor: config.accentColor,
             macros: config.macros,
             bypassApps: config.bypassApps
         )
@@ -440,6 +441,7 @@ extension EnViMenuBarAppDelegate {
                 self.config.toggleHotkey = st.toggleHotkey
                 self.config.uiLanguage = st.uiLanguage
                 self.config.appearanceMode = st.appearanceMode
+                self.config.accentColor = st.accentColor
                 self.config.macros = st.macros
                 self.config.bypassApps = st.bypassApps
                 self.isBypassAppCached = Self.isAutoBypassGameBundle(self.activeBundleId)

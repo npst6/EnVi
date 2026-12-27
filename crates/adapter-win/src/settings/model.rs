@@ -175,6 +175,7 @@ pub enum Choice {
     Charset,
     Remote,
     Appearance,
+    Accent,
     Language,
     /// App đang mở, để thêm vào danh sách; không phải cài đặt được lưu.
     RunningApp,
@@ -199,6 +200,7 @@ const REMOTES: [RemoteCommitPolicy; 2] = [
     RemoteCommitPolicy::LocalSafeCommit,
 ];
 const APPEARANCES: [Appearance; 3] = [Appearance::Light, Appearance::Dark, Appearance::System];
+const ACCENTS: [u8; 5] = [0, 1, 2, 3, 4];
 const LANGUAGES: [UiLanguage; 3] = [
     UiLanguage::Auto,
     UiLanguage::Vietnamese,
@@ -211,12 +213,13 @@ fn position<T: PartialEq>(items: &[T], value: &T) -> usize {
 
 impl Choice {
     #[cfg(test)]
-    pub const SAVED: [Self; 6] = [
+    pub const SAVED: [Self; 7] = [
         Self::Method,
         Self::Hotkey,
         Self::Charset,
         Self::Remote,
         Self::Appearance,
+        Self::Accent,
         Self::Language,
     ];
 
@@ -225,6 +228,7 @@ impl Choice {
         match self {
             Self::Method => 1910,
             Self::Appearance => 1930,
+            Self::Accent => 1940,
             Self::Hotkey => 2003,
             Self::Charset => 2027,
             Self::Remote => 2024,
@@ -234,10 +238,14 @@ impl Choice {
     }
 
     pub fn segment_from_id(id: u16) -> Option<(Self, usize)> {
-        [Self::Method, Self::Appearance]
-            .into_iter()
-            .find(|c| (c.id()..c.id() + 3).contains(&id))
-            .map(|c| (c, usize::from(id - c.id())))
+        [
+            (Self::Method, 3u16),
+            (Self::Appearance, 3),
+            (Self::Accent, 5),
+        ]
+        .into_iter()
+        .find(|(c, len)| (c.id()..c.id() + len).contains(&id))
+        .map(|(c, _)| (c, usize::from(id - c.id())))
     }
 
     pub fn dropdown_from_id(id: u16) -> Option<Self> {
@@ -280,6 +288,13 @@ impl Choice {
             text("Tối", "Dark"),
             text("Hệ thống", "System"),
         ];
+        const ACCENT: &[Text] = &[
+            text("Xanh", "Blue"),
+            text("Tím", "Indigo"),
+            text("Lục", "Green"),
+            text("Cam", "Orange"),
+            text("Hồng", "Pink"),
+        ];
         const LANGUAGE: &[Text] = &[
             text("Hệ thống", "System"),
             text("Tiếng Việt", "Tiếng Việt"),
@@ -291,6 +306,7 @@ impl Choice {
             Self::Charset => CHARSET,
             Self::Remote => REMOTE,
             Self::Appearance => APPEARANCE,
+            Self::Accent => ACCENT,
             Self::Language => LANGUAGE,
             Self::RunningApp => &[],
         }
@@ -303,6 +319,7 @@ impl Choice {
             Self::Charset => position(&CHARSETS, &cfg.engine.output_charset),
             Self::Remote => position(&REMOTES, &cfg.engine.remote_policy),
             Self::Appearance => position(&APPEARANCES, &cfg.appearance),
+            Self::Accent => position(&ACCENTS, &cfg.accent_color),
             Self::Language => position(&LANGUAGES, &cfg.ui_language),
             Self::RunningApp => 0,
         }
@@ -315,6 +332,7 @@ impl Choice {
             Self::Charset => assign(&mut cfg.engine.output_charset, &CHARSETS, index),
             Self::Remote => assign(&mut cfg.engine.remote_policy, &REMOTES, index),
             Self::Appearance => assign(&mut cfg.appearance, &APPEARANCES, index),
+            Self::Accent => assign(&mut cfg.accent_color, &ACCENTS, index),
             Self::Language => assign(&mut cfg.ui_language, &LANGUAGES, index),
             Self::RunningApp => {}
         }

@@ -87,6 +87,8 @@ pub struct EnViRuntimeConfig {
     pub ui_language: UiLanguage,
     /// Sáng / Tối của cửa sổ Cài đặt.
     pub appearance: Appearance,
+    /// Màu nhấn giao diện (`0`=Xanh, `1`=Tím, `2`=Xanh lá, `3`=Cam, `4`=Hồng).
+    pub accent_color: u8,
     /// Gõ tắt vẫn chạy khi đang để tiếng Anh.
     pub macro_in_english: bool,
     /// Kêu một tiếng khi chuyển Việt – Anh.
@@ -136,6 +138,7 @@ impl Default for EnViRuntimeConfig {
             never_accent_words: Vec::new(),
             ui_language: UiLanguage::Auto,
             appearance: Appearance::System,
+            accent_color: 0,
             macro_in_english: false,
             toggle_sound: false,
             launch_at_login: true,

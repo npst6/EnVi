@@ -27,6 +27,7 @@ struct EnViPrefsState: Equatable {
     var toggleHotkey: String
     var uiLanguage: String // "auto" | "vi" | "en"
     var appearanceMode: UInt8 // 0 = System, 1 = Light, 2 = Dark
+    var accentColor: UInt8 = 0 // 0=Blue, 1=Indigo, 2=Green, 3=Orange, 4=Pink
     var macros: [String: String]
     var bypassApps: [String]
 }

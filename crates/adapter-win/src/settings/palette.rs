@@ -105,6 +105,24 @@ pub const fn palette(dark: bool) -> Palette {
     }
 }
 
+/// 5 màu nhấn chuẩn Apple HIG (0=Xanh, 1=Tím, 2=Xanh lá, 3=Cam, 4=Hồng).
+pub const fn accent_rgb(index: u8, dark: bool) -> Rgb {
+    let (light, night) = match index {
+        1 => (0x61_55F5, 0x7C_6FFF),
+        2 => (0x28_A745, 0x30_D158),
+        3 => (0xE6_7700, 0xFF_9F0A),
+        4 => (0xD6_336C, 0xFF_375F),
+        _ => (0x0A_66D6, 0x3B_82F6),
+    };
+    Rgb(if dark { night } else { light })
+}
+
+pub const fn palette_with_accent(dark: bool, accent: u8) -> Palette {
+    let mut p = palette(dark);
+    p.accent = accent_rgb(accent, dark);
+    p
+}
+
 /// Màu ô biểu tượng của từng trang.
 pub const fn tile(page: Page, dark: bool) -> Rgb {
     let (light, night) = match page {

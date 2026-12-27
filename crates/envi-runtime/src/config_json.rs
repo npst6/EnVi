@@ -160,6 +160,11 @@ pub fn parse_config_json(raw: &str) -> EnViRuntimeConfig {
         hosts
     };
     out.never_accent_words = parse_json_string_array(raw, "neverAccentWords");
+    if let Some(v) = parse_json_int(raw, "accentColor") {
+        if (0..=4).contains(&v) {
+            out.accent_color = v as u8;
+        }
+    }
     out.sealed = parse_json_string(raw, "sealed").unwrap_or_default();
     out
 }
@@ -189,6 +194,7 @@ const KNOWN_CONFIG_KEYS: &[&str] = &[
     "neverAccentWords",
     "uiLanguage",
     "appearanceMode",
+    "accentColor",
     "macroInEnglish",
     "toggleSound",
     "launchAtLogin",
@@ -369,6 +375,7 @@ pub fn serialize_config(cfg: &EnViRuntimeConfig, existing_raw: Option<&str>) -> 
             "appearanceMode".into(),
             cfg.appearance.as_config_int().to_string(),
         ),
+        ("accentColor".into(), cfg.accent_color.to_string()),
         ("macroInEnglish".into(), cfg.macro_in_english.to_string()),
         ("toggleSound".into(), cfg.toggle_sound.to_string()),
         ("launchAtLogin".into(), cfg.launch_at_login.to_string()),

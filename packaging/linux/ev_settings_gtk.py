@@ -22,8 +22,9 @@ PAGE_MARGIN = 24
 CARD_WIDTH = WIDTH - SIDEBAR_W - 1 - 2 * PAGE_MARGIN
 
 
-def stylesheet(dark: bool, motion: bool) -> str:
+def stylesheet(dark: bool, motion: bool, accent_index: int = 0) -> str:
     c = {name: shades[1 if dark else 0] for name, shades in data.PALETTE.items()}
+    c["accent"] = data.ACCENT_COLORS[accent_index % len(data.ACCENT_COLORS)][1 if dark else 0]
     hair = "rgba(255,255,255,0.08)" if dark else "rgba(0,0,0,0.06)"
     seg_bg = "#48484A" if dark else "#FFFFFF"
     seg_shadow = "0 1px 2px rgba(0,0,0,0.28)" if dark else "0 1px 2px rgba(0,0,0,0.12)"
@@ -144,10 +145,10 @@ class Theme:
             return True
         return self.prefer_dark or self.system_theme.lower().endswith("dark")
 
-    def apply(self, mode: int) -> None:
+    def apply(self, mode: int, accent: int = 0) -> None:
         dark = self.system_dark() if mode == 0 else mode == 2
         self.settings.set_property("gtk-application-prefer-dark-theme", dark)
-        self.provider.load_from_data(stylesheet(dark, self.motion).encode("utf-8"))
+        self.provider.load_from_data(stylesheet(dark, self.motion, accent).encode("utf-8"))
 
 
 def styled(widget, *classes: str):
@@ -279,7 +280,7 @@ class SettingsWindow:
         self.build()
 
     def apply_theme(self) -> None:
-        self.theme.apply(data.value_of(self.config, data.APPEARANCE))
+        self.theme.apply(data.value_of(self.config, data.APPEARANCE), data.value_of(self.config, data.ACCENT))
 
     def t(self, pair: tuple[str, str]) -> str:
         return data.tr(pair, self.en)
@@ -431,7 +432,7 @@ class SettingsWindow:
         ok = self.apply(lambda: data.set_value(self.store, row, value))
         if not ok or row.key == "uiLanguage":
             self.rebuild()
-        elif row.key == "appearanceMode":
+        elif row.key in ("appearanceMode", "accentColor"):
             self.apply_theme()
 
     # ---- Điều khiển ----
@@ -685,7 +686,7 @@ class SettingsWindow:
     def _system(self) -> list:
         text = data.TEXT
         return [
-            card([self.setting(data.APPEARANCE), self.setting(data.LANGUAGE)]),
+            card([self.setting(data.APPEARANCE), self.setting(data.ACCENT), self.setting(data.LANGUAGE)]),
             card([self._link(text["updates"], text["updates_sub"], text["check"], data.RELEASES_URL, "primary")]),
         ]
 

@@ -109,3 +109,104 @@ struct SettingToggleRow: View {
         .padding(.vertical, note == nil ? 7 : 8)
     }
 }
+
+/// Bảng 5 màu nhấn chuẩn Apple HIG (khớp Windows & Linux: 0=Xanh, 1=Tím, 2=Lục, 3=Cam, 4=Hồng).
+func enviAccentColor(_ index: UInt8, dark: Bool) -> Color {
+    switch index {
+    case 1: return dark ? Color(red: 0x7C/255, green: 0x6F/255, blue: 1) : Color(red: 0x61/255, green: 0x55/255, blue: 0xF5/255)
+    case 2: return dark ? Color(red: 0x30/255, green: 0xD1/255, blue: 0x58/255) : Color(red: 0x28/255, green: 0xA7/255, blue: 0x45/255)
+    case 3: return dark ? Color(red: 1, green: 0x9F/255, blue: 0x0A/255) : Color(red: 0xE6/255, green: 0x77/255, blue: 0)
+    case 4: return dark ? Color(red: 1, green: 0x37/255, blue: 0x5F/255) : Color(red: 0xD6/255, green: 0x33/255, blue: 0x6C/255)
+    default: return dark ? Color(red: 0x3B/255, green: 0x82/255, blue: 0xF6/255) : Color(red: 0x0A/255, green: 0x66/255, blue: 0xD6/255)
+    }
+}
+
+/// 3 thẻ xem trước Giao diện thu nhỏ (Sáng · Tối · Hệ thống) chuẩn Apple System Settings.
+struct ThemePreviewPicker: View {
+    @Binding var mode: UInt8
+    let accent: Color
+    let labels: (light: String, dark: String, system: String)
+
+    var body: some View {
+        HStack(spacing: 8) {
+            card(tag: 1, title: labels.light, kind: 1)
+            card(tag: 2, title: labels.dark, kind: 2)
+            card(tag: 0, title: labels.system, kind: 0)
+        }
+        .frame(width: 216)
+    }
+
+    private func card(tag: UInt8, title: String, kind: Int) -> some View {
+        let selected = mode == tag
+        return Button { mode = tag } label: {
+            VStack(spacing: 4) {
+                ZStack {
+                    if kind == 1 {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(white: 0.96))
+                    } else if kind == 2 {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(white: 0.14))
+                    } else {
+                        HStack(spacing: 0) {
+                            Color(white: 0.96)
+                            Color(white: 0.14)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 2) {
+                            Circle().fill(Color.red.opacity(0.75)).frame(width: 4, height: 4)
+                            Circle().fill(Color.yellow.opacity(0.75)).frame(width: 4, height: 4)
+                            Circle().fill(Color.green.opacity(0.75)).frame(width: 4, height: 4)
+                            Spacer()
+                        }
+                        RoundedRectangle(cornerRadius: 2).fill(accent.opacity(0.85)).frame(width: 24, height: 4)
+                        RoundedRectangle(cornerRadius: 2).fill(Color.gray.opacity(0.35)).frame(width: 36, height: 3)
+                    }
+                    .padding(6)
+                }
+                .frame(width: 66, height: 38)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(selected ? accent : Color.primary.opacity(0.14), lineWidth: selected ? 2 : 0.75)
+                )
+                Text(title)
+                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 5 chấm chọn Màu nhấn đều nhau chuẩn Apple HIG (bề rộng tổng 216pt).
+struct AccentColorPickerRow: View {
+    @Binding var selected: UInt8
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(0..<5, id: \.self) { idx in
+                let i = UInt8(idx)
+                let color = enviAccentColor(i, dark: colorScheme == .dark)
+                let isSelected = selected == i
+                Button { selected = i } label: {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 18, height: 18)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(Color.white.opacity(isSelected ? 0.95 : 0), lineWidth: 2)
+                                .padding(2)
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(isSelected ? color : Color.primary.opacity(0.12), lineWidth: isSelected ? 2 : 0.5)
+                                .padding(-2)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(width: 216, alignment: .trailing)
+    }
+}
