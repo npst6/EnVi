@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.60](https://github.com/npst6/EnVi/releases/tag/v1.0.60) — 2026-12-27
+
+- Phát hành EnVi v1.0.60 (Sửa lỗi bấm các tab Sidebar trên macOS & Linux, đồng bộ tiêu đề cửa sổ) (`9fdf14b`)
+- Sửa lỗi bấm vùng trống các tab Sidebar không ăn click trên macOS (.contentShape) và giữ sáng tab trên Linux (#88) (`4297d6b`)
+
 ## [v1.0.59](https://github.com/npst6/EnVi/releases/tag/v1.0.59) — 2026-12-27
 
 - Phát hành EnVi v1.0.59 (Cài đặt v5 Apple/Raycast 3 hệ, Smart Transient Clipboard Remote, Gõ tắt động {date}/{time}, từ điển rời envi.dict 182k từ và PKGBUILD/Winget) (`2aa6181`)
@@ -122,9 +127,6 @@
 - fix(mac): ô gợi ý tự điền trong trang web không còn ra 'dđã', 'nguười' (#51) (`e8611fd`)
 - fix(core): không nuốt chữ đôi trong "pass.", "offline", "offshore", "affront" (#49) (`a3df857`)
 - docs: cập nhật bảng việc sau khi kiểm vòng tự cập nhật và Windows trên máy CI (#48) (`273ed52`)
-
-## [v1.0.40](https://github.com/npst6/EnVi/releases/tag/v1.0.40) — 2026-12-26
-
 - Phát hành bản mới để kiểm trọn vòng tự cập nhật; gia cố bài gõ thử Windows (v1.0.40) (`6a656b3`)
 - test(win-ci): chờ ô chữ thật sự nhận phím trước khi chấm, giành lại focus chắc hơn (#47) (`07c3d04`)
 - test(linux): thêm bộ mock unit test nâng độ phủ Linux Python lên ~80% và sửa MD056 (#46) (`95d77a3`)
@@ -132,8 +134,3 @@
 - chore(ci): khóa vĩnh viễn cổng chống tái diễn cảnh báo Markdown trên local và CI (#44) (`14d0ed6`)
 - chore(docs): xóa sạch 100% cảnh báo markdownlint trên toàn bộ 19 tệp .md (#43) (`33477dd`)
 - Thêm .markdownlint.json và dọn sạch MD031/MD029 trên README.md, CONTRIBUTING.md và toàn bộ .md (`051ec3d`)
-- Chuẩn hóa AGENTS.md sang tiếng Anh ngắn gọn để tiết kiệm token, giữ tiếng Việt cho trả lời/comment/commit (`bc45cee`)
-- Dọn sạch 100% cảnh báo vàng Markdownlint (MD022/MD032/MD034) trên AGENTS.md và toàn bộ 15 tệp .md (`fd6b1b8`)
-- Thêm bộ test Swift EnViConfigTests, đo phủ ibus-engine-ev và bật llvm-cov trên runner Windows CI (`f133b74`)
-- Đổi '6'|'7'|'8'|'9' thành '6'..='9' trong rush.rs đạt Clippy Rust 1.101 trên CI (`b1e42ca`)
-- Đẩy độ phủ kiểm thử toàn workspace Rust lên 93%+ (core-ime >= 96%, ime-protocol ~98%) (`a9496a0`)
