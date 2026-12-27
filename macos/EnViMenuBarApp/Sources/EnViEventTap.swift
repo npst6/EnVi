@@ -525,8 +525,8 @@ extension EnViMenuBarAppDelegate {
                     for _ in 0..<min(cursorLeft, 64) {
                         if let dn = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: true),
                            let up = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: false) {
-                            dn.setIntegerValueField(.eventSourceUserData, value: Self.syntheticTag)
-                            up.setIntegerValueField(.eventSourceUserData, value: Self.syntheticTag)
+                            dn.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+                            up.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
                             dn.tapPostEvent(proxy)
                             up.tapPostEvent(proxy)
                         }
