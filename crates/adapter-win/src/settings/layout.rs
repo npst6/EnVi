@@ -22,6 +22,9 @@ const ROW_TALL: f32 = 52.0;
 const ROW: f32 = 40.0;
 const BUTTON_H: f32 = 26.0;
 const FIELD_H: f32 = 28.0;
+/// Bề rộng chuẩn Apple HIG cho mọi thanh chọn phân đoạn và danh sách xổ xuống để thẳng mép trái/phải.
+const CONTROL_W: f32 = 216.0;
+const MIN_BUTTON_W: f32 = 72.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Rect {
@@ -611,7 +614,7 @@ impl Builder<'_> {
                     .iter()
                     .map(|o| self.measure.width(o.get(self.lang), Font::Body))
                     .fold(60.0, f32::max);
-                let w = (widest + 10.0 + 28.0).ceil();
+                let w = CONTROL_W.max((widest + 10.0 + 28.0).ceil());
                 let rect = row.middle(end - w, w, BUTTON_H);
                 self.dropdown(rect, title, *choice);
                 rect.x
@@ -632,12 +635,11 @@ impl Builder<'_> {
             .iter()
             .map(|o| self.measure.width(o.get(self.lang), Font::Body))
             .fold(30.0, f32::max);
-        let w = (widest + 16.0).ceil();
-        let track = row.middle(
-            end - w * options.len() as f32,
-            w * options.len() as f32,
-            BUTTON_H,
-        );
+        let min_each = (widest + 16.0).ceil();
+        let count = options.len().max(1) as f32;
+        let track_w = CONTROL_W.max(min_each * count);
+        let w = track_w / count;
+        let track = row.middle(end - track_w, track_w, BUTTON_H);
         self.push(track, 0, Kind::Track);
         let current = choice.get(&self.view.cfg);
         for (i, option) in options.iter().enumerate() {
@@ -688,7 +690,7 @@ impl Builder<'_> {
 
     fn button_width(&self, action: Action) -> f32 {
         let label = action.label().get(self.lang);
-        (self.measure.width(label, Font::Body) + 24.0).ceil()
+        MIN_BUTTON_W.max((self.measure.width(label, Font::Body) + 24.0).ceil())
     }
 
     fn action_enabled(&self, action: Action) -> bool {

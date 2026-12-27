@@ -217,16 +217,19 @@ fn windows_build() -> u32 {
     info.build
 }
 
-/// Thanh tiêu đề, góc bo và menu xổ xuống theo Sáng / Tối.
+/// Thanh tiêu đề, góc bo, nền kính mờ Mica (Windows 11) và menu xổ xuống theo Sáng / Tối.
 pub fn dress_window(hwnd: Handle, dark: bool) {
     const DARK_TITLE: u32 = 20;
     const CORNERS: u32 = 33;
     const CAPTION_COLOR: u32 = 35;
+    const BACKDROP_TYPE: u32 = 38;
+    const DWMSBT_MAINWINDOW: u32 = 2;
     if let Some(found) = system_function("dwmapi.dll", b"DwmSetWindowAttribute\0") {
         for (attribute, value) in [
             (DARK_TITLE, u32::from(dark)),
             (CORNERS, 2),
             (CAPTION_COLOR, colorref(palette(dark).window)),
+            (BACKDROP_TYPE, DWMSBT_MAINWINDOW),
         ] {
             // SAFETY: mỗi thuộc tính trên nhận đúng 4 byte; Windows cũ không biết thì chỉ báo lỗi.
             unsafe {

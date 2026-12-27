@@ -136,6 +136,8 @@ MACRO_ENABLED = Row("macroEnabled", "switch", ("Bật gõ tắt", "Text Shortcut
 APPEARANCE = Row("appearanceMode", "segment", ("Giao diện", "Appearance"),
                  ("Mặc định theo máy tính", "Follows this computer by default"),
                  (("Hệ thống", "System"), ("Sáng", "Light"), ("Tối", "Dark")))
+# Thứ tự hiển thị trên thanh chọn: Sáng (1) · Tối (2) · Hệ thống (0), giữ nguyên mã lưu 0/1/2.
+APPEARANCE_ORDER = (1, 2, 0)
 LANGUAGE = Row("uiLanguage", "choice", ("Ngôn ngữ ứng dụng", "App Language"), None,
                (("Hệ thống", "System"), ("Tiếng Việt", "Tiếng Việt"), ("English", "English")))
 LANGUAGE_VALUES = ("auto", "vi", "en")

@@ -13,7 +13,7 @@ Chữ Việt / Anh lấy nguyên từ `macos/EnViMenuBarApp/Sources/SettingsPage
 | nền cửa sổ | F5F5F7 | 1E1E1E |
 | tấm cột trái | ECECEF | 252527 |
 | thẻ | FFFFFF | 2B2B2E |
-| đường kẻ | đen 10% | trắng 12% |
+| đường kẻ | đen 7,5% | trắng 12% |
 | chữ chính | 000000 90% | FFFFFF 92% |
 | chữ phụ | 000000 66% | FFFFFF 70% |
 | rê chuột lên hàng | đen 3% | trắng 4,5% |
@@ -29,14 +29,14 @@ Hệ thống xám 8E8E93 / 98989D · Thông tin lam 00C3D0 / 00D2E0. Màu chuy�
 - Cửa sổ rộng rãi **728 × 500** theo phong cách **Apple System Settings / Raycast**, không đổi cỡ khi chuyển trang.
 - **Cột trái Sidebar cố định rộng `188px`** có đường kẻ ngăn mảnh bên phải:
   - Trên cùng: logo EnVi `26×26` + tên `EnVi` đậm + phiên bản `vX.Y.Z`.
-  - Giữa: **5 mục điều hướng** (`Gõ phím · Gõ tắt · Ứng dụng · Hệ thống · Thông tin`, cao `34px`, bo `8px`), mỗi mục có **ô biểu tượng màu bo góc `22×22`**; mục đang chọn nổi khối nền trắng `#FFFFFF` (sáng) hoặc `#3A3A3E` (tối) với viền mảnh và chữ đậm.
+  - Giữa: **5 mục điều hướng** (`Gõ phím · Gõ tắt · Ứng dụng · Hệ thống · Thông tin`, cao `34px`, bo `8px`), mỗi mục có **ô biểu tượng màu bo góc `22×22`**; mục đang chọn có **vạch nhấn dọc `3px`** bên trái cùng nền màu nhấn dịu (`12–16%`) và chữ đậm.
   - Dưới đáy: chấm xanh lá + `Đang hoạt động`.
-- **Vùng nội dung bên phải (`540px`)**: lề trái `24px`, lề phải `24px`, bề rộng thẻ **như nhau ở mọi trang (`492px`)**; đầu trang có **tiêu đề trang lớn `20pt`** tạo nhịp thở thoáng mắt.
+- **Vùng nội dung bên phải (`540px`)**: lề trái `24px`, lề phải `24px`, bề rộng thẻ **như nhau ở mọi trang (`492px`)**; đầu trang có **tiêu đề trang lớn `22pt`** tạo nhịp thở thoáng mắt.
 - Tên nhóm 13 nửa đậm, cách thẻ 6; nhóm cách nhóm 14.
-- Thẻ bo 12, nền trắng tinh ở Sáng (`#FFFFFF`) nổi trên nền `#F5F5F7` có viền mảnh 1px sắc nét (không dùng blur/shadow GPU nặng trên macOS để giữ mượt 120fps). Hàng cao 52 (có dòng phụ) hoặc 40; lề trong 16; kẻ thụt 16 hai bên.
-- Cột trái và nút phụ có viền mảnh cùng tông; ô biểu tượng có viền sáng mảnh bên trong để không chìm vào thanh chọn xanh.
-- Thanh chọn phân đoạn (Telex/VNI/VIQR, Sáng/Tối): rãnh bo 8 lót 2, mục đang chọn nổi khối trắng (sáng) hoặc xám sáng `#48484A` (tối) với chữ nửa đậm.
-- Chữ hàng 13 thường; dòng phụ 11. Công tắc 38 × 22. Nút cao 24, bo 7. Ô nhập cao 26, bo 7.
+- Thẻ bo 12, nền trắng tinh ở Sáng (`#FFFFFF`) nổi trên nền `#F5F5F7` có viền mảnh 1px dịu (`7,5%`); ở Tối thêm viền sáng mảnh ở mép trên thẻ tạo chiều sâu bề mặt. Hàng cao 52 (có dòng phụ) hoặc 40; lề trong 16; kẻ thụt 16 hai bên.
+- Cột trái dùng nền kính mờ hệ thống (Windows 11 Mica / macOS Vibrancy) khi hỗ trợ; nút phụ có viền mảnh cùng tông; ô biểu tượng có viền sáng mảnh bên trong để không chìm vào thanh chọn.
+- Thanh chọn phân đoạn (`Telex · VNI · VIQR`, `Sáng · Tối · Hệ thống`) và danh sách xổ xuống đều dùng **bề rộng chuẩn thống nhất `216px`** (chia đều từng nút trong thanh phân đoạn) để mép trái/phải thẳng hàng trên mọi trang và cả 3 hệ; nút hành động tối thiểu rộng `72px`, cao `26px`, bo `7px`.
+- Chữ hàng 13 thường; dòng phụ 11. Công tắc 38 × 22. Ô nhập cao 28, bo 7.
 
 ## Trang
 

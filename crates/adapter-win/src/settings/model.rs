@@ -198,7 +198,7 @@ const REMOTES: [RemoteCommitPolicy; 2] = [
     RemoteCommitPolicy::PassThroughToRemote,
     RemoteCommitPolicy::LocalSafeCommit,
 ];
-const APPEARANCES: [Appearance; 3] = [Appearance::System, Appearance::Light, Appearance::Dark];
+const APPEARANCES: [Appearance; 3] = [Appearance::Light, Appearance::Dark, Appearance::System];
 const LANGUAGES: [UiLanguage; 3] = [
     UiLanguage::Auto,
     UiLanguage::Vietnamese,
@@ -276,9 +276,9 @@ impl Choice {
             text("Gõ trực tiếp", "Direct typing"),
         ];
         const APPEARANCE: &[Text] = &[
-            text("Hệ thống", "System"),
             text("Sáng", "Light"),
             text("Tối", "Dark"),
+            text("Hệ thống", "System"),
         ];
         const LANGUAGE: &[Text] = &[
             text("Hệ thống", "System"),
