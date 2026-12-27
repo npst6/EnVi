@@ -374,7 +374,7 @@ impl Action {
             Self::DeleteMacro => text("Xóa", "Delete"),
             Self::AddMacro | Self::AddApp | Self::AddHost => text("Thêm", "Add"),
             Self::Elevate => text("Mở lại với quyền này…", "Restart as Admin…"),
-            Self::CheckUpdates => text("Kiểm tra", "Check Now"),
+            Self::CheckUpdates => text("Cập nhật", "Update"),
             Self::ToTcvn3 => text("Uni → TCVN3", "Uni → TCVN3"),
             Self::ToUnicode => text("TCVN3 → Uni", "TCVN3 → Uni"),
             Self::ToVni => text("Uni → VNI", "Uni → VNI"),

@@ -73,11 +73,6 @@ pub enum Block {
         actions: &'static [Action],
         lines: Vec<Line>,
     },
-    /// Hai cột đối xứng cạnh nhau để hiển thị gọn mọi cài đặt chính không cần cuộn.
-    Columns {
-        left: Vec<Block>,
-        right: Vec<Block>,
-    },
     About {
         version: String,
         privacy: &'static str,
@@ -111,95 +106,108 @@ pub fn build(page: Page, view: &View, lang: Lang) -> Vec<Block> {
 }
 
 fn typing(lang: Lang) -> Vec<Block> {
-    let row = |title, control| setting(lang, title, None, control);
+    let row = |title, sub, control| setting(lang, title, Some(sub), control);
+    let simple = |title, control| setting(lang, title, None, control);
     vec![
         Block::Hero {
             title: text("Gõ tiếng Việt", "Vietnamese Input").get(lang),
-            sub: text("Nhớ riêng cho từng ứng dụng", "Remembered for each app").get(lang),
+            sub: text("Tự nhớ riêng cho từng ứng dụng", "Remembered for each app").get(lang),
             toggle: Toggle::Enabled,
         },
-        Block::Columns {
-            left: vec![
-                group(
-                    Some(text("Cơ bản", "Basics").get(lang)),
-                    vec![
-                        row(
-                            text("Kiểu gõ", "Input Method"),
-                            Control::Segment(Choice::Method),
-                        ),
-                        row(
-                            text("Phím chuyển", "Switch Key"),
-                            Control::Dropdown(Choice::Hotkey),
-                        ),
-                        row(
-                            text("Bảng mã", "Charset"),
-                            Control::Dropdown(Choice::Charset),
-                        ),
-                        row(
-                            text("Âm báo khi chuyển", "Switch Sound"),
-                            Control::Switch(Toggle::SwitchSound),
-                        ),
-                    ],
+        group(
+            Some(text("Cơ bản", "Basics").get(lang)),
+            vec![
+                simple(
+                    text("Kiểu gõ", "Input Method"),
+                    Control::Segment(Choice::Method),
                 ),
-                group(
-                    Some(text("Tương thích", "Compatibility").get(lang)),
-                    vec![
-                        row(
-                            text("Sửa gợi ý trình duyệt", "Fix Address Bar"),
-                            Control::Switch(Toggle::FixAutocomplete),
-                        ),
-                        row(
-                            text("Tự tắt bộ gõ khác", "Quit Other IMEs"),
-                            Control::Switch(Toggle::QuitRivals),
-                        ),
-                        row(
-                            text("Điều khiển từ xa", "Remote Desktop"),
-                            Control::Dropdown(Choice::Remote),
-                        ),
-                    ],
+                simple(
+                    text("Phím chuyển Việt – Anh", "Switch Shortcut"),
+                    Control::Dropdown(Choice::Hotkey),
+                ),
+                simple(
+                    text("Bảng mã", "Character Set"),
+                    Control::Dropdown(Choice::Charset),
+                ),
+                simple(
+                    text("Âm báo khi chuyển", "Sound When Switching"),
+                    Control::Switch(Toggle::SwitchSound),
                 ),
             ],
-            right: vec![
-                group(
-                    Some(text("Đặt dấu & Chính tả", "Tones & Spelling").get(lang)),
-                    vec![
-                        row(
-                            text("Đặt dấu mới (hoà, thuý)", "Modern Tones (hoà, thuý)"),
-                            Control::Switch(Toggle::ModernTone),
-                        ),
-                        row(
-                            text("Giữ nguyên từ tiếng Anh", "Keep English Words"),
-                            Control::Switch(Toggle::SmartRestore),
-                        ),
-                        row(
-                            text("Tự sửa lỗi gõ nhầm", "Fix Typos"),
-                            Control::Switch(Toggle::AutoCorrect),
-                        ),
-                        row(
-                            text("Gõ W đứng riêng → ư", "Standalone W → ư"),
-                            Control::Switch(Toggle::StandaloneW),
-                        ),
-                    ],
+        ),
+        group(
+            Some(text("Đặt dấu & Chính tả", "Tones & Spelling").get(lang)),
+            vec![
+                row(
+                    text(
+                        "Đặt dấu kiểu mới (hoà, thuý)",
+                        "Modern Tone Marks (hoà, thuý)",
+                    ),
+                    text(
+                        "Tắt để dùng kiểu cũ (hòa, thúy)",
+                        "Turn off for classic (hòa, thúy)",
+                    ),
+                    Control::Switch(Toggle::ModernTone),
                 ),
-                group(
-                    Some(text("Tiện ích gõ nhanh", "Smart Typing").get(lang)),
-                    vec![
-                        row(
-                            text("Viết hoa đầu câu", "Capitalize Sentences"),
-                            Control::Switch(Toggle::AutoCapitalize),
-                        ),
-                        row(
-                            text("Gõ nhanh phụ âm", "Quick Consonants"),
-                            Control::Switch(Toggle::QuickTyping),
-                        ),
-                        row(
-                            text("Bấm ESC khôi phục gốc", "ESC Restores Raw"),
-                            Control::Switch(Toggle::EscRestoreRaw),
-                        ),
-                    ],
+                row(
+                    text("Giữ nguyên từ tiếng Anh", "Keep English Words"),
+                    text(
+                        "Tự nhận diện từ tiếng Anh và địa chỉ web",
+                        "Skips English words and web addresses",
+                    ),
+                    Control::Switch(Toggle::SmartRestore),
+                ),
+                row(
+                    text("Tự sửa lỗi gõ nhầm", "Fix Typos"),
+                    text(
+                        "Sửa đảo phím và nhầm g / gh",
+                        "Fixes swapped keys and g / gh mix-ups",
+                    ),
+                    Control::Switch(Toggle::AutoCorrect),
                 ),
             ],
-        },
+        ),
+        group(
+            Some(text("Tiện ích & Tương thích", "Smart Typing & Compatibility").get(lang)),
+            vec![
+                simple(
+                    text("Viết hoa đầu câu", "Capitalize Sentences"),
+                    Control::Switch(Toggle::AutoCapitalize),
+                ),
+                row(
+                    text("Gõ nhanh phụ âm", "Quick Consonants"),
+                    text(
+                        "cc → ch, nn → ng, f → ph, j → gi",
+                        "cc → ch, nn → ng, f → ph, j → gi",
+                    ),
+                    Control::Switch(Toggle::QuickTyping),
+                ),
+                row(
+                    text("Bấm ESC khôi phục chữ gốc", "ESC Restores Raw Text"),
+                    text(
+                        "Hoàn tác 1 chạm về phím gốc đang gõ",
+                        "One-tap undo back to raw ASCII",
+                    ),
+                    Control::Switch(Toggle::EscRestoreRaw),
+                ),
+                simple(
+                    text("Gõ W đứng riêng → ư", "Standalone W → ư"),
+                    Control::Switch(Toggle::StandaloneW),
+                ),
+                simple(
+                    text("Sửa gợi ý thanh địa chỉ", "Fix Address Bar"),
+                    Control::Switch(Toggle::FixAutocomplete),
+                ),
+                simple(
+                    text("Tự tắt bộ gõ khác", "Quit Other IMEs"),
+                    Control::Switch(Toggle::QuitRivals),
+                ),
+                simple(
+                    text("Điều khiển từ xa", "Remote Desktop"),
+                    Control::Dropdown(Choice::Remote),
+                ),
+            ],
+        ),
     ]
 }
 
@@ -373,8 +381,8 @@ fn system(view: &View, lang: Lang) -> Vec<Block> {
                     lang,
                     text("Quyền quản trị", "Administrator Permission"),
                     Some(text(
-                        "Để gõ được trong ứng dụng chạy bằng quyền quản trị",
-                        "Needed to type in apps that run as administrator",
+                        "Để gõ trong ứng dụng chạy quyền quản trị",
+                        "Type inside administrator apps",
                     )),
                     admin,
                 ),
@@ -393,7 +401,7 @@ fn system(view: &View, lang: Lang) -> Vec<Block> {
             None,
             vec![setting(
                 lang,
-                text("Chuyển bảng mã chữ đã chép", "Convert Copied Text"),
+                text("Chuyển mã chữ", "Convert Text"),
                 None,
                 Control::Buttons(&[Action::ToTcvn3, Action::ToUnicode, Action::ToVni]),
             )],
@@ -434,7 +442,7 @@ fn about(lang: Lang) -> Vec<Block> {
                         "Typing glitch? (Ctrl + Alt + L)",
                     ),
                     Some(text(
-                        "Lưu vài trăm phím gần nhất vào tệp trên máy, không gửi đi đâu",
+                        "Lưu các phím gần nhất ra tệp trên máy, không gửi đi đâu",
                         "Saves recent keys to a local file, never sent anywhere",
                     )),
                     Control::Buttons(&[Action::SaveTyping]),

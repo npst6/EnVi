@@ -47,8 +47,8 @@ _WHITE = "rgba(255,255,255,{})"
 # (sáng, tối) theo bảng màu của GIAO-DIEN.md (thẻ trắng nổi trên nền xám nhẹ khớp macOS).
 PALETTE = {
     "window": ("#F5F5F7", "#1E1E1E"),
-    "side": ("#EFEFF2", "#2A2A2C"),
-    "card": ("#FFFFFF", "#282828"),
+    "side": ("#ECECEF", "#252527"),
+    "card": ("#FFFFFF", "#2B2B2E"),
     "line": (_BLACK.format("0.10"), _WHITE.format("0.12")),
     "text": (_BLACK.format("0.85"), _WHITE.format("0.85")),
     "text2": (_BLACK.format("0.55"), _WHITE.format("0.60")),
@@ -179,7 +179,7 @@ TEXT = {
     ),
     "updates": ("Cập nhật", "Updates"),
     "updates_sub": ("Tự cài khi máy rảnh, luôn kiểm chữ ký", "Installs when idle, always signature-checked"),
-    "check": ("Mở trang tải", "Open Page"),
+    "check": ("Cập nhật", "Update"),
     "version": ("Phiên bản", "Version"),
     "privacy": ("Mọi phím gõ chỉ xử lý trên máy này, không gửi đi đâu",
                 "Keystrokes are processed on this computer only, never sent anywhere"),

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use envi_runtime::{Appearance, EnViRuntimeConfig, UiLanguage};
 
 use super::layout::{
-    self, Font, Kind, Layout, Measure, Rect, COL_GAP, COL_W, CONTENT_W, CONTENT_X, WINDOW_H,
+    self, Font, Kind, Layout, Measure, Rect, CONTENT_W, CONTENT_X, SIDEBAR_W, WINDOW_H,
 };
 use super::model::{Action, Choice, Field, Item, Page, Toggle, MAX_LISTED};
 use super::pages::View;
@@ -93,10 +93,8 @@ fn rows_never_overlap_and_stay_inside_cards_of_equal_width() {
     each_layout(|name, _, _, layout| {
         assert!(!layout.cards.is_empty(), "{name}");
         for card in &layout.cards {
-            let valid = (card.x, card.w) == (CONTENT_X, CONTENT_W)
-                || (card.x, card.w) == (CONTENT_X, COL_W)
-                || (card.x, card.w) == (CONTENT_X + COL_W + COL_GAP, COL_W);
-            assert!(valid, "{name}: thẻ ({}, {}) sai chuẩn cột", card.x, card.w);
+            assert_eq!((card.x, card.w), (CONTENT_X, CONTENT_W), "{name}");
+            assert!(card.x > SIDEBAR_W, "{name}: thẻ đè lên cột trái");
         }
         for (i, row) in layout.rows.iter().enumerate() {
             assert!(
@@ -405,22 +403,10 @@ fn macro_file_matches_the_mac_format_and_keeps_line_breaks() {
 }
 
 #[test]
-fn typing_page_fits_in_single_screen_without_scrolling() {
-    for lang in [Lang::Vi, Lang::En] {
-        let layout = layout::build(Page::Typing, &View::default(), lang, WINDOW_H, &Estimate);
-        assert!(
-            layout.height <= WINDOW_H,
-            "{lang:?}: trang Gõ phím cao {} vượt khung {WINDOW_H}",
-            layout.height
-        );
-    }
-}
-
-#[test]
 fn colors_match_the_design_document() {
     let (light, dark) = (palette(false), palette(true));
     assert_eq!((light.accent, dark.accent), (Rgb(0x0A66D6), Rgb(0x3B82F6)));
-    assert_eq!((light.card, dark.card), (Rgb(0xFFFFFF), Rgb(0x282828)));
+    assert_eq!((light.card, dark.card), (Rgb(0xFFFFFF), Rgb(0x2B2B2E)));
     assert_eq!(light.text.over(light.card), Rgb(0x1A1A1A));
     assert_eq!(dark.hover.over(Rgb(0)), Rgb(0x0B0B0B));
     assert_eq!(Rgb(0).mix(Rgb::WHITE, 2.0), Rgb::WHITE);

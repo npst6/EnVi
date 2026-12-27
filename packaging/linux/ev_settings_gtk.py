@@ -15,10 +15,11 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402  #
 
 import ev_settings_data as data  # noqa: E402  # type: ignore[import-not-found]
 
-WIDTH, HEIGHT = 660, 468
-PAGE_MARGIN = 16
+WIDTH, HEIGHT = 728, 500
+SIDEBAR_W = 188
+PAGE_MARGIN = 24
 # Một bề rộng thẻ cho mọi trang; thanh cuộn kiểu phủ nên không ăn mất chỗ.
-CARD_WIDTH = WIDTH - 2 * PAGE_MARGIN
+CARD_WIDTH = WIDTH - SIDEBAR_W - 2 * PAGE_MARGIN
 
 
 def stylesheet(dark: bool, motion: bool) -> str:
@@ -292,16 +293,18 @@ class SettingsWindow:
             old.destroy()
         self.window.set_title(self.t(data.TEXT["title"]))
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        header = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8), "side")
-        head_in = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
-                          margin_top=10, margin_bottom=10, margin_start=PAGE_MARGIN, margin_end=PAGE_MARGIN)
-        brand = Gtk.Box(spacing=8)
-        brand.pack_start(Gtk.Image.new_from_pixbuf(self._app_icon(24)), False, False, 0)
-        brand.pack_start(label(f"EnVi v{data.VERSION}", "bold", wrap=False), False, False, 0)
-        head_in.pack_start(brand, False, False, 0)
+        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        sidebar = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "side")
+        sidebar.set_size_request(SIDEBAR_W, -1)
+        brand = Gtk.Box(spacing=10, margin_top=16, margin_bottom=16, margin_start=16, margin_end=14)
+        brand.pack_start(Gtk.Image.new_from_pixbuf(self._app_icon(26)), False, False, 0)
+        brand_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, valign=Gtk.Align.CENTER)
+        brand_txt.pack_start(label("EnVi", "bold", wrap=False), False, False, 0)
+        brand_txt.pack_start(label(f"v{data.VERSION}", "sub", wrap=False), False, False, 0)
+        brand.pack_start(brand_txt, False, False, 0)
+        sidebar.pack_start(brand, False, False, 0)
 
-        tab_box = styled(Gtk.Box(homogeneous=True), "seg")
+        nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, margin_start=10, margin_end=10)
         self.tab_buttons = []
         self.stack = Gtk.Stack()
         self.stack.set_transition_type(
@@ -310,18 +313,25 @@ class SettingsWindow:
         self.stack.set_transition_duration(120)
         self._builders = (self._typing, self._macros, self._apps, self._system, self._about)
         self._built: set[int] = set()
-        for index, (key, vi, en, _icon, _color) in enumerate(data.PAGES):
+        for index, (key, vi, en, icon_name, color_name) in enumerate(data.PAGES):
             title = self.t((vi, en))
-            btn = Gtk.ToggleButton(label=title)
+            btn = Gtk.ToggleButton()
             btn.set_relief(Gtk.ReliefStyle.NONE)
+            row_box = Gtk.Box(spacing=10, margin_start=6, margin_end=6, margin_top=4, margin_bottom=4)
+            row_box.pack_start(tile(icon_name, color_name), False, False, 0)
+            row_box.pack_start(label(title, wrap=False), False, False, 0)
+            btn.add(row_box)
             btn.connect("toggled", lambda w, i=index: w.get_active() and self.show_page(i))
-            tab_box.pack_start(btn, True, True, 0)
+            nav.pack_start(btn, False, False, 0)
             self.tab_buttons.append(btn)
             # Chỉ dựng nội dung khi người dùng mở tới tab (tránh gọi Gio.AppInfo.get_all() gây trễ lúc mở cửa sổ).
             self.stack.add_named(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), key)
-        head_in.pack_start(tab_box, False, False, 0)
-        header.pack_start(head_in, False, False, 0)
-        root.pack_start(header, False, False, 0)
+        sidebar.pack_start(nav, False, False, 0)
+
+        root.pack_start(sidebar, False, False, 0)
+        sep = styled(Gtk.Box(), "sep")
+        sep.set_size_request(1, -1)
+        root.pack_start(sep, False, False, 0)
         root.pack_start(self.stack, True, True, 0)
         self.window.add(root)
         root.show_all()
@@ -357,7 +367,8 @@ class SettingsWindow:
             self._built.add(index)
             slot = self.stack.get_child_by_name(key)
             if slot is not None:
-                content = self._scrolled(None, self._builders[index]())
+                title = None if key == "about" else self.t((data.PAGES[index][1], data.PAGES[index][2]))
+                content = self._scrolled(title, self._builders[index]())
                 slot.pack_start(content, True, True, 0)
                 slot.show_all()
         for i, btn in enumerate(self.tab_buttons):
@@ -453,49 +464,19 @@ class SettingsWindow:
     # ---- Trang ----
 
     def _typing(self) -> list:
+        head = item(tile("input-keyboard-symbolic", "blue", big=True), self.t(data.ENABLED.title),
+                    self.t(("Tự nhớ riêng cho từng ứng dụng", "Remembered for each app")),
+                    styled(self.control(data.ENABLED), "big"))
         sample = Gtk.Entry(
-            placeholder_text=self.t(("Gõ thử…", "Test…")),
-            width_chars=18,
-            valign=Gtk.Align.CENTER,
+            placeholder_text=self.t(("Gõ vào đây để thử (vd: vieetj → việt)…", "Type here to test (e.g. vieetj → việt)…")),
+            margin_start=14, margin_end=14, margin_top=8, margin_bottom=10,
         )
         named(sample, self.t(("Gõ thử", "Test typing")))
-        head = item(tile("input-keyboard-symbolic", "blue", big=True), self.t(data.ENABLED.title),
-                    self.t(("Nhớ riêng cho từng ứng dụng", "Remembered for each app")),
-                    sample, styled(self.control(data.ENABLED), "big"))
-        # Bố cục 2 cột đối xứng 0 cần cuộn (đồng bộ Windows & macOS v4).
-        basics_rows = list(data.TYPING_GROUPS[0][1])
-        tones_rows = list(data.TYPING_GROUPS[1][1])
-        adv_rows = list(data.TYPING_GROUPS[2][1])
-        # Chia gọn: Cột trái = Cơ bản + Tương thích (Bảng mã, Điều khiển từ xa); Cột phải = Đặt dấu + Gõ nhanh.
-        left_top = [r for r in basics_rows] + [r for r in adv_rows if r.key == "outputCharset"]
-        left_bot = [r for r in adv_rows if r.key in ("wStandaloneUHorn", "remoteMode")]
-        right_top = tones_rows
-        right_bot = [r for r in adv_rows if r.key in ("autoCapitalize", "quickTyping", "escRestoreRaw")]
-
-        left_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        left_col.pack_start(
-            self._group(self.t(("Cơ bản", "Basics")), card([self.setting(r, compact=True) for r in left_top], full=False)),
-            False, False, 0,
-        )
-        left_col.pack_start(
-            self._group(self.t(("Tương thích", "Compatibility")), card([self.setting(r, compact=True) for r in left_bot], full=False)),
-            False, False, 0,
-        )
-
-        right_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        right_col.pack_start(
-            self._group(self.t(("Đặt dấu & Chính tả", "Tones & Spelling")), card([self.setting(r, compact=True) for r in right_top], full=False)),
-            False, False, 0,
-        )
-        right_col.pack_start(
-            self._group(self.t(("Tiện ích gõ nhanh", "Smart Typing")), card([self.setting(r, compact=True) for r in right_bot], full=False)),
-            False, False, 0,
-        )
-
-        cols = Gtk.Box(homogeneous=True, spacing=12)
-        cols.pack_start(left_col, True, True, 0)
-        cols.pack_start(right_col, True, True, 0)
-        return [card([head]), cols]
+        # Bố cục 1 cột thoáng rộng chuẩn Apple System Settings / Raycast đồng bộ Windows & macOS v5.
+        blocks = [card([head, sample])]
+        for title, rows in data.TYPING_GROUPS:
+            blocks.append(self._group(self.t(title), card([self.setting(r) for r in rows])))
+        return blocks
 
     def _macros(self) -> list:
         listing = Gtk.ListBox()
