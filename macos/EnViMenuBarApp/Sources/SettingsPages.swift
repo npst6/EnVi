@@ -221,22 +221,25 @@ private struct SettingsCard<Content: View>: View {
     }
 }
 
-/// Dòng công tắc thoáng mắt 1 hoặc 2 dòng.
+/// Dòng công tắc thoáng mắt 1 hoặc 2 dòng (nhãn căn trái, công tắc sát mép phải chuẩn Apple HIG).
 private struct SettingToggleRow: View {
     let title: String
     var note: String? = nil
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle(isOn: $isOn) {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13))
                 if let note {
                     Text(note).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
+            Spacer(minLength: 8)
+            Toggle("", isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
         }
-        .toggleStyle(.switch)
         .padding(.vertical, note == nil ? 7 : 8)
     }
 }
