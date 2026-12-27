@@ -11,7 +11,7 @@
 //! - Khi có tệp `envi.dict` bên cạnh ứng dụng hoặc thư mục cấu hình: tự động mở rộng kho từ Anh–Việt
 //!   và cặp từ ghép tiếng Việt lên gấp 20× mà không làm phình kích thước nhị phân chính.
 
-use std::sync::OnceLock;
+use std::sync::RwLock;
 
 const MAGIC: &[u8; 8] = b"ENVIDICT";
 const VERSION: u32 = 1;
@@ -29,7 +29,7 @@ pub struct SidecarDict {
     vn_pair_bits: Vec<u8>,
 }
 
-static SIDECAR: OnceLock<SidecarDict> = OnceLock::new();
+static SIDECAR: RwLock<Option<SidecarDict>> = RwLock::new(None);
 
 #[inline]
 fn fnv1a_64_bytes(bytes: &[u8], seed: u64) -> u64 {
@@ -151,22 +151,39 @@ impl SidecarDict {
     }
 }
 
-/// Nạp từ điển rời `envi.dict` một lần lúc khởi động (trả `true` nếu hợp lệ và đã nạp).
+/// Nạp hoặc nạp nóng đè từ điển rời `envi.dict` (trả `true` nếu hợp lệ và đã nạp).
 pub fn load_sidecar_dict_bytes(data: &[u8]) -> bool {
     let Some(dict) = SidecarDict::from_bytes(data) else {
         return false;
     };
-    SIDECAR.set(dict).is_ok()
+    let mut guard = match SIDECAR.write() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = Some(dict);
+    true
 }
 
 #[inline]
 pub(crate) fn sidecar_contains_en(raw_ascii: &str) -> bool {
-    SIDECAR.get().is_some_and(|d| d.contains_en(raw_ascii))
+    match SIDECAR.read() {
+        Ok(guard) => guard.as_ref().is_some_and(|d| d.contains_en(raw_ascii)),
+        Err(poisoned) => poisoned
+            .into_inner()
+            .as_ref()
+            .is_some_and(|d| d.contains_en(raw_ascii)),
+    }
 }
 
 #[inline]
 pub(crate) fn sidecar_contains_vn_pair(key: &str) -> bool {
-    SIDECAR.get().is_some_and(|d| d.contains_vn_pair(key))
+    match SIDECAR.read() {
+        Ok(guard) => guard.as_ref().is_some_and(|d| d.contains_vn_pair(key)),
+        Err(poisoned) => poisoned
+            .into_inner()
+            .as_ref()
+            .is_some_and(|d| d.contains_vn_pair(key)),
+    }
 }
 
 #[cfg(test)]
@@ -220,5 +237,26 @@ mod tests {
         }
         assert!(SidecarDict::from_bytes(&tampered).is_none());
         assert!(SidecarDict::from_bytes(b"SHORT").is_none());
+    }
+
+    #[test]
+    fn sidecar_dict_allows_hot_reload_over_previous_dict() {
+        let en_v1 = build_tiny_bloom(&["oldtoken"], 8, 64, true);
+        let vp_v1 = build_tiny_bloom(&["cũ kỹ"], 8, 64, false);
+        let raw_v1 = SidecarDict::encode_bytes(8, &en_v1, 8, &vp_v1);
+        assert!(load_sidecar_dict_bytes(&raw_v1));
+        assert!(sidecar_contains_en("oldtoken"));
+
+        let en_v2 = build_tiny_bloom(&["newtoken"], 8, 64, true);
+        let vp_v2 = build_tiny_bloom(&["mới tinh"], 8, 64, false);
+        let raw_v2 = SidecarDict::encode_bytes(8, &en_v2, 8, &vp_v2);
+        // Phải cho phép nạp nóng đè lên từ điển cũ khi tự đồng bộ bản envi.dict mới.
+        assert!(load_sidecar_dict_bytes(&raw_v2));
+        assert!(sidecar_contains_en("newtoken"));
+        assert!(sidecar_contains_vn_pair("mới tinh"));
+        assert!(!sidecar_contains_en("oldtoken"));
+        if let Ok(mut guard) = SIDECAR.write() {
+            *guard = None;
+        }
     }
 }
