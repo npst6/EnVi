@@ -193,19 +193,15 @@ jobs:
           name: cai-dat-linux
           path: cai-dat-linux
 
-  # 8. macOS Adapter, 7 bộ Swift song song & EnVi.app (~40s)
-  adapter-macos:
-    name: macOS Adapter & EnVi.app
+  # 8a. macOS Swift UI & 8 bộ kiểm thử Swift song song (~35s, không cần Rust)
+  macos-swift-tests:
+    name: macOS Swift UI & Unit Tests
     needs: changes
     if: needs.changes.outputs.macos == 'true'
     runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Test adapter-mac & adapter-mobile
-        run: cargo test -p adapter-mac -p adapter-mobile
       - name: Run 8 macOS Swift unit test suites (parallel)
         run: |
           SWIFT_TEST_DIR="$(mktemp -d)"
@@ -230,30 +226,71 @@ jobs:
           name: macos-settings-screenshots
           path: dist/macos-settings-shots/*.png
           if-no-files-found: ignore
+
+  # 8b. macOS Rust Adapter & EnVi.app (~1m10s, chạy song song với Swift tests)
+  adapter-macos:
+    name: macOS Rust Adapter & EnVi.app
+    needs: changes
+    if: needs.changes.outputs.macos == 'true'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test adapter-mac & adapter-mobile
+        run: cargo test -p adapter-mac -p adapter-mobile
       - name: Build & verify macOS Menu-Bar EnVi.app & optional EnViIMK.app bundles
         run: |
           ./macos/EnViMenuBarApp/build_menubar_app.sh
           chmod +x macos/EnViIMK/build_imk.sh
           ./macos/EnViIMK/build_imk.sh
 
-  # 9. Windows Adapter, gõ thật Edge, ảnh Cài đặt & MSVC TSF DLL (~55s)
-  adapter-windows:
-    name: Windows Adapter & TSF DLL
+  # 9a. Windows Unit Tests, Clippy & MSVC TSF DLL (~1m, tách riêng để báo lỗi nhanh)
+  windows-unit-tsf:
+    name: Windows Unit, Clippy & TSF DLL
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy, llvm-tools-preview
+          components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Test & build adapter-win + EnVi.exe (with Windows llvm-cov summary)
+      - name: Test & Clippy adapter-win
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           cargo test -p adapter-win
           cargo clippy -p adapter-win --all-targets -- -D warnings
-          cargo build --release -p adapter-win --bins --lib
+      - name: Verify MSVC EnViTsfDll.cpp
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vcVars = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "VC\Auxiliary\Build\vcvars64.bat" | Select-Object -First 1
+          if ($vcVars) {
+            cmd /c "`"$vcVars`" && cl /nologo /c /EHsc /W3 /I crates\adapter-win\include packaging\windows\EnViTsfDll.cpp"
+          } else {
+            Write-Host "MSVC vcvars64.bat not found on runner"
+            exit 1
+          }
+
+  # 9b. Windows Settings UI Screenshots & Coverage (~1m30s, chạy song song)
+  windows-settings-ui:
+    name: Windows Settings UI & Coverage
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - name: Capture Windows Settings screenshots & llvm-cov
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           $profDir = Join-Path $env:TEMP "envi-win-prof"
           New-Item -ItemType Directory -Force -Path $profDir | Out-Null
           $env:RUSTFLAGS = "-C instrument-coverage"
@@ -278,9 +315,6 @@ jobs:
           }
           Remove-Item -Recurse -Force $profDir -ErrorAction SilentlyContinue
           Remove-Item Env:RUSTFLAGS, Env:LLVM_PROFILE_FILE -ErrorAction SilentlyContinue
-      - name: Gõ phím thật trên Windows
-        shell: pwsh
-        run: ./scripts/dev/test-windows-typing.ps1 -Exe target/release/EnVi.exe
       - name: Tải ảnh Cài đặt lên để xem
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -288,17 +322,20 @@ jobs:
           name: cai-dat-windows
           path: dist/cai-dat-windows
           if-no-files-found: warn
-      - name: Verify EnVi.exe self-test & MSVC EnViTsfDll.cpp
+
+  # 9c. Windows Real Typing E2E (~1m30s, chạy song song)
+  windows-typing-e2e:
+    name: Windows Real Typing E2E
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release EnVi.exe & gõ phím thật trên Windows
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
+          cargo build --release -p adapter-win --bins --lib
           ./target/release/EnVi.exe --self-test
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vcVars = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "VC\Auxiliary\Build\vcvars64.bat" | Select-Object -First 1
-          if ($vcVars) {
-            cmd /c "`"$vcVars`" && cl /nologo /c /EHsc /W3 /I crates\adapter-win\include packaging\windows\EnViTsfDll.cpp"
-          } else {
-            Write-Host "MSVC vcvars64.bat not found on runner"
-            exit 1
-          }
+          ./scripts/dev/test-windows-typing.ps1 -Exe target/release/EnVi.exe
