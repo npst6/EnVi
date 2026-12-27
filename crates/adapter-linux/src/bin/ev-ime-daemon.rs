@@ -199,7 +199,8 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
                 .set_never_accent_words(&reloaded.never_accent_words);
             apply_linux_macros(&mut session, &reloaded.macros);
             if let Some((ref app, pw, remote)) = last_focus {
-                active_app_bypassed = bypass_apps.iter().any(|b| b.eq_ignore_ascii_case(app));
+                active_app_bypassed = envi_runtime::is_auto_bypass_game(app)
+                    || bypass_apps.iter().any(|b| b.eq_ignore_ascii_case(app));
                 let _ = session.on_focus_in(app, pw, remote);
             }
             let _ = writeln!(out, "OK");
@@ -218,7 +219,8 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             let pw = parts.next().unwrap_or("0") == "1";
             let remote = parts.next().unwrap_or("0") == "1";
             last_focus = Some((app.to_owned(), pw, remote));
-            active_app_bypassed = bypass_apps.iter().any(|b| b.eq_ignore_ascii_case(app));
+            active_app_bypassed = envi_runtime::is_auto_bypass_game(app)
+                || bypass_apps.iter().any(|b| b.eq_ignore_ascii_case(app));
             let ep = session.on_focus_in(app, pw, remote);
             let _ = writeln!(out, "EPOCH|{ep}");
             let _ = out.flush();

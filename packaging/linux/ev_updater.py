@@ -220,6 +220,7 @@ def install_extracted_release(src_dir: pathlib.Path, home: pathlib.Path) -> None
         ("ev.png", home / ".local/share/icons/hicolor/256x256/apps/ev.png", 0o644),
         ("io.github.npst6.EV.metainfo.xml", home / ".local/share/metainfo/io.github.npst6.EV.metainfo.xml", 0o644),
         ("ev.desktop", home / ".local/share/applications/ev.desktop", 0o644),
+        ("envi.dict", home / ".config/ev/envi.dict", 0o644),
     ]
     backups: list[tuple[pathlib.Path, pathlib.Path]] = []
     created_new: list[pathlib.Path] = []
