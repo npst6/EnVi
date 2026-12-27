@@ -16,10 +16,12 @@ EnVi's `.github/workflows/release.yml` already includes the SignPath signing ste
 All manifests are kept in sync automatically by `python scripts/autopilot.py --fix`:
 
 - **Windows Winget** (`packaging/windows/winget/npst6.EnVi.yaml`):
+
   ```powershell
   winget install Microsoft.WingetCreate
   wingetcreate submit packaging/windows/winget/npst6.EnVi.yaml
   ```
+
 - **Windows Scoop** (`packaging/windows/scoop/envi.json`):
   - Submit PR adding `envi.json` to `ScoopInstaller/Extras` (or host in `npst6/scoop-bucket` for `scoop bucket add npst6 https://github.com/npst6/scoop-bucket && scoop install envi`).
 - **macOS Homebrew Cask** (`packaging/macos/ev.rb`):
