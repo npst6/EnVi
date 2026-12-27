@@ -26,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       macos: ${{ steps.filter.outputs.macos }}
+      windows: ${{ steps.filter.outputs.windows }}
+      linux: ${{ steps.filter.outputs.linux }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,6 +36,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "macos=true" >> "$GITHUB_OUTPUT"
+            echo "windows=true" >> "$GITHUB_OUTPUT"
+            echo "linux=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           DIFF="$(git diff --name-only origin/${{ github.base_ref }}...HEAD || true)"
@@ -41,6 +45,16 @@ jobs:
             echo "macos=true" >> "$GITHUB_OUTPUT"
           else
             echo "macos=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$DIFF" | grep -qE '^(crates/(core-ime|envi-runtime|ime-protocol|adapter-win)/|packaging/windows/|scripts/dev/(test-windows-typing|capture-windows-settings)\.ps1$|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
+            echo "windows=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "windows=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$DIFF" | grep -qE '^(crates/(core-ime|envi-runtime|ime-protocol|adapter-linux|adapter-mobile)/|packaging/(linux|android)/|scripts/dev/test-linux-ibus\.sh$|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
+            echo "linux=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "linux=false" >> "$GITHUB_OUTPUT"
           fi
 
   # 1. Cổng tĩnh, bảo mật, Python, bố cục, 14 khiên Autopilot & 31 luật chống tái diễn (~15s)
@@ -146,10 +160,15 @@ jobs:
           chmod +x scripts/coverage.sh
           ./scripts/coverage.sh --min-core 90
 
-  # 7. Linux Adapter, IBus Daemon, .deb & Ảnh Cài đặt GTK (~40s)
+  # 7a. Linux Unit Tests, .deb & fcitx5 C++ (~35s, chạy song song)
   adapter-linux:
-    name: Linux Adapter & .deb
+    name: Linux Unit, .deb & fcitx5 C++
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -165,21 +184,9 @@ jobs:
           python3 packaging/linux/ev_updater.py --self-test
           ./packaging/linux/build_deb.sh
           dpkg-deb --info dist/ev-ime_*.deb
-      - name: Gõ phím thật qua phiên IBus
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool openbox dbus-x11 ibus ibus-gtk3 python3-gi gir1.2-gtk-3.0 gir1.2-ibus-1.0
-          sudo dpkg -i dist/ev-ime_*.deb
-          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash scripts/dev/test-linux-ibus.sh
-      - name: Chụp cửa sổ Cài đặt Linux (5 trang × vi/en × sáng/tối)
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb x11-utils python3-gi gir1.2-gtk-3.0 adwaita-icon-theme
-          /usr/bin/python3 packaging/linux/ev-settings --self-test
-          HOME="$(mktemp -d)" LANG=C.UTF-8 xvfb-run -a -s "-screen 0 1280x800x24" \
-            /usr/bin/python3 packaging/linux/ev-settings --screenshot "$PWD/cai-dat-linux"
       - name: Build native fcitx5 C++ addon & verify Android JNI C syntax
         run: |
+          sudo apt-get update -qq
           sudo apt-get install -y -qq cmake g++ pkg-config libfcitx5core-dev libfcitx5utils-dev
           cmake -S packaging/linux/fcitx5 -B dist/fcitx5-build
           cmake --build dist/fcitx5-build --parallel
@@ -187,6 +194,32 @@ jobs:
           if [ -n "${JAVA_HOME:-}" ] && [ -f "$JAVA_HOME/include/jni.h" ]; then
             gcc -fsyntax-only -Wall -Wextra -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I crates/adapter-mobile/include packaging/android/jni/envi_jni.c
           fi
+
+  # 7b. Linux IBus Gõ phím thật & Ảnh Cài đặt GTK (~45s, chạy song song)
+  linux-ibus-gtk:
+    name: Linux IBus Typing & GTK Shots
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build .deb & gõ phím thật qua phiên IBus + chụp Cài đặt GTK
+        run: |
+          cargo build --release -p adapter-linux --bins --lib
+          chmod +x packaging/linux/ibus-engine-ev packaging/linux/build_deb.sh
+          ./packaging/linux/build_deb.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool openbox dbus-x11 ibus ibus-gtk3 x11-utils python3-gi gir1.2-gtk-3.0 gir1.2-ibus-1.0 adwaita-icon-theme
+          sudo dpkg -i dist/ev-ime_*.deb
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash scripts/dev/test-linux-ibus.sh
+          /usr/bin/python3 packaging/linux/ev-settings --self-test
+          HOME="$(mktemp -d)" LANG=C.UTF-8 xvfb-run -a -s "-screen 0 1280x800x24" \
+            /usr/bin/python3 packaging/linux/ev-settings --screenshot "$PWD/cai-dat-linux"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -246,9 +279,11 @@ jobs:
           chmod +x macos/EnViIMK/build_imk.sh
           ./macos/EnViIMK/build_imk.sh
 
-  # 9a. Windows Unit Tests, Clippy & MSVC TSF DLL (~1m, tách riêng để báo lỗi nhanh)
+  # 9a. Windows Unit Tests, Clippy & MSVC TSF DLL (~53s, tách riêng để báo lỗi nhanh)
   windows-unit-tsf:
     name: Windows Unit, Clippy & TSF DLL
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -279,6 +314,8 @@ jobs:
   # 9b. Windows Settings UI Screenshots & Coverage (~1m30s, chạy song song)
   windows-settings-ui:
     name: Windows Settings UI & Coverage
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -323,10 +360,15 @@ jobs:
           path: dist/cai-dat-windows
           if-no-files-found: warn
 
-  # 9c. Windows Real Typing E2E (~1m30s, chạy song song)
+  # 9c. Windows Real Typing E2E (~1m15s nhờ tắt LTO trên PR; Release vẫn giữ full LTO)
   windows-typing-e2e:
     name: Windows Real Typing E2E
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
