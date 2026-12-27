@@ -14,7 +14,7 @@ esac
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-LATEST_URL="$(curl --proto '=https' --tlsv1.2 -fsSI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")"
+LATEST_URL="$(curl --proto '=https' --tlsv1.2 -fsSIL -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")"
 TAG="${LATEST_URL##*/}"
 if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
     echo "ERROR: Could not resolve latest release tag ($TAG). Aborting safely." >&2

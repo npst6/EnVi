@@ -450,7 +450,9 @@ class TestIBusEngine(unittest.TestCase):
                 eng._preedit = "danggo"
                 eng.do_disable()
                 self.assertEqual(eng.committed[-1], "danggo")
+                eng._preedit = "chao"
                 eng.do_reset()
+                self.assertEqual(eng.committed[-1], "chao")
 
                 # Giả lập daemon treo vượt ANSWER_TIMEOUT_S và cần kill().
                 hanging = _FakeDaemonProc(kill_needed=True)
