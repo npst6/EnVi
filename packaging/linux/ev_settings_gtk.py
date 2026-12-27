@@ -444,8 +444,14 @@ class SettingsWindow:
     def _typing(self) -> list:
         head = item(tile("input-keyboard-symbolic", "blue", big=True), self.t(data.ENABLED.title),
                     self.t(data.ENABLED.subtitle), styled(self.control(data.ENABLED), "big"))
-        # Tách thẻ đầu "Gõ tiếng Việt" và nhóm Cơ bản (Kiểu gõ + Phím chuyển) khớp Windows & macOS.
-        blocks = [card([head]), card([self.setting(r) for r in data.TYPING_GROUPS[0][1]])]
+        # Ô gõ thử trực tiếp ngay trong trang Gõ phím để kiểm chứng tức thì.
+        sample = Gtk.Entry(
+            placeholder_text=self.t(("Gõ vào đây để thử (vd: vieetj → việt)…", "Type here to test (e.g. vieetj → việt)…")),
+            margin_start=14, margin_end=14, margin_top=8, margin_bottom=10,
+        )
+        named(sample, self.t(("Gõ thử", "Test typing")))
+        # Tách thẻ đầu "Gõ tiếng Việt" và nhóm Cơ bản (Kiểu gõ + Phím chuyển + Ô gõ thử) khớp Windows & macOS.
+        blocks = [card([head]), card([self.setting(r) for r in data.TYPING_GROUPS[0][1]] + [sample])]
         for title, rows in data.TYPING_GROUPS[1:]:
             blocks.append(self._group(self.t(title), card([self.setting(r) for r in rows])))
         return blocks

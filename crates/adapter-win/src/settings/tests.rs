@@ -199,6 +199,7 @@ fn english_pages_have_no_vietnamese_outside_examples() {
     let examples = [
         "Tiếng Việt",
         "Việt Nam",
+        "việt",
         "hoà",
         "thuý",
         "hòa",

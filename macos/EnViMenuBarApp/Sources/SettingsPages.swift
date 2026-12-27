@@ -152,6 +152,15 @@ private struct Switch: View {
 
 private struct TypingPage: View {
     @ObservedObject var model: SettingsModel
+    @State private var sampleText: String = ""
+
+    private var methodSample: String {
+        switch model.state.method {
+        case 1: "VNI: vie6t5 → việt"
+        case 2: "VIQR: vie^t. → việt"
+        default: "Telex: vieetj → việt"
+        }
+    }
 
     var body: some View {
         Form {
@@ -174,9 +183,11 @@ private struct TypingPage: View {
                     Text("VIQR").tag(UInt8(2))
                 } label: {
                     Text(model.L("Kiểu gõ", "Input Method"))
-                    Text(model.L("Telex: aa → â, s → sắc · VNI: a6 → â, 1 → sắc", "Telex: aa → â, s → acute · VNI: a6 → â, 1 → acute"))
+                    Text(methodSample)
                 }
                 .pickerStyle(.segmented)
+                TextField(model.L("Gõ vào đây để thử…", "Type here to test…"), text: $sampleText)
+                    .textFieldStyle(.roundedBorder)
                 Picker(selection: $model.state.toggleHotkey) {
                     Text("Control + Shift").tag("ctrl+shift")
                     Text("Option + Shift").tag("opt+shift")

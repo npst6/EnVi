@@ -28,7 +28,7 @@ enum Runner {
 
     /// Tên ngôn ngữ và ví dụ gõ dấu thì bản tiếng Anh cũng phải có dấu.
     static func withoutSamples(_ text: String) -> String {
-        ["Tiếng Việt", "Việt Nam", "hoà", "thuý", "hòa", "thúy", " â", " ư", "tư"]
+        ["Tiếng Việt", "Việt Nam", "việt", "hoà", "thuý", "hòa", "thúy", " â", " ư", "tư"]
             .reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
     }
 
