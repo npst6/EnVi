@@ -2,6 +2,13 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.59](https://github.com/npst6/EnVi/releases/tag/v1.0.59) — 2026-12-27
+
+- Phát hành EnVi v1.0.59 (Cài đặt v5 Apple/Raycast 3 hệ, Smart Transient Clipboard Remote, Gõ tắt động {date}/{time}, từ điển rời envi.dict 182k từ và PKGBUILD/Winget) (`2aa6181`)
+- Bổ sung Gõ tắt động {date}/{time}/{datetime} đồng bộ 3 hệ và tự nạp từ điển mở rộng envi.dict trên macOS (#87) (`04ffda5`)
+- Tự động đóng gói từ điển mở rộng envi.dict (182k từ, 284 KB) vào Release kèm Arch PKGBUILD và Winget manifest (#86) (`b7f06f0`)
+- Hỗ trợ Smart Transient Clipboard cho chế độ Gõ trực tiếp trong Remote Desktop (macOS & Windows) (#85) (`c4003c4`)
+
 ## [v1.0.58](https://github.com/npst6/EnVi/releases/tag/v1.0.58) — 2026-12-27
 
 - Phát hành EnVi v1.0.58 (Cài đặt v5 Apple/Raycast đồng bộ 3 hệ, mượt 120fps macOS, lazy-load Linux, ghim SHA release.yml, stress-fuzz 31k ca) (`40e63c2`)
@@ -130,18 +137,3 @@
 - Thêm bộ test Swift EnViConfigTests, đo phủ ibus-engine-ev và bật llvm-cov trên runner Windows CI (`f133b74`)
 - Đổi '6'|'7'|'8'|'9' thành '6'..='9' trong rush.rs đạt Clippy Rust 1.101 trên CI (`b1e42ca`)
 - Đẩy độ phủ kiểm thử toàn workspace Rust lên 93%+ (core-ime >= 96%, ime-protocol ~98%) (`a9496a0`)
-
-## [v1.0.39](https://github.com/npst6/EnVi/releases/tag/v1.0.39) — 2026-12-26
-
-- Sửa cú pháp đóng ngoặc Inno Setup EnVi.iss cho mục tự khởi động Windows và tăng hạn chờ release.py (`3c2073d`)
-- Đồng bộ giao diện 3 HĐH, sửa dấu giữa từ, kiểm chữ ký Ed25519 bộ cài và vá toàn bộ kiểm toán Tầng 4 (v1.0.39) (`2d21aab`)
-- Sửa triệt để toàn bộ nhược điểm kiểm toán Tầng 4 trên Bộ lõi, macOS, Windows, Linux, Bộ cài, Web và CI (`1f08870`)
-- Thêm sửa dấu giữa từ trên Windows/Linux (bỏ ô mật khẩu) và bộ tự đối chiếu chữ trong RAM (`d9a6099`)
-- Hoàn tất toàn bộ mục kiểm toán phản biện 3 HĐH, lõi gõ, Web và kiểm chữ ký Ed25519 bộ cài (`a774cc0`)
-- Cập nhật kích thước 776x520 cho script chụp ảnh Cài đặt Windows trên CI (`55b0e23`)
-- Đồng bộ và tối ưu giao diện Cài đặt cả 3 HĐH (Mac, Windows, Linux): 776x520 gọn gàng và thẻ trắng chuẩn Apple (`6351c91`)
-- Dọn sạch cảnh báo IDE: chú thích import-not-found cho GTK/IBus Linux và xóa CSS trùng/biến sai trong docs/index.html (`ec2c614`)
-- Sửa lỗi sâu đa nền tảng, cách ly luồng bắt phím, mã hóa Linux và chuẩn hóa cấu trúc (v1.0.38) (`74ae82f`)
-- Tầng 3 macOS & Linux: map KeypadEnter, đặt AX timeout cho focused, vá RemoteTab/CapsLock/GTK/Homebrew và lưu bài học (`26b2877`)
-- Tầng 3 Bộ lõi & Từ điển: loại 10 âm tiết sai chính tả, bảo vệ camelCase/ALL-CAPS, vá macro/ngiax/yến và HeldKey tràn 49,7 ngày (`e99cb1e`)
-- Tầng 3 Windows: vá tràn INPUT gây dính Shift, tính lại commit_mode sau ô mật khẩu, chống đua UIA và vá menu khay (`c0dd8e3`)
