@@ -91,7 +91,10 @@ struct SettingsRoot: View {
                                 .background(
                                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                                         .fill(selected ? tabPillFill : Color.clear)
-                                        .shadow(color: selected ? .black.opacity(colorScheme == .dark ? 0.28 : 0.12) : .clear, radius: 1.5, y: 1)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(selected ? Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08) : Color.clear, lineWidth: 0.5)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -107,7 +110,7 @@ struct SettingsRoot: View {
             .padding(.horizontal, 16)
             .padding(.top, 9)
             .padding(.bottom, 9)
-            .background(.bar)
+            .background(Color(nsColor: .windowBackgroundColor))
             Divider()
             Group {
                 switch model.page ?? .typing {
@@ -139,7 +142,6 @@ private struct SymbolTile: View {
                 RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                     .strokeBorder(.white.opacity(0.24), lineWidth: 0.5)
             )
-            .shadow(color: color.opacity(0.22), radius: 2, y: 1)
             .accessibilityHidden(true)
     }
 }
@@ -184,11 +186,10 @@ private struct CompactCard<Content: View>: View {
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(colorScheme == .dark ? Color(white: 0.16) : Color.white)
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.05), radius: 3, y: 1)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.06), lineWidth: 0.5)
+                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08), lineWidth: 0.5)
             )
         }
     }
@@ -254,11 +255,10 @@ private struct TypingPage: View {
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(colorScheme == .dark ? Color(white: 0.16) : Color.white)
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.05), radius: 3, y: 1)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.06), lineWidth: 0.5)
+                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08), lineWidth: 0.5)
             )
 
             // Bố cục 2 cột đối xứng 0 cần cuộn (khớp Windows & Linux).
@@ -456,6 +456,7 @@ private struct ShortcutsPage: View {
 
 private struct AppsPage: View {
     @ObservedObject var model: SettingsModel
+    @State private var openApps: [String] = []
 
     var body: some View {
         Form {
@@ -486,13 +487,56 @@ private struct AppsPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .onAppear(perform: refreshOpenApps)
     }
 
-    /// App đang mở mà chưa có trong danh sách.
     private var candidates: [String] {
+        let excluded = Set(model.state.bypassApps)
+        return openApps.filter { !excluded.contains($0) }
+    }
+
+    /// Quét danh sách app đang mở một lần khi mở tab (không lặp trong `body` mỗi lần bấm nút).
+    private func refreshOpenApps() {
         let open = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
-        let ids = Set(open.compactMap(\.bundleIdentifier)).subtracting(model.state.bypassApps)
-        return ids.sorted { AppLabel.name($0).localizedCaseInsensitiveCompare(AppLabel.name($1)) == .orderedAscending }
+        let ids = Array(Set(open.compactMap(\.bundleIdentifier)))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let sorted = ids.sorted {
+                AppLabelCache.name($0).localizedCaseInsensitiveCompare(AppLabelCache.name($1)) == .orderedAscending
+            }
+            DispatchQueue.main.async { openApps = sorted }
+        }
+    }
+}
+
+/// Cache tên & biểu tượng app theo `bundleIdentifier` để không gọi LaunchServices / đọc `.icns` lặp trên luồng chính.
+private enum AppLabelCache {
+    private static let lock = NSLock()
+    private static var names: [String: String] = [:]
+    private static var icons: [String: NSImage] = [:]
+
+    static func name(_ id: String) -> String {
+        lock.lock()
+        if let hit = names[id] { lock.unlock(); return hit }
+        lock.unlock()
+        let path = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path
+        let resolved = path.map(FileManager.default.displayName(atPath:)) ?? id
+        lock.lock()
+        names[id] = resolved
+        lock.unlock()
+        return resolved
+    }
+
+    static func icon(_ id: String) -> NSImage {
+        lock.lock()
+        if let hit = icons[id] { lock.unlock(); return hit }
+        lock.unlock()
+        let path = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path
+        let image = path.map(NSWorkspace.shared.icon(forFile:)) ?? NSWorkspace.shared.icon(for: .applicationBundle)
+        image.size = NSSize(width: 20, height: 20)
+        lock.lock()
+        icons[id] = image
+        lock.unlock()
+        return image
     }
 }
 
@@ -500,21 +544,12 @@ private struct AppsPage: View {
 private struct AppLabel: View {
     let id: String
 
-    static func path(_ id: String) -> String? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path }
-    static func name(_ id: String) -> String { path(id).map(FileManager.default.displayName(atPath:)) ?? id }
-
     var body: some View {
         Label {
-            Text(Self.name(id))
+            Text(AppLabelCache.name(id))
         } icon: {
-            Image(nsImage: icon)
+            Image(nsImage: AppLabelCache.icon(id))
         }
-    }
-
-    private var icon: NSImage {
-        let image = Self.path(id).map(NSWorkspace.shared.icon(forFile:)) ?? NSWorkspace.shared.icon(for: .applicationBundle)
-        image.size = NSSize(width: 20, height: 20)
-        return image
     }
 }
 

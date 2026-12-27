@@ -65,7 +65,11 @@ final class SettingsModel: ObservableObject {
         didSet {
             guard state != oldValue, !isSyncing else { return }
             if state.appearanceMode != oldValue.appearanceMode { EnViL10n.applyAppearance(state.appearanceMode) }
-            onApply(state)
+            let next = state
+            // Nhường nhịp vẽ hiện tại để công tắc trượt mượt 60/120fps rồi mới đẩy FFI + lưu cấu hình.
+            DispatchQueue.main.async { [weak self] in
+                self?.onApply(next)
+            }
         }
     }
     @Published var page: SettingsPage? = .typing
