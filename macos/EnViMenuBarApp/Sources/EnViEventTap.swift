@@ -503,7 +503,20 @@ extension EnViMenuBarAppDelegate {
             }
             let text = res.text_utf8.map { String(cString: $0) } ?? ""
             let clearing = suggestionNeedsClearing()
-            injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: text, isLowPower: snap.isLowPower, clearingSuggestion: clearing)
+            let useRemoteClipboard = snap.remoteMode == 1
+                && (snap.isRemoteBrowser || snap.isNativeRemote)
+                && text.unicodeScalars.contains { $0.value > 0x7F }
+            if useRemoteClipboard {
+                // Gửi Backspace ngay trong tap (0 usleep), còn dán Clipboard tạm chạy bất đồng bộ trên Main Thread.
+                if res.backspaces > 0 {
+                    injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: "", isLowPower: snap.isLowPower, clearingSuggestion: clearing)
+                }
+                DispatchQueue.main.async { [weak self] in
+                    self?.commitRemoteTextViaTransientClipboard(text)
+                }
+            } else {
+                injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: text, isLowPower: snap.isLowPower, clearingSuggestion: clearing)
+            }
             // Enter / Tab không nằm trong chữ chèn lại: nuốt đi thì tin nhắn không gửi (24/12).
             // Chữ đã vào hàng bằng tapPostEvent nên phím thật đến sau, đúng thứ tự.
             let code = event.getIntegerValueField(.keyboardEventKeycode)
@@ -679,6 +692,49 @@ extension EnViMenuBarAppDelegate {
                     item.keyboardSetUnicodeString(stringLength: units.count, unicodeString: &units)
                 }
                 item.tapPostEvent(proxy)
+            }
+        }
+    }
+
+    /// Dán từ có dấu sang cửa sổ Remote Desktop (Chrome Remote Desktop / RustDesk / AnyDesk / TeamViewer)
+    /// khi máy bị điều khiển không có bộ gõ và người dùng bật chế độ `Gõ trực tiếp`:
+    /// lưu tạm Clipboard gốc, gắn cờ ẩn khỏi lịch sử (`TransientType`), gửi Ctrl+V, rồi khôi phục Clipboard gốc.
+    func commitRemoteTextViaTransientClipboard(_ text: String) {
+        let pb = NSPasteboard.general
+        if remoteClipBackup == nil {
+            remoteClipBackup = pb.string(forType: .string)
+        }
+        remoteClipGen &+= 1
+        let gen = remoteClipGen
+        pb.clearContents()
+        pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+        pb.setString(text, forType: .string)
+        remoteClipExpectedChange = pb.changeCount
+
+        let src = self.eventSource ?? CGEventSource(stateID: .privateState)
+        // Gửi Control+V (kVK_ANSI_V = 0x09) để dán vào máy Windows/Linux đang bị điều khiển.
+        let pasteDelay: TimeInterval = 0.025
+        DispatchQueue.main.asyncAfter(deadline: .now() + pasteDelay) {
+            if let down = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: true),
+               let up = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: false) {
+                down.flags = .maskControl
+                up.flags = .maskControl
+                down.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+                up.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+                down.post(tap: .cgAnnotatedSessionEventTap)
+                up.post(tap: .cgAnnotatedSessionEventTap)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+            guard let self = self, self.remoteClipGen == gen else { return }
+            let backup = self.remoteClipBackup
+            self.remoteClipBackup = nil
+            // Chỉ khôi phục nếu người dùng chưa tự Copy nội dung mới trong lúc chờ.
+            guard NSPasteboard.general.changeCount == self.remoteClipExpectedChange else { return }
+            NSPasteboard.general.clearContents()
+            if let backup {
+                NSPasteboard.general.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+                NSPasteboard.general.setString(backup, forType: .string)
             }
         }
     }

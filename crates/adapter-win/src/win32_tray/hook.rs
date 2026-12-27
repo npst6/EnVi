@@ -481,7 +481,17 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                         field,
                         st.fix_autocomplete,
                     );
-                    match send_backspaces_and_unicode(fg, backspaces, &text, fix_ac) {
+                    let is_remote_direct = (st.last_fg_remote
+                        || crate::is_remote_win_process(&st.last_proc_name))
+                        && st.current_cfg.remote_policy
+                            == ime_protocol::RemoteCommitPolicy::LocalSafeCommit
+                        && !text.is_ascii();
+                    let send_res = if is_remote_direct {
+                        send_remote_transient_clipboard(fg, backspaces, &text)
+                    } else {
+                        send_backspaces_and_unicode(fg, backspaces, &text, fix_ac)
+                    };
+                    match send_res {
                         Ok(()) => {
                             if fix_ac {
                                 crate::win32_focus::clear_web_selection(fg as usize);
@@ -503,7 +513,17 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                 }
                 WinDirective::SafeCommitUnicode { text, .. }
                 | WinDirective::TsfCommitComposition { text, .. } => {
-                    match send_backspaces_and_unicode(fg, 0, &text, false) {
+                    let is_remote_direct = (st.last_fg_remote
+                        || crate::is_remote_win_process(&st.last_proc_name))
+                        && st.current_cfg.remote_policy
+                            == ime_protocol::RemoteCommitPolicy::LocalSafeCommit
+                        && !text.is_ascii();
+                    let send_res = if is_remote_direct {
+                        send_remote_transient_clipboard(fg, 0, &text)
+                    } else {
+                        send_backspaces_and_unicode(fg, 0, &text, false)
+                    };
+                    match send_res {
                         Ok(()) => {
                             if kb.vk_code == u32::from(VK_RETURN)
                                 || kb.vk_code == u32::from(VK_TAB)

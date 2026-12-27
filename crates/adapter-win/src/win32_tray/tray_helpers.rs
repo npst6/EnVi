@@ -595,6 +595,137 @@ fn quit_rivals() -> Vec<String> {
     quit
 }
 
+/// Đẩy từ có dấu sang cửa sổ Remote Desktop (Chrome Remote Desktop / RustDesk / AnyDesk / TeamViewer)
+/// khi máy bị điều khiển không có bộ gõ và người dùng chọn `Gõ trực tiếp`:
+/// gửi Backspace ngay trên hook (0ms), rồi ghi Clipboard ẩn khỏi Win+V + gửi Ctrl+V + khôi phục Clipboard cũ ở luồng nền.
+fn send_remote_transient_clipboard(
+    fg: *mut c_void,
+    backspaces: usize,
+    text: &str,
+) -> Result<(), u32> {
+    if backspaces > 0 {
+        send_backspaces_and_unicode(fg, backspaces, "", false)?;
+    }
+    let payload = text.to_owned();
+    let _ = std::thread::Builder::new()
+        .name("envi-remote-clip".to_owned())
+        .spawn(move || {
+            static CLIP_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+            let Ok(_guard) = CLIP_LOCK.lock() else {
+                return;
+            };
+            // SAFETY: Vòng đời OpenClipboard/CloseClipboard chuẩn Win32, kiểm tra con trỏ khác null.
+            let prev_text = unsafe {
+                if OpenClipboard(ptr::null_mut()) == 0 {
+                    return;
+                }
+                let mut saved: Option<String> = None;
+                let h_data = GetClipboardData(CF_UNICODETEXT);
+                if !h_data.is_null() {
+                    let bytes = GlobalSize(h_data);
+                    let max_u16 = (bytes / size_of::<u16>()).min(200_000);
+                    let p = GlobalLock(h_data).cast::<u16>();
+                    if !p.is_null() {
+                        let mut len = 0usize;
+                        while len < max_u16 && *p.add(len) != 0 {
+                            len += 1;
+                        }
+                        saved = Some(String::from_utf16_lossy(std::slice::from_raw_parts(p, len)));
+                        let _ = GlobalUnlock(h_data);
+                    }
+                }
+                let _ = write_transient_unicode_clipboard(&payload);
+                let _ = CloseClipboard();
+                saved
+            };
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            send_ctrl_v_paste();
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            if let Some(old) = prev_text {
+                // SAFETY: Khôi phục Clipboard gốc sau khi dán xong.
+                unsafe {
+                    if OpenClipboard(ptr::null_mut()) != 0 {
+                        let _ = write_transient_unicode_clipboard(&old);
+                        let _ = CloseClipboard();
+                    }
+                }
+            }
+        });
+    Ok(())
+}
+
+/// Ghi chuỗi UTF-16 vào Clipboard đang mở và tắt lưu vào lịch sử Win+V / Cloud Clipboard.
+/// SAFETY: Chỉ gọi giữa `OpenClipboard` thành công và `CloseClipboard`.
+unsafe fn write_transient_unicode_clipboard(text: &str) -> bool {
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let h_mem = GlobalAlloc(GMEM_MOVEABLE, wide.len() * size_of::<u16>());
+    if h_mem.is_null() {
+        return false;
+    }
+    let dst = GlobalLock(h_mem).cast::<u16>();
+    if dst.is_null() {
+        let _ = GlobalFree(h_mem);
+        return false;
+    }
+    ptr::copy_nonoverlapping(wide.as_ptr(), dst, wide.len());
+    let _ = GlobalUnlock(h_mem);
+    let _ = EmptyClipboard();
+    if SetClipboardData(CF_UNICODETEXT, h_mem).is_null() {
+        let _ = GlobalFree(h_mem);
+        return false;
+    }
+    for fmt_name in ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
+        let w_fmt = to_wide_null(fmt_name);
+        let fmt_id = RegisterClipboardFormatW(w_fmt.as_ptr());
+        if fmt_id != 0 {
+            let h_flag = GlobalAlloc(GMEM_MOVEABLE, 4);
+            if !h_flag.is_null() {
+                let p = GlobalLock(h_flag).cast::<u32>();
+                if !p.is_null() {
+                    *p = 0;
+                    let _ = GlobalUnlock(h_flag);
+                    if SetClipboardData(fmt_id, h_flag).is_null() {
+                        let _ = GlobalFree(h_flag);
+                    }
+                } else {
+                    let _ = GlobalFree(h_flag);
+                }
+            }
+        }
+    }
+    true
+}
+
+fn send_ctrl_v_paste() {
+    let tag = synthetic_tag();
+    let make = |vk: u16, up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        u: INPUT_UNION {
+            ki: KEYBDINPUT {
+                w_vk: vk,
+                w_scan: 0,
+                dw_flags: if up { KEYEVENTF_KEYUP } else { 0 },
+                time: 0,
+                dw_extra_info: tag,
+            },
+        },
+    };
+    let inputs = [
+        make(VK_CONTROL as u16, false),
+        make(0x56, false),
+        make(0x56, true),
+        make(VK_CONTROL as u16, true),
+    ];
+    // SAFETY: Mảng `inputs` hợp lệ và có độ dài đúng 4 phần tử.
+    unsafe {
+        let _ = SendInput(
+            inputs.len() as u32,
+            inputs.as_ptr(),
+            size_of::<INPUT>() as i32,
+        );
+    }
+}
+
 fn spawn_rival_watch() {
     const WINDOW: std::time::Duration = std::time::Duration::from_secs(600);
     let _ = std::thread::Builder::new()
