@@ -2,6 +2,12 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.62](https://github.com/npst6/EnVi/releases/tag/v1.0.62) — 2026-12-27
+
+- Phát hành EnVi v1.0.62: menu gọn, tự nhường game VN, fix 5 lỗi tầng sâu, nhúng envi.dict 182k từ & ARM64 (`7e9a6ab`)
+- Hồ sơ tương thích game & app VN, Scoop manifest, SLSA Attestation và README v5 (#91) (`bb17672`)
+- Dọn gọn menu khay hệ thống Windows và thanh menu macOS: bỏ các nút chuyển mã & đổi chữ ít dùng (#90) (`a77d881`)
+
 ## [v1.0.61](https://github.com/npst6/EnVi/releases/tag/v1.0.61) — 2026-12-27
 
 - Phát hành EnVi v1.0.61: cập nhật tàng hình 100% trên Windows (0 nháy bảng, 0 Inno Setup) (`507c673`)
@@ -113,9 +119,6 @@
 
 - Hỗ trợ phát hành 1-click Windows và xoay khóa ký cập nhật Ed25519 (v1.0.43) (`19788c5`)
 - chore(release): hỗ trợ phát hành 1-click trên Windows và tự chờ CI ký đủ 3 hệ (`51d525a`)
-
-## [v1.0.42](https://github.com/npst6/EnVi/releases/tag/v1.0.42) — 2026-12-26
-
 - Đóng gói all-in-one, chống lag Windows, im lặng 3 hệ, sửa gợi ý web và Linux IBus (v1.0.42) (`b66581d`)
 - fix(win): không chặn đồng bộ Clipboard ngược sang máy điều khiển và thoát sớm Win+* (#59) (`d811d64`)
 - feat(linux,ci): đồng bộ Phím chuyển Cài đặt Linux & gộp đo phủ E2E Windows CI (#58) (`3009cdd`)
@@ -126,5 +129,3 @@
 - docs: ghi các lỗi gõ trên web còn mở vào bảng việc (#52) (`a412525`)
 - Sửa tự cập nhật bản portable Windows, mất chữ khi sửa dấu, ô gợi ý tự điền trên web và chữ đôi tiếng Anh (v1.0.41) (`42103e2`)
 - Sửa tự cập nhật bản portable và mất chữ trên IBus; thêm bài gõ thật trên Linux (#50) (`67caeeb`)
-- fix(mac): ô gợi ý tự điền trong trang web không còn ra 'dđã', 'nguười' (#51) (`e8611fd`)
-- fix(core): không nuốt chữ đôi trong "pass.", "offline", "offshore", "affront" (#49) (`a3df857`)
