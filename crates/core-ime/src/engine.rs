@@ -320,30 +320,33 @@ impl EnViEngine {
             return ImeAction::NoOp;
         }
 
-        // 2. Luôn ghi chẩn đoán đã che ký tự (không bao giờ lưu chữ thật người dùng gõ).
+        // 2. Luôn ghi chẩn đoán đã che ký tự; tuyệt đối bỏ qua ô mật khẩu và xóa mã phím vật lý
+        // để tệp `envi-diagnostics.json` không bao giờ tái tạo được nội dung người dùng đã gõ.
         let lag_exceeded = event.rtt_ms > self.config.max_lag_ms;
-        let epoch_mismatch = self.state_epoch != 0
-            && (event.epoch.focus_epoch != self.state_epoch
-                || focus.focus_epoch != self.state_epoch);
+        if !focus.is_secure_input {
+            let epoch_mismatch = self.state_epoch != 0
+                && (event.epoch.focus_epoch != self.state_epoch
+                    || focus.focus_epoch != self.state_epoch);
 
-        self.diagnostics.push(
-            DiagnosticEntry {
-                epoch: event.epoch,
-                scan_code: event.scan_code,
-                virtual_key: event.virtual_key,
-                commit_mode: focus.commit_mode,
-                rtt_ms: event.rtt_ms,
-                conflict: if epoch_mismatch {
-                    ConflictSignal::EpochDrift
-                } else if lag_exceeded {
-                    ConflictSignal::HighLatencyMs(event.rtt_ms)
-                } else {
-                    ConflictSignal::None
+            self.diagnostics.push(
+                DiagnosticEntry {
+                    epoch: event.epoch,
+                    scan_code: 0,
+                    virtual_key: 0,
+                    commit_mode: focus.commit_mode,
+                    rtt_ms: event.rtt_ms,
+                    conflict: if epoch_mismatch {
+                        ConflictSignal::EpochDrift
+                    } else if lag_exceeded {
+                        ConflictSignal::HighLatencyMs(event.rtt_ms)
+                    } else {
+                        ConflictSignal::None
+                    },
+                    redacted_key: '*',
                 },
-                redacted_key: '*',
-            },
-            true,
-        );
+                true,
+            );
+        }
 
         // 3. Instant hotkeys (always honored regardless of lag/bypass).
         match event.key {
@@ -561,7 +564,12 @@ impl EnViEngine {
         self.raw_ascii.push(ch);
 
         if self.reverted_raw {
-            if !self.try_apply_double_o_vietnamese_tone(ch) {
+            if ch == '.'
+                && self.raw_ascii.eq_ignore_ascii_case("www.")
+                && self.rendered.eq_ignore_ascii_case("ww")
+            {
+                self.rendered = self.raw_ascii.clone();
+            } else if !self.try_apply_double_o_vietnamese_tone(ch) {
                 self.rendered.push(ch);
             }
         } else {
@@ -612,6 +620,7 @@ impl EnViEngine {
                 // `quick_double` (`banne` vs `bange`) thì phải khôi phục về `raw_ascii` gốc (`banner`).
                 if self.rendered.is_ascii()
                     && self.raw_ascii.len() > self.rendered.len()
+                    && !self.rendered.contains('.')
                     && !crate::en_dict_generated::is_common_english_exception(&self.raw_ascii)
                 {
                     self.raw_ascii = self.rendered.clone();
