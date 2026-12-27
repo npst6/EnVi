@@ -187,6 +187,21 @@ class EnViInputMethodService : InputMethodService() {
         syncFieldBypass()
     }
 
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (candidatesStart != -1 && (newSelStart < candidatesStart || newSelEnd > candidatesEnd)) {
+            currentInputConnection?.finishComposingText()
+            syncFieldBypass()
+        }
+    }
+
     private fun onKeyLabelClicked(label: String) {
         when (label) {
             "⇧" -> {
@@ -224,7 +239,7 @@ class EnViInputMethodService : InputMethodService() {
             1 -> {
                 ic.finishComposingText()
                 when (keyKind) {
-                    1 -> ic.deleteSurroundingText(1, 0)
+                    1 -> sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_DEL)
                     2 -> ic.commitText(" ", 1)
                     3 -> if (!sendDefaultEditorAction(true)) ic.commitText("\n", 1)
                     else -> if (codePoint > 0) ic.commitText(String(Character.toChars(codePoint)), 1)
