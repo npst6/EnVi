@@ -447,3 +447,20 @@ fn app_icon_picks_a_sharp_enough_image_and_survives_damage() {
         assert!(super::ico::best_image(&ico[..cut], 32).is_none(), "{cut}");
     }
 }
+
+#[test]
+fn all_pages_fit_across_common_windows_dpi_scales() {
+    each_layout(|name, _view, _lang, out| {
+        for dpi_scale in [1.0_f32, 1.25, 1.5, 1.75, 2.0] {
+            let phys_w = (layout::WINDOW_W * dpi_scale).round();
+            for item in &out.widgets {
+                let right = (item.rect.right() * dpi_scale).round();
+                assert!(
+                    item.rect.x >= 0.0 && right <= phys_w + 1.0,
+                    "tràn lề phải tại DPI {}% ({name}): right={right} > {phys_w}",
+                    (dpi_scale * 100.0) as u32
+                );
+            }
+        }
+    });
+}

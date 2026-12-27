@@ -122,7 +122,7 @@ impl Default for LayoutConfig {
             method: InputMethod::Telex,
             tone_placement: TonePlacement::Modern,
             output_charset: OutputCharset::Unicode,
-            max_backspaces_cap: 16,
+            max_backspaces_cap: 32,
             smart_restore: true,
             auto_correct: true,
             max_dict_bytes: 512 * 1024, // Trần mặc định 512 KiB an toàn cho Keyboard Extension trên iOS
