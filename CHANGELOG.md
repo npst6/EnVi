@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.67](https://github.com/npst6/EnVi/releases/tag/v1.0.67) — 2026-12-27
+
+- Phát hành EnVi v1.0.67 (cắt RAM Working Set Windows và ưu tiên nạp envi.dict mới nhất) (`bb21f7a`)
+- Tối ưu RAM Windows (Working Set trim + 128KB stack) và ưu tiên nạp envi.dict mới (#96) (`b741043`)
+
 ## [v1.0.66](https://github.com/npst6/EnVi/releases/tag/v1.0.66) — 2026-12-27
 
 - Phát hành EnVi v1.0.66: chuyển mã RTF giữ định dạng Word/Excel (Win+Mac), Portable USB, mở rộng envi.dict & hỗ trợ Mac Intel/Apple Silicon (`2133b68`)
@@ -113,9 +118,6 @@
 
 - Thay menu chuột phải Windows bằng Bảng điều khiển nhanh Windows 11 và cài đặt 0-click 3 HĐH (v1.0.48) (`affaaa4`)
 - Sửa lệch khóa install-windows.ps1 và tự động hóa cài đặt 0-click trên cả 3 HĐH (`2cd9d97`)
-
-## [v1.0.47](https://github.com/npst6/EnVi/releases/tag/v1.0.47) — 2026-12-26
-
 - Sửa CurPageChanged chỉ tự bấm Install khi mở tay (giữ exit 0 cho /VERYSILENT) (v1.0.47) (`397a06d`)
 - Sửa lỗi EnVi-Setup.exe bị che nút Cài đặt và tự bấm Install 1-click (v1.0.46) (`aa6ed30`)
 - Sửa lỗi EnVi-Setup.exe bị OuterNotebook che khuất nút Cài đặt và tự bấm Install 1-click (`f3ba9fb`)
@@ -126,5 +128,3 @@
 - Bổ sung Android JNI + Manifest, mô-đun C++ fcitx5 và tách gọn tệp nguồn vượt trần 800 dòng (#62) (`e534c54`)
 - Bổ sung ARM64, khung ký OS, chế độ macOS IMK, cầu nối Linux fcitx5 và kiểm biên dịch Android (#61) (`c142b25`)
 - Hỗ trợ phát hành 1-click Windows và xoay khóa ký cập nhật Ed25519 (v1.0.43) (`19788c5`)
-- chore(release): hỗ trợ phát hành 1-click trên Windows và tự chờ CI ký đủ 3 hệ (`51d525a`)
-- Đóng gói all-in-one, chống lag Windows, im lặng 3 hệ, sửa gợi ý web và Linux IBus (v1.0.42) (`b66581d`)
