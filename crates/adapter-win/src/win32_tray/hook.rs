@@ -259,10 +259,11 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                 }
                 st.last_fg_is_browser = is_browser_process(&proc_name);
                 crate::win32_focus::watch_page(st.last_fg_is_browser);
-                st.last_fg_bypassed = st
-                    .bypass_apps
-                    .iter()
-                    .any(|b| b.eq_ignore_ascii_case(&proc_name));
+                st.last_fg_bypassed = envi_runtime::is_auto_bypass_game(&proc_name)
+                    || st
+                        .bypass_apps
+                        .iter()
+                        .any(|b| b.eq_ignore_ascii_case(&proc_name));
                 st.last_proc_name = proc_name;
                 st.last_fg_title.clear();
             }

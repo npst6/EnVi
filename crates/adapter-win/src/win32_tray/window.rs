@@ -135,10 +135,11 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                             // Force focus re-evaluation so new bypass / remote-host lists apply
                             // on the very next keystroke in the current window.
                             st.last_fg_hwnd = 0;
-                            st.last_fg_bypassed = st
-                                .bypass_apps
-                                .iter()
-                                .any(|b| b.eq_ignore_ascii_case(&st.last_proc_name));
+                            st.last_fg_bypassed = envi_runtime::is_auto_bypass_game(&st.last_proc_name)
+                                || st
+                                    .bypass_apps
+                                    .iter()
+                                    .any(|b| b.eq_ignore_ascii_case(&st.last_proc_name));
                             st.session.set_config(loaded.cfg);
                             st.session
                                 .engine_mut()

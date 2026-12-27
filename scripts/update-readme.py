@@ -168,7 +168,7 @@ def generate_readme() -> str:
 <div align="center">
 <table>
   <tr>
-    <th>Giao diện Sáng (Cài đặt gọn 584 × 468)</th>
+    <th>Giao diện Sáng (Cài đặt v5 · 728 × 500)</th>
     <th>Giao diện Tối (Tự đổi theo hệ điều hành)</th>
   </tr>
   <tr>
@@ -197,8 +197,8 @@ def generate_readme() -> str:
 - **Gõ nhanh & biểu cảm khi chat**: giữ nguyên dấu khi kéo dài chữ cảm xúc (`đẹpppp`, `ngonnnn`), tự đổi móc thông minh `ông`/`ôc` + `w` → `ưng`/`ưc` (`công`+`w`→`cưng`), gõ nhanh phụ âm, viết hoa đầu câu, gõ tắt (Macro) cả khi ở tiếng Anh.
 - **Hoàn tác 1 chạm & Đa bảng mã**: tùy chọn bấm **`ESC`** trả từ đang gõ về phím gốc ASCII; chọn trực tiếp bảng mã **Unicode**, **TCVN3 (ABC)**, **VNI Windows** và chuyển mã nhanh Clipboard.
 - **Điều khiển từ xa 2 chiều không đụng phím**: tự nhận diện và nhường sạch (`PassThrough`) trên **Chrome Remote Desktop, RustDesk, AnyDesk, TeamViewer, RDP, noVNC, Parsec** — không cản `Ctrl+C/V` hay `Cmd+C/V`.
-- **Riêng tư & Bảo mật tuyệt đối**: **100% Offline** (0 telemetry), tự tắt ở ô mật khẩu trên mọi hệ điều hành, mã hóa cấu hình riêng tư (DPAPI/AES-GCM), mọi bản cập nhật đều xác thực chữ ký **Ed25519**.
-- **Giao diện đồng bộ 3 hệ điều hành**: Cài đặt v2 gọn **584 × 468** với 5 Tab ngang, tự đổi Sáng/Tối theo máy, song ngữ Việt/Anh, từ điển nén gọn chỉ **60.7 KiB**.
+- **Riêng tư & Bảo mật tuyệt đối**: **100% Offline** (0 telemetry), tự tắt ở ô mật khẩu và tự nhường phím khi vào game (LoL, Valorant, CS2, Genshin…), mã hóa cấu hình riêng tư (DPAPI/AES-GCM), mọi bản cập nhật xác thực chữ ký **Ed25519** + **GitHub Build Provenance (SLSA)**, Windows tự cập nhật tàng hình bằng `.zip` (0 nháy bảng).
+- **Giao diện đồng bộ 3 hệ điều hành**: Cài đặt v5 kiểu Apple System Settings (**728 × 500**) thanh bên trái cố định, Sáng/Tối tự động, song ngữ Việt/Anh, từ điển rời `envi.dict` (**182.193 từ Anh + 3.327 cặp Việt**, chỉ **284 KB**).
 
 ---
 
