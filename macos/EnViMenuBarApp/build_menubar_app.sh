@@ -39,6 +39,7 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
         -sdk "$SDK_PATH" \
         -import-objc-header "$ROOT_DIR/crates/adapter-mac/include/envi_mac.h" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/PreferencesWindow.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SettingsComponents.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SettingsPages.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SuggestionField.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/CaretContext.swift" \
@@ -49,6 +50,7 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViConfig.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViEventTap.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViKeyInjector.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViMenuBarMain.swift" \
         "$LIB_ARM64" \
@@ -60,6 +62,7 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
         -sdk "$SDK_PATH" \
         -import-objc-header "$ROOT_DIR/crates/adapter-mac/include/envi_mac.h" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/PreferencesWindow.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SettingsComponents.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SettingsPages.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SuggestionField.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/CaretContext.swift" \
@@ -70,6 +73,7 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViConfig.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViEventTap.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViKeyInjector.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViMenuBarMain.swift" \
         "$LIB_X64" \
@@ -86,6 +90,7 @@ else
         -sdk "$SDK_PATH" \
         -import-objc-header "$ROOT_DIR/crates/adapter-mac/include/envi_mac.h" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/PreferencesWindow.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SettingsComponents.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SettingsPages.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SuggestionField.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/CaretContext.swift" \
@@ -96,6 +101,7 @@ else
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViConfig.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViEventTap.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViKeyInjector.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViMenuBarMain.swift" \
         "$ROOT_DIR/target/release/libadapter_mac.a" \
