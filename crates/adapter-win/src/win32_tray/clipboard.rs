@@ -16,7 +16,6 @@ fn send_remote_transient_clipboard(
     let payload = text.to_owned();
     let _ = std::thread::Builder::new()
         .name("envi-remote-clip".to_owned())
-        .stack_size(128 * 1024)
         .spawn(move || {
             static CLIP_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
             let Ok(_guard) = CLIP_LOCK.lock() else {

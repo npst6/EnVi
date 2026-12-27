@@ -427,7 +427,6 @@ fn spawn_update_checker() {
     }
     let _ = std::thread::Builder::new()
         .name("envi-update-check".to_owned())
-        .stack_size(128 * 1024)
         .spawn(|| {
             lower_background_thread_priority();
             std::thread::sleep(std::time::Duration::from_secs(3));
@@ -471,7 +470,6 @@ fn spawn_quiet_check_if_stale() {
     }
     let _ = std::thread::Builder::new()
         .name("envi-update-check-open".to_owned())
-        .stack_size(128 * 1024)
         .spawn(|| {
             check_for_update(false);
             if !pending_update_tag().is_empty()
@@ -622,7 +620,6 @@ fn tell(text: &str) {
 fn spawn_manual_check() {
     let _ = std::thread::Builder::new()
         .name("envi-update-check-now".to_owned())
-        .stack_size(128 * 1024)
         .spawn(|| check_for_update(true));
 }
 
@@ -708,7 +705,6 @@ fn start_update_install(quiet: bool) {
     }
     let _ = std::thread::Builder::new()
         .name("envi-update-install".to_owned())
-        .stack_size(128 * 1024)
         .spawn(move || {
             let notify = |text: &str| {
                 if !quiet {
