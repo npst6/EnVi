@@ -402,7 +402,8 @@ extension EnViMenuBarAppDelegate {
                 self.config.appearanceMode = st.appearanceMode
                 self.config.macros = st.macros
                 self.config.bypassApps = st.bypassApps
-                self.isBypassAppCached = st.bypassApps.contains { $0.caseInsensitiveCompare(self.activeBundleId) == .orderedSame }
+                self.isBypassAppCached = Self.isAutoBypassGameBundle(self.activeBundleId)
+                    || st.bypassApps.contains { $0.caseInsensitiveCompare(self.activeBundleId) == .orderedSame }
                 self.publishTapState()
 
                 // Chỉ quét bộ gõ khác khi người dùng bật/tắt mục này (tránh gọi CGGetEventTapList trên Main Thread mỗi cú click).

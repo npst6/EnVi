@@ -34,7 +34,7 @@ WizardStyle=modern
 WizardResizable=no
 ShowLanguageDialog=no
 DisableStartupPrompt=yes
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible arm64
 CloseApplications=no
 RestartApplications=no
 
@@ -42,8 +42,10 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\..\dist\EnVi-windows-x64\EnVi.exe"; DestDir: "{app}"; Check: Is64BitInstallMode; Flags: ignoreversion
+Source: "..\..\dist\EnVi-windows-arm64\EnVi.exe"; DestDir: "{app}"; Check: IsArm64Install; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\..\dist\EnVi-windows-x64\EnVi.exe"; DestDir: "{app}"; Check: IsX64Install; Flags: ignoreversion
 Source: "..\..\dist\EnVi-windows-x86\EnVi.exe"; DestDir: "{app}"; Check: not Is64BitInstallMode; Flags: ignoreversion
+Source: "..\..\dist\EnVi-windows-x64\envi.dict"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\..\dist\EnVi-windows-x64\LICENSE-MIT"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\dist\EnVi-windows-x64\LICENSE-APACHE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\dist\EnVi-windows-x64\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
@@ -134,6 +136,16 @@ begin
   // Trải nghiệm 0-click sau UAC khi người dùng mở tay: tự qua mọi trang trước khi cài (bỏ qua khi /VERYSILENT).
   if (not WizardSilent) and (CurPageID < wpInstalling) then
     PostMessage(WizardForm.NextButton.Handle, $00F5, 0, 0);
+end;
+
+function IsArm64Install: Boolean;
+begin
+  Result := Is64BitInstallMode and (ProcessorArchitecture = paARM64);
+end;
+
+function IsX64Install: Boolean;
+begin
+  Result := Is64BitInstallMode and (ProcessorArchitecture <> paARM64);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

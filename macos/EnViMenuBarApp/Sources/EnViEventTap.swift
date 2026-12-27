@@ -233,6 +233,9 @@ extension EnViMenuBarAppDelegate {
         let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent() + 2, 2, 0, 0) { [weak self] _ in
             guard let self = self else { return }
             self.reviveTapIfDisabled()
+            // Tiết kiệm pin MacBook: quá 60 giây không gõ phím thì không đánh thức lõi để CPU ngủ sâu.
+            let now = DispatchTime.now().uptimeNanoseconds
+            guard self.lastKeyUptimeNs > 0, now &- self.lastKeyUptimeNs <= 60_000_000_000 else { return }
             guard let h = warmHandle else { return }
             for scalar in "nguwowfi ddawngj test ".unicodeScalars {
                 let res = envi_mac_handle_key(h, scalar == " " ? 49 : 0, 0, scalar.value, 0, 0, 0)
@@ -309,6 +312,7 @@ extension EnViMenuBarAppDelegate {
         guard type == .keyDown else {
             return Unmanaged.passUnretained(event)
         }
+        lastKeyUptimeNs = DispatchTime.now().uptimeNanoseconds
         tapStateLock.lock()
         keysDelivered &+= 1
         tapStateLock.unlock()
@@ -702,7 +706,17 @@ extension EnViMenuBarAppDelegate {
     func commitRemoteTextViaTransientClipboard(_ text: String) {
         let pb = NSPasteboard.general
         if remoteClipBackup == nil {
-            remoteClipBackup = pb.string(forType: .string)
+            // Bảo toàn toàn bộ định dạng gốc (ảnh, file, RTF/HTML, chữ) thay vì chỉ chuỗi thuần.
+            let snapshot: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).compactMap { item in
+                var map: [NSPasteboard.PasteboardType: Data] = [:]
+                for t in item.types {
+                    if let d = item.data(forType: t) {
+                        map[t] = d
+                    }
+                }
+                return map.isEmpty ? nil : map
+            }
+            remoteClipBackup = snapshot
         }
         remoteClipGen &+= 1
         let gen = remoteClipGen
@@ -732,9 +746,15 @@ extension EnViMenuBarAppDelegate {
             // Chỉ khôi phục nếu người dùng chưa tự Copy nội dung mới trong lúc chờ.
             guard NSPasteboard.general.changeCount == self.remoteClipExpectedChange else { return }
             NSPasteboard.general.clearContents()
-            if let backup {
-                NSPasteboard.general.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
-                NSPasteboard.general.setString(backup, forType: .string)
+            if let backup, !backup.isEmpty {
+                let items: [NSPasteboardItem] = backup.map { dict in
+                    let it = NSPasteboardItem()
+                    for (t, d) in dict {
+                        it.setData(d, forType: t)
+                    }
+                    return it
+                }
+                NSPasteboard.general.writeObjects(items)
             }
         }
     }

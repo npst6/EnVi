@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-macos:
@@ -130,6 +132,11 @@ jobs:
           Copy-Item target/x86_64-pc-windows-msvc/release/EnVi.exe dist/EnVi-windows-x64/
           Copy-Item target/i686-pc-windows-msvc/release/EnVi.exe dist/EnVi-windows-x86/
           Copy-Item target/aarch64-pc-windows-msvc/release/EnVi.exe dist/EnVi-windows-arm64/
+          # Tạo từ điển mở rộng rời `envi.dict` (182k+ từ Anh & cặp Việt, ~284 KB) nhúng kèm mọi gói Windows.
+          python scripts/build-sidecar-dict.py --from-repo --out dist/envi.dict
+          Copy-Item dist/envi.dict dist/EnVi-windows-x64/
+          Copy-Item dist/envi.dict dist/EnVi-windows-x86/
+          Copy-Item dist/envi.dict dist/EnVi-windows-arm64/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-x64/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-x86/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-arm64/
@@ -180,10 +187,13 @@ jobs:
       - name: Stage Linux tarball & Debian .deb package
         run: |
           chmod +x packaging/linux/ibus-engine-ev packaging/linux/build_deb.sh
+          mkdir -p dist
+          python3 scripts/build-sidecar-dict.py --from-repo --out dist/envi.dict
           ./packaging/linux/build_deb.sh
           mkdir -p dist/EnVi-linux
           cp target/release/ev-ime-daemon dist/EnVi-linux/
           cp target/release/libadapter_linux.so dist/EnVi-linux/
+          cp dist/envi.dict dist/EnVi-linux/
           cp packaging/linux/ibus-engine-ev dist/EnVi-linux/
           cp -r packaging/linux/fcitx5 dist/EnVi-linux/
           cp packaging/linux/ev-settings packaging/linux/ev_settings_data.py packaging/linux/ev_settings_gtk.py packaging/linux/ev_updater.py dist/EnVi-linux/
@@ -195,7 +205,6 @@ jobs:
           cp LICENSE-MIT LICENSE-APACHE docs/legal/NOTICE dist/EnVi-linux/
           tar -czf dist/EnVi-linux-x86_64.tar.gz -C dist EnVi-linux
           cp dist/ev-ime_*.deb dist/EnVi-linux-x86_64.deb
-          python3 scripts/build-sidecar-dict.py --from-repo --out dist/envi.dict
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: EnVi-linux
@@ -282,6 +291,10 @@ jobs:
           cat release-files/SHA256SUMS.txt >> "$MSG_FILE"
           openssl pkeyutl -sign -inkey "$KEY_FILE" -rawin -in "$MSG_FILE" -out release-files/SHA256SUMS.sig
           echo "Signed release-files/SHA256SUMS.sig for ${GITHUB_REF_NAME}."
+      - name: Attest Build Provenance (SLSA / GitHub)
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: release-files/*
       - name: Create GitHub Release
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:

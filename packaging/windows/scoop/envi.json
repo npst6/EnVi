@@ -1,0 +1,45 @@
+{
+    "version": "1.0.61",
+    "description": "Bộ gõ tiếng Việt 100% offline viết bằng Rust (Telex, VNI, VIQR, siêu nhẹ dưới 1 MB, hỗ trợ WinPE)",
+    "homepage": "https://npst6.github.io/EnVi/",
+    "license": "MIT OR Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/npst6/EnVi/releases/download/v1.0.61/EnVi-windows-x64.zip",
+            "hash": "autoupdate"
+        },
+        "32bit": {
+            "url": "https://github.com/npst6/EnVi/releases/download/v1.0.61/EnVi-windows-x86.zip",
+            "hash": "autoupdate"
+        },
+        "arm64": {
+            "url": "https://github.com/npst6/EnVi/releases/download/v1.0.61/EnVi-windows-arm64.zip",
+            "hash": "autoupdate"
+        }
+    },
+    "shortcuts": [
+        [
+            "EnVi.exe",
+            "EnVi"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/npst6/EnVi"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/npst6/EnVi/releases/download/v$version/EnVi-windows-x64.zip"
+            },
+            "32bit": {
+                "url": "https://github.com/npst6/EnVi/releases/download/v$version/EnVi-windows-x86.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/npst6/EnVi/releases/download/v$version/EnVi-windows-arm64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
+        }
+    }
+}

@@ -138,7 +138,8 @@ extension EnViMenuBarAppDelegate {
         activeBundleId = bundleId
         isBrowserCached = isBrowserBundle(bundleId)
         isNativeRemoteCached = isNativeRemoteBundle(bundleId)
-        isBypassAppCached = config.bypassApps.contains { $0.caseInsensitiveCompare(bundleId) == .orderedSame }
+        isBypassAppCached = Self.isAutoBypassGameBundle(bundleId)
+            || config.bypassApps.contains { $0.caseInsensitiveCompare(bundleId) == .orderedSame }
         ctrlShiftResetGen &+= 1
         // Cửa sổ cài đặt của chính EnVi không phải nơi gõ: giữ trạng thái và nhớ app đứng trước nó.
         let isOwnWindow = bundleId == Bundle.main.bundleIdentifier
@@ -298,6 +299,20 @@ extension EnViMenuBarAppDelegate {
             tapState.focusEpoch = newEpoch
             tapStateLock.unlock()
         }
+    }
+
+    /// Tự động nhường phím (`PassThrough`) trong cửa sổ trận đấu game macOS để tránh kẹt WASD.
+    static func isAutoBypassGameBundle(_ bundleId: String) -> Bool {
+        let lower = bundleId.lowercased()
+        return [
+            "com.riotgames.league.gameclient",
+            "com.roblox.robloxplayer",
+            "com.valvesoftware.source2",
+            "com.blizzard.overwatch",
+            "com.mihoyo.genshinimpact",
+            "com.epicgames.fortnite",
+            "com.mojang.minecraft",
+        ].contains(lower)
     }
 
     func isBrowserBundle(_ bundleId: String) -> Bool {

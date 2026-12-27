@@ -12,6 +12,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use ime_protocol::LayoutConfig;
 
+mod app_compat;
+pub use app_compat::{is_auto_bypass_game, is_legacy_vn_or_cad_app};
+
 mod config_json;
 pub use config_json::{
     json_escape, load_config_with_backup, parse_config_json, parse_json_bool, parse_json_int,
