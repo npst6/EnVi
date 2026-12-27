@@ -230,6 +230,7 @@ jobs:
           mkdir -p dist/EnVi-linux
           cp target/release/ev-ime-daemon dist/EnVi-linux/
           cp target/release/libadapter_linux.so dist/EnVi-linux/
+          python3 scripts/build-sidecar-dict.py --from-repo --out dist/EnVi-linux/envi.dict
           cp packaging/linux/ibus-engine-ev dist/EnVi-linux/
           cp -r packaging/linux/fcitx5 dist/EnVi-linux/
           cp packaging/linux/ev-settings packaging/linux/ev_settings_data.py packaging/linux/ev_settings_gtk.py packaging/linux/ev_updater.py dist/EnVi-linux/
