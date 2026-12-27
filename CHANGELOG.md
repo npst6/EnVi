@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.58](https://github.com/npst6/EnVi/releases/tag/v1.0.58) — 2026-12-27
+
+- Phát hành EnVi v1.0.58 (Cài đặt v5 Apple/Raycast đồng bộ 3 hệ, mượt 120fps macOS, lazy-load Linux, ghim SHA release.yml, stress-fuzz 31k ca) (`40e63c2`)
+- Tối ưu mượt UI/UX macOS: bỏ shadow/blur nặng GPU, cache AppLabel và gỡ nghẽn Main Thread (#84) (`305283f`)
+
 ## [v1.0.57](https://github.com/npst6/EnVi/releases/tag/v1.0.57) — 2026-12-27
 
 - Phát hành EnVi v1.0.57 (Cài đặt v4 2 cột 0 cuộn đồng bộ 3 hệ, lõi gõ v3, WinPE-native, từ điển rời envi.dict và giảm 45 KB icon) (`96487aa`)
@@ -136,18 +141,7 @@
 - Cập nhật kích thước 776x520 cho script chụp ảnh Cài đặt Windows trên CI (`55b0e23`)
 - Đồng bộ và tối ưu giao diện Cài đặt cả 3 HĐH (Mac, Windows, Linux): 776x520 gọn gàng và thẻ trắng chuẩn Apple (`6351c91`)
 - Dọn sạch cảnh báo IDE: chú thích import-not-found cho GTK/IBus Linux và xóa CSS trùng/biến sai trong docs/index.html (`ec2c614`)
-
-## [v1.0.38](https://github.com/npst6/EnVi/releases/tag/v1.0.38) — 2026-12-26
-
 - Sửa lỗi sâu đa nền tảng, cách ly luồng bắt phím, mã hóa Linux và chuẩn hóa cấu trúc (v1.0.38) (`74ae82f`)
 - Tầng 3 macOS & Linux: map KeypadEnter, đặt AX timeout cho focused, vá RemoteTab/CapsLock/GTK/Homebrew và lưu bài học (`26b2877`)
 - Tầng 3 Bộ lõi & Từ điển: loại 10 âm tiết sai chính tả, bảo vệ camelCase/ALL-CAPS, vá macro/ngiax/yến và HeldKey tràn 49,7 ngày (`e99cb1e`)
 - Tầng 3 Windows: vá tràn INPUT gây dính Shift, tính lại commit_mode sau ô mật khẩu, chống đua UIA và vá menu khay (`c0dd8e3`)
-- Hướng 2B: Tách win32_tray.rs thành 5 tệp dưới 780 dòng, đưa autopilot về 0 findings (`5b6ddc1`)
-- Hướng 2A: Tách EnViMenuBarMain.swift thành 4 tệp dưới 650 dòng và xóa trần check-layout (`71985a8`)
-- Hướng 3: Khép kín CI (7 bộ Swift test, ev_updater, py_compile), bỏ ép SSE4.2 Linux, mở PR cho auto-corpus và kiểm đủ gói Linux trong sign-release (`2e6218f`)
-- Hướng 1: Cách ly luồng bắt phím Windows và macOS (0 IPC trên đường nóng), nâng DPI v2 và tách EnViConfig.swift (`eab1c94`)
-- Lưu 11 bài học mới từ đợt kiểm toán phản biện PR #16-#20 vào LESSONS.md (`a02588c`)
-- Sửa các lỗi P1 đa nền tảng: auto_to_unicode, auto_capitalize, dọn .tmp đĩa đầy, trap verify/mutate, nút copy STK và cập nhật TASKS (`9cfab26`)
-- Sửa các lỗi P0 Windows và Linux: vá UAF HFONT, GlobalSize, GdipDisposeImage, AltGr, SIGUSR1, RELOAD FocusContext và bảo vệ sealed (`a6bd062`)
-- Sửa các lỗi P0 macOS và phát hành: vá UAF handle, kiểm CFGetTypeID, đồng bộ quyền Trợ năng, UNIVERSAL=1 và hoàn nguyên install-macos (`4e62f33`)
