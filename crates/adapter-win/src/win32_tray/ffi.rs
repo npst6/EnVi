@@ -176,9 +176,20 @@ struct KEYBDINPUT {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+struct MOUSEINPUT {
+    dx: i32,
+    dy: i32,
+    mouse_data: u32,
+    dw_flags: u32,
+    time: u32,
+    dw_extra_info: usize,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 union INPUT_UNION {
     ki: KEYBDINPUT,
-    _pad: [u8; 32],
+    _mi: MOUSEINPUT,
 }
 
 #[repr(C)]
@@ -187,6 +198,12 @@ struct INPUT {
     r#type: u32,
     u: INPUT_UNION,
 }
+
+// Khóa cứng kích thước Win32 INPUT: 28 byte trên x86 (32-bit), 40 byte trên x64/ARM64 (64-bit).
+#[cfg(target_pointer_width = "32")]
+const _: () = assert!(size_of::<INPUT>() == 28);
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(size_of::<INPUT>() == 40);
 
 #[link(name = "kernel32")]
 extern "system" {

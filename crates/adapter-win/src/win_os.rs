@@ -217,6 +217,26 @@ pub fn extract_release_tag(body: &str) -> String {
     stripped[..end].trim().to_owned()
 }
 
+/// Quyết định có được phép kiểm tra cập nhật nền khi mở Cài đặt hay không.
+pub const fn should_check_update_on_open(auto_update: bool, busy: bool, elapsed_secs: u64) -> bool {
+    auto_update && !busy && elapsed_secs >= 60
+}
+
+/// Chọn thư mục giải nén `.zip` an toàn: khi đang chạy quyền quản trị, tuyệt đối không dùng `%TEMP%`
+/// (người dùng thường ghi được -> TOCTOU leo quyền) mà dùng `%ProgramFiles%\EnVi\updates`.
+pub fn select_zip_stage_root(
+    is_admin: bool,
+    program_files: Option<&std::path::Path>,
+    temp_dir: &std::path::Path,
+) -> std::path::PathBuf {
+    if is_admin {
+        if let Some(pf) = program_files {
+            return pf.join("EnVi").join("updates");
+        }
+    }
+    temp_dir.join("EnVi").join("updates")
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -264,6 +284,25 @@ mod tests {
         );
         assert_eq!(extract_release_tag(r#"{"name":"no tag"}"#), "");
         assert_eq!(extract_release_tag(r#"{"tag_name": 123}"#), "");
+    }
+
+    #[test]
+    fn settings_open_update_and_elevated_zip_stage_guards() {
+        assert!(!super::should_check_update_on_open(false, false, 120));
+        assert!(!super::should_check_update_on_open(true, true, 120));
+        assert!(!super::should_check_update_on_open(true, false, 30));
+        assert!(super::should_check_update_on_open(true, false, 60));
+
+        let pf = std::path::Path::new(r"C:\Program Files");
+        let tmp = std::path::Path::new(r"C:\Users\u\AppData\Local\Temp");
+        assert_eq!(
+            super::select_zip_stage_root(true, Some(pf), tmp),
+            pf.join("EnVi").join("updates")
+        );
+        assert_eq!(
+            super::select_zip_stage_root(false, Some(pf), tmp),
+            tmp.join("EnVi").join("updates")
+        );
     }
 
     #[test]

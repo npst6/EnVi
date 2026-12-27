@@ -457,16 +457,20 @@ fn spawn_update_checker() {
         });
 }
 
-/// Kiểm tra cập nhật ngầm ngay khi người dùng mở Cài đặt (giới hạn 1 lần/60 giây).
+/// Kiểm tra cập nhật ngầm ngay khi người dùng mở Cài đặt (giới hạn 1 lần/60 giây, tôn trọng `autoUpdate`).
 fn spawn_quiet_check_if_stale() {
-    if UPDATE_BUSY.load(Ordering::Relaxed) != 0 {
-        return;
-    }
+    let allow_auto = win_config_path()
+        .map(|p| envi_runtime::load_config_with_backup(&p).auto_update)
+        .unwrap_or(true);
     let now_s = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     let last = LAST_UPDATE_CHECK_SECS.load(Ordering::Relaxed);
-    if now_s.saturating_sub(last) < 60 {
+    if !crate::win_os::should_check_update_on_open(
+        allow_auto,
+        UPDATE_BUSY.load(Ordering::Relaxed) != 0,
+        now_s.saturating_sub(last),
+    ) {
         return;
     }
     let _ = std::thread::Builder::new()
@@ -523,10 +527,13 @@ fn download_and_apply_portable_zip(
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let stage = std::env::temp_dir()
-        .join("EnVi")
-        .join("updates")
-        .join(format!("p-{}-{stamp}", std::process::id()));
+    let pf_env = std::env::var_os("ProgramFiles").map(std::path::PathBuf::from);
+    let stage = crate::win_os::select_zip_stage_root(
+        settings::is_admin(),
+        pf_env.as_deref(),
+        &std::env::temp_dir(),
+    )
+    .join(format!("p-{}-{stamp}", std::process::id()));
     std::fs::create_dir_all(&stage)
         .map_err(|e| format!("không tạo được thư mục tạm: {e}"))?;
     let zip_path = stage.join(zip_name);
