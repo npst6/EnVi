@@ -275,6 +275,48 @@ impl EnViEngine {
         }
     }
 
+    /// Nạp danh sách từ ngoại lệ do người dùng chỉ định (tối đa 512 từ, mỗi từ ≤ 64 ký tự).
+    pub fn set_never_accent_words<I, S>(&mut self, words: I)
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.never_accent_words.clear();
+        for w in words.into_iter().take(512) {
+            let trimmed = w.as_ref().trim();
+            if !trimmed.is_empty() && trimmed.len() <= super::MAX_WORD_CHARS {
+                self.never_accent_words.insert(trimmed.to_ascii_lowercase());
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn is_never_accent_word(&self, raw: &str) -> bool {
+        !self.never_accent_words.is_empty()
+            && self.never_accent_words.contains(&raw.to_ascii_lowercase())
+    }
+
+    /// Dòng đang gõ đã có chữ Việt: đang chat / ghi chú chứ không phải viết code.
+    pub(super) fn line_has_vietnamese(&self) -> bool {
+        self.committed.iter().any(|w| !w.rendered.is_ascii())
+    }
+
+    /// Từ ngay trước dấu cách vừa rồi là từ tiếng Anh (chỉ ASCII chữ cái, gồm cả `"I"`/`"a"` hoặc ≥ 2 chữ
+    /// có dấu hiệu tiếng Anh như đã hoàn tác/ngoại lệ/chứa phụ âm không phải Việt).
+    pub(super) fn prev_word_was_english(&self) -> bool {
+        let Some(prev) = self.committed.last() else {
+            return false;
+        };
+        if prev.rendered.is_empty() || !prev.rendered.is_ascii() {
+            return false;
+        }
+        let w = prev.rendered.as_str();
+        w.eq_ignore_ascii_case("i")
+            || prev.reverted_raw
+            || crate::en_dict_generated::is_common_english_exception(w)
+            || crate::smart_restore::is_english_after_english(w)
+    }
+
     /// Phát hành động cập nhật chữ phù hợp với chế độ chèn (`Composition` / `SafeCommit` / `LegacyInject`).
     pub(super) fn emit_delta(
         &mut self,

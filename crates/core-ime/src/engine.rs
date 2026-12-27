@@ -22,8 +22,8 @@ use ime_protocol::{
 use crate::autocorrect::autocorrect_vietnamese_word;
 use crate::dictionary::BoundedDictionary;
 use crate::smart_restore::{
-    is_code_word_in_editor, is_english_exception_word, should_smart_restore,
-    swallowed_english_double,
+    is_code_word_in_editor, is_english_after_english, is_english_exception_word,
+    is_mid_sentence_proper_name, should_smart_restore, swallowed_english_double,
 };
 use crate::tables::{
     compose_vowel, decompose_vowel, find_vowel_nucleus_indices, is_vietnamese_vowel,
@@ -155,27 +155,6 @@ impl EnViEngine {
     #[must_use]
     pub fn dictionary_mut(&mut self) -> &mut BoundedDictionary {
         &mut self.dictionary
-    }
-
-    /// Nạp danh sách từ ngoại lệ do người dùng chỉ định (tối đa 512 từ, mỗi từ ≤ 64 ký tự).
-    pub fn set_never_accent_words<I, S>(&mut self, words: I)
-    where
-        I: IntoIterator<Item = S>,
-        S: AsRef<str>,
-    {
-        self.never_accent_words.clear();
-        for w in words.into_iter().take(512) {
-            let trimmed = w.as_ref().trim();
-            if !trimmed.is_empty() && trimmed.len() <= MAX_WORD_CHARS {
-                self.never_accent_words.insert(trimmed.to_ascii_lowercase());
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn is_never_accent_word(&self, raw: &str) -> bool {
-        !self.never_accent_words.is_empty()
-            && self.never_accent_words.contains(&raw.to_ascii_lowercase())
     }
 
     #[must_use]
@@ -508,11 +487,6 @@ impl EnViEngine {
         self.emit_delta(focus, event, &prev)
     }
 
-    /// Dòng đang gõ đã có chữ Việt: đang chat / ghi chú chứ không phải viết code.
-    fn line_has_vietnamese(&self) -> bool {
-        self.committed.iter().any(|w| !w.rendered.is_ascii())
-    }
-
     fn handle_boundary(&mut self, focus: &FocusContext, event: &InputEvent) -> ImeAction {
         if self.rendered.is_empty() {
             // Thêm một dấu cách / dấu câu sau từ đã chốt (24/12): con trỏ không còn sát từ đó,
@@ -569,6 +543,10 @@ impl EnViEngine {
                 || (self.config.smart_restore
                     && may_restore
                     && (is_english_exception_word(&self.raw_ascii, &self.rendered)
+                        || (self.prev_word_was_english()
+                            && is_english_after_english(&self.raw_ascii))
+                        || (!self.committed.is_empty()
+                            && is_mid_sentence_proper_name(&self.raw_ascii))
                         || (is_code_word_in_editor(&self.raw_ascii, &focus.app_id)
                             && !self.line_has_vietnamese())))
             {

@@ -1,54 +1,75 @@
 <div align="center">
 
-<img src="docs/favicon.png" alt="EnVi Logo" width="84" height="84" />
+<img src="docs/favicon.png" alt="EnVi Logo" width="96" height="96" />
 
 # EnVi
 
-**Bộ gõ Tiếng Việt đa nền tảng viết bằng Rust — Siêu nhẹ, siêu nhanh, 100% Offline.**
+**Một bộ gõ tiếng Việt duy nhất cho macOS, Windows & Linux — nhẹ dưới 1 MB, 100% Offline, gõ song ngữ Anh–Việt & điều khiển từ xa không đụng phím.**
 
 [![CI](https://github.com/npst6/EnVi/actions/workflows/ci.yml/badge.svg)](https://github.com/npst6/EnVi/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/npst6/EnVi?display_name=tag&color=007AFF)](https://github.com/npst6/EnVi/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-34C759.svg)](docs/legal/COPYRIGHT)
-[![Website](https://img.shields.io/badge/Try%20Live-WebAssembly-111111.svg)](https://npst6.github.io/EnVi/)
+[![Website](https://img.shields.io/badge/G%C3%B5%20th%E1%BB%AD-WebAssembly-111111.svg)](https://npst6.github.io/EnVi/)
 
-[Tải bản mới nhất `v1.0.56`](https://github.com/npst6/EnVi/releases/latest) · [Gõ thử trực tiếp (WASM)](https://npst6.github.io/EnVi/) · [Quy tắc & Autopilot](docs/guides/AUTOPILOT.md) · [Báo cáo bảo mật](.github/SECURITY.md)
+[Cài đặt](#cài-đặt-nhanh-1-lệnh--xác-thực-ed25519) · [Tính năng](#tính-năng-nổi-bật) · [Phím tắt](#phím-tắt) · [Khắc phục sự cố](#khắc-phục-sự-cố) · [Gõ thử (Web)](https://npst6.github.io/EnVi/) · [Báo lỗi](https://github.com/npst6/EnVi/issues)
 
 </div>
 
 ---
 
-## Cài đặt nhanh (1 lệnh · Xác thực SHA-256)
+<div align="center">
+<table>
+  <tr>
+    <th>Giao diện Sáng (Cài đặt gọn 584 × 468)</th>
+    <th>Giao diện Tối (Tự đổi theo hệ điều hành)</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/settings-win-light.png" alt="Cài đặt EnVi chế độ Sáng" width="420" /></td>
+    <td><img src="docs/screenshots/settings-win-dark.png" alt="Cài đặt EnVi chế độ Tối" width="420" /></td>
+  </tr>
+</table>
+</div>
+
+## Cài đặt nhanh (1 lệnh · Xác thực Ed25519)
 
 | Nền tảng | Lệnh cài đặt tự động | Tải trực tiếp |
 |---|---|---|
-| **macOS** *(Universal Apple Silicon + Intel)* | `curl -fsSL https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-macos.sh \| bash` | [EnVi-macos-arm64.dmg](https://github.com/npst6/EnVi/releases/latest/download/EnVi-macos-arm64.dmg) |
-| **Windows** *(Universal 64-bit + 32-bit)* | `irm https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-windows.ps1 \| iex` | [EnVi-Setup.exe](https://github.com/npst6/EnVi/releases/latest/download/EnVi-Setup.exe) |
-| **Linux** *(x86_64 · IBus X11/Wayland)* | `curl -fsSL https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-linux.sh \| bash` | [EnVi-linux-x86_64.deb](https://github.com/npst6/EnVi/releases/latest/download/EnVi-linux-x86_64.deb) |
+| **macOS** *(Apple Silicon · tự gỡ kiểm dịch)* | `curl -fsSL https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-macos.sh \| bash` | [EnVi-macos-arm64.dmg](https://github.com/npst6/EnVi/releases/latest/download/EnVi-macos-arm64.dmg) |
+| **Windows** *(64-bit / 32-bit / ARM64)* | `irm https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-windows.ps1 \| iex` | [EnVi-Setup.exe](https://github.com/npst6/EnVi/releases/latest/download/EnVi-Setup.exe) |
+| **Linux** *(x86_64 / ARM64 · IBus X11 & Wayland)* | `curl -fsSL https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-linux.sh \| bash` | [EnVi-linux-x86_64.deb](https://github.com/npst6/EnVi/releases/latest/download/EnVi-linux-x86_64.deb) |
 
-> **macOS:** Tự cài vào `/Applications/EnVi.app`, chạy im lặng trên thanh menu (`V / E`) và tự khởi động lại cùng máy.  
-> **Windows:** Cài đặt 1 chạm (0 nút Next), tự tạo lối tắt Start Menu/Desktop, tự chạy quyền Admin & khởi động cùng Windows dưới System Tray.
-
----
-
-## Điểm nổi bật
-
-| Hạng mục | Chi tiết |
-|---|---|
-| **Gõ chuẩn xác & thông minh** | Telex mở rộng (`w`/`]`→`ư`, `[`→`ơ`, hoàn tác `ww`/`aaa`/`ddd`…), VNI, VIQR · đặt dấu kiểu mới (`hoà/khoẻ/thuý`) & kiểu cũ · từ điển `O(1)` Bloom Filter (**197.394 từ**, chỉ ~251 KiB) · Smart Restore tự bảo toàn tiếng Anh, URL, CLI/code (`--flag`, `$VAR`). |
-| **Điều khiển từ xa mượt mà (4 OS)** | Tự động nhận diện & nhường (`PassThrough` 0ms) khi điều khiển máy khác qua **Chrome Remote Desktop, RustDesk, AnyDesk, TeamViewer, RDP, noVNC, Guacamole, Parsec** trên macOS, Windows, Linux và Android. |
-| **Siêu nhẹ & độ trễ cực thấp** | Lõi Rust `p99 < 50 µs/phím`, thích ứng phần cứng (`HardwareTuning`), chống giật phím giữ trong game (`WASD`), trần 50ms AX IPC chống treo khi trình duyệt đứng. |
-| **Bảo mật & Riêng tư tuyệt đối** | **100% Offline** (0 thư viện mạng, 0 telemetry), tự động `PassThrough` ở ô mật khẩu trên mọi OS, sao lưu nguyên tử `config.json.bak` (`0600`), nhật ký chẩn đoán `RedactedRingBuffer` che toàn bộ ký tự. |
-| **Giao diện & Công cụ** | Giao diện tối giản, trong suốt hiện đại (Sáng/Tối tự theo hệ thống, song ngữ Việt/Anh), Gõ tắt (Macro), loại trừ theo ứng dụng, chuyển mã Clipboard **Unicode ↔ TCVN3 ↔ VNI**. |
+> **macOS:** Tự cài vào `/Applications/EnVi.app`, chạy im lặng trên thanh menu (`V / E`), tự khởi động cùng máy và tự cập nhật ngầm.  
+> **Windows:** Cài 1 chạm không nút Next, tự chạy nền ở khay hệ thống (< 1 MB, ~4.4 MB RAM) và tự cập nhật khi có bản mới.
 
 ---
 
-## Phím tắt mặc định
+## Tính năng nổi bật
 
-| Thao tác | macOS | Windows |
+- **Gõ song ngữ Anh–Việt cực tự nhiên**: hỗ trợ **Telex**, **VNI**, **VIQR**, đặt dấu kiểu mới (`hoà/thuý`) & kiểu cũ (`hòa/thúy`), tự bảo toàn từ tiếng Anh theo **ngữ cảnh câu** (`I think this has low cost`), giữ nguyên **tên riêng viết hoa giữa câu** (`dùng Rust và Docker`), đường dẫn URL/CLI, và hỗ trợ **danh sách từ ngoại lệ riêng** (`neverAccentWords`).
+- **Gõ nhanh & biểu cảm khi chat**: giữ nguyên dấu khi kéo dài chữ cảm xúc (`đẹpppp`, `ngonnnn`), tự đổi móc thông minh `ông`/`ôc` + `w` → `ưng`/`ưc` (`công`+`w`→`cưng`), gõ nhanh phụ âm, viết hoa đầu câu, gõ tắt (Macro) cả khi ở tiếng Anh.
+- **Hoàn tác 1 chạm & Đa bảng mã**: tùy chọn bấm **`ESC`** trả từ đang gõ về phím gốc ASCII; chọn trực tiếp bảng mã **Unicode**, **TCVN3 (ABC)**, **VNI Windows** và chuyển mã nhanh Clipboard.
+- **Điều khiển từ xa 2 chiều không đụng phím**: tự nhận diện và nhường sạch (`PassThrough`) trên **Chrome Remote Desktop, RustDesk, AnyDesk, TeamViewer, RDP, noVNC, Parsec** — không cản `Ctrl+C/V` hay `Cmd+C/V`.
+- **Riêng tư & Bảo mật tuyệt đối**: **100% Offline** (0 telemetry), tự tắt ở ô mật khẩu trên mọi hệ điều hành, mã hóa cấu hình riêng tư (DPAPI/AES-GCM), mọi bản cập nhật đều xác thực chữ ký **Ed25519**.
+- **Giao diện đồng bộ 3 hệ điều hành**: Cài đặt v2 gọn **584 × 468** với 5 Tab ngang, tự đổi Sáng/Tối theo máy, song ngữ Việt/Anh, từ điển nén gọn chỉ **60.7 KiB**.
+
+---
+
+## Phím tắt
+
+| Thao tác | macOS | Windows & Linux |
 |---|---|---|
-| Đổi Tiếng Việt `[V]` ↔ Tiếng Anh `[E]` | `Option + Z` *(tùy chỉnh được)* | `Alt + Z` |
-| Khôi phục từ gốc tiếng Anh (`RevertRaw`) | `Ctrl + Option + Z` | `Ctrl + Alt + Z` |
+| Đổi Tiếng Việt `[V]` ↔ Tiếng Anh `[E]` | `Ctrl + Shift` *(hoặc `Option + Shift`, `Option + Z`)* | `Ctrl + Shift` *(hoặc `Alt + Shift`, `Alt + Z`)* |
+| Hoàn tác 1 chạm về chữ gốc ASCII | `ESC` *(bật trong Cài đặt)* · `Ctrl + Option + Z` | `ESC` *(bật trong Cài đặt)* · `Ctrl + Alt + Z` |
 | Xả bộ đệm tức thì (`Panic Reset`) | `Ctrl + Option + Esc` | `Ctrl + Alt + Esc` |
+
+---
+
+## Khắc phục sự cố
+
+- **macOS báo "ứng dụng bị hỏng / Move to Trash" khi tải file `.dmg` bằng trình duyệt**: chạy lệnh cài 1 dòng ở mục trên, hoặc chạy `xattr -cr /Applications/EnVi.app && open /Applications/EnVi.app`.
+- **Windows không gõ được tiếng Việt trong ứng dụng chạy quyền quản trị (Task Manager, Terminal Admin)**: mở Cài đặt → **Hệ thống** → bấm **Mở lại với quyền quản trị**.
+- **Điều khiển từ xa (Chrome Remote Desktop / RustDesk)**: nếu máy đích chưa cài bộ gõ tiếng Việt, vào Cài đặt → **Gõ phím** → **Điều khiển từ xa** → chọn **Gõ trực tiếp từ máy này**.
+- **macOS không nhận phím sau khi cấp quyền Trợ năng**: vào *System Settings → Privacy & Security → Accessibility*, tắt rồi bật lại công tắc **EnVi**.
 
 ---
 
@@ -82,11 +103,11 @@ python3 scripts/autopilot.py --fix          # Tự chữa lành + 14 lá chắn 
 
 ## Bản phát hành gần đây
 
+- [`v1.0.56`](https://github.com/npst6/EnVi/releases/tag/v1.0.56) (2026-12-27)
 - [`v1.0.55`](https://github.com/npst6/EnVi/releases/tag/v1.0.55) (2026-12-27)
 - [`v1.0.54`](https://github.com/npst6/EnVi/releases/tag/v1.0.54) (2026-12-27)
 - [`v1.0.53`](https://github.com/npst6/EnVi/releases/tag/v1.0.53) (2026-12-27)
 - [`v1.0.52`](https://github.com/npst6/EnVi/releases/tag/v1.0.52) (2026-12-27)
-- [`v1.0.51`](https://github.com/npst6/EnVi/releases/tag/v1.0.51) (2026-12-27)
 
 ---
 

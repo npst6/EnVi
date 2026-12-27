@@ -15,7 +15,6 @@
 
 ## 2. Hành động Tự chữa lành vừa thực hiện
 
-- Tự đồng bộ phiên bản `v1.0.56` & URL trên 17 manifest đa nền tảng
 - Tự dọn 3 mục rác (`__pycache__` / `.DS_Store`)
 - Đã chuẩn hóa định dạng Rust (`cargo fmt --all`)
 - Đã đồng bộ `README.md` & `docs/legal/CITATION.cff`

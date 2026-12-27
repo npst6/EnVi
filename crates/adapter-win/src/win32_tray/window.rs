@@ -430,8 +430,10 @@ pub fn run() {
         TRAY_HWND_G.store(hwnd as usize, Ordering::Relaxed);
         crate::win32_focus::start();
         spawn_keep_warm();
-        spawn_update_checker();
-        spawn_rival_watch();
+        if !crate::win32_startup::is_winpe() {
+            spawn_update_checker();
+            spawn_rival_watch();
+        }
 
         install_hooks();
         // Watchdog 3 giây (cân bằng tiết kiệm pin laptop và tự nối lại hook nhanh nếu Windows gỡ).

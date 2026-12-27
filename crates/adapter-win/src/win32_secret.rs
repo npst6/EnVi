@@ -13,7 +13,20 @@ use std::path::Path;
 /// Biến đổi có thể thất bại: khóa của tài khoản khác, hồ sơ người dùng hỏng.
 type Cipher = fn(&[u8]) -> Option<Vec<u8>>;
 
+#[cfg(target_os = "windows")]
+fn is_winpe() -> bool {
+    crate::win32_startup::is_winpe()
+}
+
+#[cfg(not(target_os = "windows"))]
+const fn is_winpe() -> bool {
+    false
+}
+
 pub fn load(path: &Path) -> EnViRuntimeConfig {
+    if is_winpe() {
+        return load_config_with_backup(path);
+    }
     unseal(load_config_with_backup(path), dpapi::unprotect)
 }
 
@@ -27,11 +40,17 @@ pub fn save(path: &Path, cfg: &EnViRuntimeConfig) -> std::io::Result<()> {
             ));
         }
     }
+    if is_winpe() {
+        return save_config_atomic(path, cfg);
+    }
     save_config_atomic(path, &seal(cfg, dpapi::protect))
 }
 
 /// Tệp của bản cũ để chữ thường: mã hóa ngay khi mở app. Ghi hai lần để bản sao lưu cũng hết chữ thường.
 pub fn seal_old_file(path: &Path) {
+    if is_winpe() {
+        return;
+    }
     if has_private(&load_config_with_backup(path)) {
         let cfg = load(path);
         let _ = save(path, &cfg).and_then(|()| save(path, &cfg));

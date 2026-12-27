@@ -7,11 +7,21 @@
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::OnceLock;
 
 const TASK: &str = "EnVi-AutoStart";
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_NAME: &str = "EnVi";
+const WINPE_KEY: &str = r"HKLM\SYSTEM\CurrentControlSet\Control\MiniNT";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Nhận diện môi trường cứu hộ Windows PE (chuẩn Microsoft: có khóa `MiniNT`).
+/// Trên WinPE, bỏ qua DPAPI (`crypt32.dll`), WinHTTP (`winhttp.dll`) và Registry Startup
+/// để EnVi chạy trần 1 file mượt mà dù bản WinPE rút gọn thiếu các DLL này.
+pub fn is_winpe() -> bool {
+    static CACHED: OnceLock<bool> = OnceLock::new();
+    *CACHED.get_or_init(|| run("reg.exe", &["query", WINPE_KEY]).is_some())
+}
 
 /// Gọi bằng đường dẫn đầy đủ để không chạy nhầm tệp cùng tên nằm cạnh app.
 fn run(tool: &str, args: &[&str]) -> Option<String> {
@@ -35,11 +45,17 @@ fn task_enabled() -> Option<bool> {
 
 /// Mất vài chục mili giây: gọi ở luồng nền.
 pub fn is_on() -> bool {
+    if is_winpe() {
+        return false;
+    }
     task_enabled() == Some(true) || run("reg.exe", &["query", RUN_KEY, "/v", RUN_NAME]).is_some()
 }
 
 /// Trả về trạng thái thật sau khi đổi: tác vụ do quản trị viên tạo nên EnVi quyền thường không tắt được.
 pub fn set(on: bool) -> bool {
+    if is_winpe() {
+        return false;
+    }
     let task = task_enabled();
     if task.is_some() && task != Some(on) {
         let flag = if on { "/enable" } else { "/disable" };
@@ -99,6 +115,9 @@ fn find_envi_notify_icon_keys(reg_output: &str) -> Vec<String> {
 /// Tự động ghim biểu tượng chữ `V`/`E` của EnVi ra thanh ngoài Windows 11 (`IsPromoted = 1`),
 /// không bị giấu trong nút mũi tên `^`, chạy ngầm sau khi `NIM_ADD` (0 Admin, 0 hộp thoại).
 pub fn promote_tray_icon_in_background() {
+    if is_winpe() {
+        return;
+    }
     let _ = std::thread::Builder::new()
         .name("envi-pin-tray".to_owned())
         .spawn(|| {
