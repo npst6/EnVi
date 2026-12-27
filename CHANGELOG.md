@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.65](https://github.com/npst6/EnVi/releases/tag/v1.0.65) — 2026-12-27
+
+- Phát hành EnVi v1.0.65: tối ưu dung lượng triệt để trên cả 3 hệ (macOS ULMO <1MB, Win zip ~578KB, Linux deb ~471KB) + tự đồng bộ envi.dict theo SHA-256 (`ad89475`)
+- Tối ưu dung lượng triệt để + tự đồng bộ từ điển envi.dict theo SHA-256 & Ed25519 trên cả 3 hệ (#94) (`87c23c5`)
+
 ## [v1.0.64](https://github.com/npst6/EnVi/releases/tag/v1.0.64) — 2026-12-27
 
 - Phát hành EnVi v1.0.64: ép tự cập nhật nhanh 5 giây trên cả 3 hệ và tối ưu kiến trúc 0-allocation (`e33d27d`)
@@ -112,9 +117,6 @@
 
 - Sửa lỗi EnVi-Setup.exe bị che nút Cài đặt và tự bấm Install 1-click (v1.0.46) (`aa6ed30`)
 - Sửa lỗi EnVi-Setup.exe bị OuterNotebook che khuất nút Cài đặt và tự bấm Install 1-click (`f3ba9fb`)
-
-## [v1.0.45](https://github.com/npst6/EnVi/releases/tag/v1.0.45) — 2026-12-26
-
 - Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (v1.0.45) (`20a16b8`)
 - Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (`d305cf5`)
 - Bổ sung ARM64 Windows/Linux, chế độ macOS IMK, Linux fcitx5, Android JNI và khung ký OS (v1.0.44) (`ef83450`)
@@ -125,5 +127,3 @@
 - chore(release): hỗ trợ phát hành 1-click trên Windows và tự chờ CI ký đủ 3 hệ (`51d525a`)
 - Đóng gói all-in-one, chống lag Windows, im lặng 3 hệ, sửa gợi ý web và Linux IBus (v1.0.42) (`b66581d`)
 - fix(win): không chặn đồng bộ Clipboard ngược sang máy điều khiển và thoát sớm Win+* (#59) (`d811d64`)
-- feat(linux,ci): đồng bộ Phím chuyển Cài đặt Linux & gộp đo phủ E2E Windows CI (#58) (`3009cdd`)
-- perf(win): chống lag khi máy CPU 100%, tăng nét UI Windows, thêm verify.ps1 và báo cáo hằng ngày (#56) (`38cdcf6`)
