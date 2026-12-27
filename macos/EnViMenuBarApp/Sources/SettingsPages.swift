@@ -87,7 +87,7 @@ struct SettingsRoot: View {
                     ForEach(SettingsPage.allCases) { page in
                         let selected = (model.page ?? .typing) == page
                         Button {
-                            model.page = page
+                            model.selectPage(page)
                         } label: {
                             HStack(spacing: 10) {
                                 SymbolTile(symbol: page.symbol, color: page == .typing ? accentColor : page.color, size: 22)
@@ -97,7 +97,7 @@ struct SettingsRoot: View {
                                 Spacer()
                             }
                             .padding(.horizontal, 8)
-                            .frame(height: 34)
+                            .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .leading)
                             .background(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .fill(selected ? navSelectedFill : Color.clear)
@@ -106,6 +106,7 @@ struct SettingsRoot: View {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .strokeBorder(selected ? Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08) : Color.clear, lineWidth: 0.5)
                             )
+                            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(page.title(model))

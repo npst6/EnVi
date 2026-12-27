@@ -80,12 +80,18 @@ final class SettingsModel: ObservableObject {
     @Published var notice = ""
 
     var onApply: (EnViPrefsState) -> Void = { _ in }
+    var onPageChange: (SettingsPage) -> Void = { _ in }
     var onSaveTypingReport: () -> Void = {}
     var onConvertClipboard: (UInt8) -> Bool = { _ in false }
     var onCheckUpdates: () -> Void = {}
     private var isSyncing = false
 
     init(state: EnViPrefsState) { self.state = state }
+
+    func selectPage(_ next: SettingsPage) {
+        page = next
+        onPageChange(next)
+    }
 
     func L(_ vi: String, _ en: String) -> String { EnViL10n.t(state.uiLanguage, vi: vi, en: en) }
 
@@ -216,8 +222,10 @@ final class EnViPreferencesWindowController: NSWindowController, NSWindowDelegat
         window.delegate = self
         window.onSelectPage = { [weak self] idx in
             guard let self = self else { return }
-            let page = SettingsPage.allCases[idx]
-            self.model.page = page
+            self.model.selectPage(SettingsPage.allCases[idx])
+        }
+        model.onPageChange = { [weak self] page in
+            guard let self = self else { return }
             self.window?.title = "EnVi — \(page.title(self.model))"
         }
         model.onApply = onApply
