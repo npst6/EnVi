@@ -446,9 +446,12 @@ class SettingsWindow:
             for option in row.options:
                 widget.append_text(self.t(option))
             widget.set_active(current)
+            widget.set_size_request(216, -1)
             widget.connect("changed", lambda w: self._changed(row, w.get_active()))
         else:
             widget = styled(Gtk.Box(), "seg")
+            widget.set_homogeneous(True)
+            widget.set_size_request(216, -1)
             first = None
             order = data.APPEARANCE_ORDER if row.key == "appearanceMode" else range(len(row.options))
             for index in order:
@@ -457,7 +460,7 @@ class SettingsWindow:
                 choice.set_mode(False)
                 choice.set_active(index == current)
                 choice.connect("toggled", lambda w, i=index: w.get_active() and self._changed(row, i))
-                widget.pack_start(choice, False, False, 0)
+                widget.pack_start(choice, True, True, 0)
         widget.set_halign(Gtk.Align.END)
         return named(widget, self.t(row.title), self.t(row.subtitle) if row.subtitle else "")
 

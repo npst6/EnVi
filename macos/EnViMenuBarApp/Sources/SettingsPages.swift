@@ -206,7 +206,7 @@ private struct TypingPage: View {
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
-                        .frame(width: 186)
+                        .frame(width: 216)
                     }
                     .padding(.vertical, 7)
                     Divider()
@@ -222,7 +222,7 @@ private struct TypingPage: View {
                             Text("Command + Shift + E").tag("cmd+shift+e")
                         }
                         .labelsHidden()
-                        .frame(maxWidth: 186)
+                        .frame(width: 216)
                     }
                     .padding(.vertical, 7)
                     Divider()
@@ -235,7 +235,7 @@ private struct TypingPage: View {
                             Text("VNI Windows").tag(UInt8(2))
                         }
                         .labelsHidden()
-                        .frame(maxWidth: 160)
+                        .frame(width: 216)
                     }
                     .padding(.vertical, 7)
                     Divider()
@@ -289,7 +289,7 @@ private struct TypingPage: View {
                             Text(model.L("Gõ trực tiếp", "Direct typing")).tag(UInt8(1))
                         }
                         .labelsHidden()
-                        .frame(maxWidth: 160)
+                        .frame(width: 216)
                     }
                     .padding(.vertical, 7)
                 }
@@ -534,7 +534,7 @@ private struct SystemPage: View {
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
-                        .frame(width: 210)
+                        .frame(width: 216)
                     }
                     .padding(.vertical, 7)
                     Divider()
@@ -547,7 +547,7 @@ private struct SystemPage: View {
                             Text("English").tag("en")
                         }
                         .labelsHidden()
-                        .frame(maxWidth: 160)
+                        .frame(width: 216)
                     }
                     .padding(.vertical, 7)
                     Divider()
@@ -559,7 +559,7 @@ private struct SystemPage: View {
                             Text(model.L("Ô màu", "Colored Badge")).tag(UInt8(1))
                         }
                         .labelsHidden()
-                        .frame(maxWidth: 160)
+                        .frame(width: 216)
                     }
                     .padding(.vertical, 7)
                 }

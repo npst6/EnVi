@@ -35,8 +35,8 @@ Hệ thống xám 8E8E93 / 98989D · Thông tin lam 00C3D0 / 00D2E0. Màu chuy�
 - Tên nhóm 13 nửa đậm, cách thẻ 6; nhóm cách nhóm 14.
 - Thẻ bo 12, nền trắng tinh ở Sáng (`#FFFFFF`) nổi trên nền `#F5F5F7` có viền mảnh 1px dịu (`7,5%`); ở Tối thêm viền sáng mảnh ở mép trên thẻ tạo chiều sâu bề mặt. Hàng cao 52 (có dòng phụ) hoặc 40; lề trong 16; kẻ thụt 16 hai bên.
 - Cột trái dùng nền kính mờ hệ thống (Windows 11 Mica / macOS Vibrancy) khi hỗ trợ; nút phụ có viền mảnh cùng tông; ô biểu tượng có viền sáng mảnh bên trong để không chìm vào thanh chọn.
-- Thanh chọn phân đoạn (`Telex · VNI · VIQR`, `Sáng · Tối · Hệ thống`): rãnh bo 8 lót 2, mục đang chọn nổi khối trắng (sáng) hoặc xám sáng `#48484A` (tối) với chữ nửa đậm.
-- Chữ hàng 13 thường; dòng phụ 11. Công tắc 38 × 22. Nút cao 24, bo 7. Ô nhập cao 26, bo 7.
+- Thanh chọn phân đoạn (`Telex · VNI · VIQR`, `Sáng · Tối · Hệ thống`) và danh sách xổ xuống đều dùng **bề rộng chuẩn thống nhất `216px`** (chia đều từng nút trong thanh phân đoạn) để mép trái/phải thẳng hàng trên mọi trang và cả 3 hệ; nút hành động tối thiểu rộng `72px`, cao `26px`, bo `7px`.
+- Chữ hàng 13 thường; dòng phụ 11. Công tắc 38 × 22. Ô nhập cao 28, bo 7.
 
 ## Trang
 
