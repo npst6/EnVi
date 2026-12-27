@@ -14,18 +14,11 @@ struct LoadedWinConfig {
 }
 
 fn win_config_path() -> Option<std::path::PathBuf> {
-    // Chế độ Portable USB: nếu đặt `portable.flag` hoặc `config.json` ngay cạnh `EnVi.exe`
-    // thì lưu toàn bộ cấu hình & gõ tắt ngay trong thư mục đó (mang USB sang máy khác không mất).
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            if dir.join("portable.flag").is_file() || dir.join("config.json").is_file() {
-                return Some(dir.join("config.json"));
-            }
-        }
-    }
-    std::env::var("APPDATA")
+    let exe_dir = std::env::current_exe()
         .ok()
-        .map(|a| std::path::PathBuf::from(a).join("EV").join("config.json"))
+        .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
+    let roaming = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
+    crate::win_os::resolve_config_path(exe_dir.as_deref(), roaming.as_deref())
 }
 
 /// Unified loader backed by `envi_runtime` for `%APPDATA%\EV\config.json` (with `.json.bak` recovery).

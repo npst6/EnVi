@@ -237,6 +237,20 @@ pub fn select_zip_stage_root(
     temp_dir.join("EnVi").join("updates")
 }
 
+/// Chọn đường dẫn `config.json` thống nhất cho cả khay hệ thống và cửa sổ Cài đặt:
+/// nếu có `portable.flag` hoặc `config.json` ngay cạnh `EnVi.exe` thì dùng chế độ Portable USB.
+pub fn resolve_config_path(
+    exe_dir: Option<&std::path::Path>,
+    appdata: Option<&std::path::Path>,
+) -> Option<std::path::PathBuf> {
+    if let Some(dir) = exe_dir {
+        if dir.join("portable.flag").is_file() || dir.join("config.json").is_file() {
+            return Some(dir.join("config.json"));
+        }
+    }
+    appdata.map(|a| a.join("EV").join("config.json"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -303,6 +317,20 @@ mod tests {
             super::select_zip_stage_root(false, Some(pf), tmp),
             tmp.join("EnVi").join("updates")
         );
+
+        let dir = std::env::temp_dir().join(format!("envi-portable-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let appdata = std::path::Path::new(r"C:\Users\u\AppData\Roaming");
+        assert_eq!(
+            super::resolve_config_path(Some(&dir), Some(appdata)),
+            Some(appdata.join("EV").join("config.json"))
+        );
+        let _ = std::fs::write(dir.join("portable.flag"), b"1");
+        assert_eq!(
+            super::resolve_config_path(Some(&dir), Some(appdata)),
+            Some(dir.join("config.json"))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
