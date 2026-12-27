@@ -608,42 +608,6 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         methodParent.submenu = methodSub
         menu.addItem(methodParent)
 
-        // Full Clipboard text toolkit (100% parity with Windows via shared Rust `core_ime`)
-        let clipParent = NSMenuItem(
-            title: EnViL10n.t(lang, vi: "Chuyển mã, đổi chữ", en: "Convert Text"),
-            action: nil,
-            keyEquivalent: ""
-        )
-        let clipSub = NSMenu(title: EnViL10n.t(lang, vi: "Chuyển mã, đổi chữ", en: "Convert Text"))
-        let encItems: [(String, Int)] = [
-            ("Unicode → TCVN3 (ABC)", 0),
-            ("TCVN3 (ABC) → Unicode", 1),
-            ("Unicode → VNI Windows", 2),
-            ("VNI Windows → Unicode", 3),
-        ]
-        for (title, tag) in encItems {
-            let it = NSMenuItem(title: title, action: #selector(transformClipboard(_:)), keyEquivalent: "")
-            it.target = self
-            it.tag = tag
-            clipSub.addItem(it)
-        }
-        clipSub.addItem(NSMenuItem.separator())
-        let caseItems: [(String, Int)] = [
-            (EnViL10n.t(lang, vi: "Loại bỏ dấu tiếng Việt", en: "Strip Vietnamese Diacritics"), 4),
-            (EnViL10n.t(lang, vi: "CHUYỂN SANG CHỮ HOA", en: "UPPERCASE"), 5),
-            (EnViL10n.t(lang, vi: "chuyển sang chữ thường", en: "lowercase"), 6),
-            (EnViL10n.t(lang, vi: "Viết Hoa Chữ Cái Đầu", en: "Title Case"), 7),
-            (EnViL10n.t(lang, vi: "Đảo chữ HOA ↔ thường", en: "Invert Case"), 8),
-        ]
-        for (title, tag) in caseItems {
-            let it = NSMenuItem(title: title, action: #selector(transformClipboard(_:)), keyEquivalent: "")
-            it.target = self
-            it.tag = tag
-            clipSub.addItem(it)
-        }
-        clipParent.submenu = clipSub
-        menu.addItem(clipParent)
-
         let prefsItem = NSMenuItem(title: EnViL10n.t(lang, vi: "Cài đặt EnVi…", en: "EnVi Settings…"), action: #selector(openPreferences), keyEquivalent: ",")
         prefsItem.target = self
         menu.addItem(prefsItem)

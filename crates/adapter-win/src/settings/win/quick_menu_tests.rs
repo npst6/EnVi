@@ -18,15 +18,9 @@ fn sample_model(update_tag: &str, is_admin: bool) -> QuickMenuModel {
         cmd_vni: 3,
         cmd_viqr: 4,
         cmd_update: 5,
-        cmd_tcvn3_uni: 6,
-        cmd_vni_uni: 7,
-        cmd_strip: 8,
-        cmd_upper: 9,
-        cmd_lower: 10,
-        cmd_title: 11,
-        cmd_elevate: 12,
-        cmd_settings: 13,
-        cmd_exit: 14,
+        cmd_elevate: 6,
+        cmd_settings: 7,
+        cmd_exit: 8,
     }
 }
 
@@ -34,8 +28,8 @@ fn sample_model(update_tag: &str, is_admin: bool) -> QuickMenuModel {
 fn quick_menu_layout_has_no_overlapping_items_and_fits_height() {
     for (upd, admin) in [("", true), ("v1.0.49", false)] {
         let (items, dividers, h) = build_layout(&sample_model(upd, admin));
-        assert!(items.len() >= 12);
-        assert_eq!(dividers.len(), 2);
+        assert!(items.len() >= 6);
+        assert_eq!(dividers.len(), 1);
         for (i, a) in items.iter().enumerate() {
             assert!(a.rect.right() <= POPUP_W);
             assert!(a.rect.bottom() <= h);
