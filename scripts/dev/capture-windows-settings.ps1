@@ -56,7 +56,7 @@ function Test-Picture($Picture, [string]$Name, [bool]$Dark, [double]$Scale) {
 function Save-Picture([IntPtr]$Window, [string]$Name, [bool]$Dark) {
     $scale = [Shot]::GetDpiForWindow($Window) / 96.0
     $r = [Shot]::Client($Window)
-    $want = "$([math]::Round(584 * $scale))x$([math]::Round(468 * $scale))"
+    $want = "$([math]::Round(660 * $scale))x$([math]::Round(468 * $scale))"
     if ("$($r.right)x$($r.bottom)" -ne $want) { Fail "$Name cỡ $($r.right)x$($r.bottom), đúng ra $want" }
     if ($r.right -le 0 -or $r.bottom -le 0) { return $Name }
     $picture = New-Object System.Drawing.Bitmap $r.right, $r.bottom
@@ -105,14 +105,6 @@ foreach ($language in "vi", "en") {
                 $hash = Save-Picture $window $name ($mode -eq 2)
                 if ($seen[$hash]) { Fail "$name giống hệt $($seen[$hash]): không chuyển trang" }
                 $seen[$hash] = $name
-                if ($i -eq 0) {
-                    # Trang Gõ phím dài hơn cửa sổ: lăn chuột xuống cuối rồi chụp nốt.
-                    Send $window 0x20A 0xF0000000L
-                    Start-Sleep -Milliseconds 900
-                    $hash = Save-Picture $window "$name-cuoi" ($mode -eq 2)
-                    if ($seen[$hash]) { Fail "$name không cuộn được" }
-                    $seen[$hash] = "$name-cuoi"
-                }
             }
             if ($app.HasExited) { Fail "EnVi thoát giữa chừng ($language, $look)" }
         } finally {

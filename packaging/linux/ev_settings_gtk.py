@@ -15,7 +15,7 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402  #
 
 import ev_settings_data as data  # noqa: E402  # type: ignore[import-not-found]
 
-WIDTH, HEIGHT = 584, 468
+WIDTH, HEIGHT = 660, 468
 PAGE_MARGIN = 16
 # Một bề rộng thẻ cho mọi trang; thanh cuộn kiểu phủ nên không ăn mất chỗ.
 CARD_WIDTH = WIDTH - 2 * PAGE_MARGIN
@@ -219,14 +219,15 @@ def separator() -> Gtk.Box:
     return line
 
 
-def empty_card() -> Gtk.Box:
+def empty_card(full: bool = True) -> Gtk.Box:
     box = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "card")
-    box.set_size_request(CARD_WIDTH, -1)
+    if full:
+        box.set_size_request(CARD_WIDTH, -1)
     return box
 
 
-def card(rows: list) -> Gtk.Box:
-    box = empty_card()
+def card(rows: list, full: bool = True) -> Gtk.Box:
+    box = empty_card(full=full)
     for index, row in enumerate(rows):
         if index:
             box.pack_start(separator(), False, False, 0)
@@ -435,26 +436,56 @@ class SettingsWindow:
         widget.set_halign(Gtk.Align.END)
         return named(widget, self.t(row.title), self.t(row.subtitle) if row.subtitle else "")
 
-    def setting(self, row: data.Row) -> Gtk.EventBox:
-        subtitle = self.t(row.subtitle) if row.subtitle else None
+    def setting(self, row: data.Row, compact: bool = False) -> Gtk.EventBox:
+        subtitle = None if compact else (self.t(row.subtitle) if row.subtitle else None)
         return item(None, self.t(row.title), subtitle, self.control(row))
 
     # ---- Trang ----
 
     def _typing(self) -> list:
-        head = item(tile("input-keyboard-symbolic", "blue", big=True), self.t(data.ENABLED.title),
-                    self.t(data.ENABLED.subtitle), styled(self.control(data.ENABLED), "big"))
-        # Ô gõ thử trực tiếp ngay trong trang Gõ phím để kiểm chứng tức thì.
         sample = Gtk.Entry(
-            placeholder_text=self.t(("Gõ vào đây để thử (vd: vieetj → việt)…", "Type here to test (e.g. vieetj → việt)…")),
-            margin_start=14, margin_end=14, margin_top=8, margin_bottom=10,
+            placeholder_text=self.t(("Gõ thử…", "Test…")),
+            width_chars=18,
+            valign=Gtk.Align.CENTER,
         )
         named(sample, self.t(("Gõ thử", "Test typing")))
-        # Tách thẻ đầu "Gõ tiếng Việt" và nhóm Cơ bản (Kiểu gõ + Phím chuyển + Ô gõ thử) khớp Windows & macOS.
-        blocks = [card([head]), card([self.setting(r) for r in data.TYPING_GROUPS[0][1]] + [sample])]
-        for title, rows in data.TYPING_GROUPS[1:]:
-            blocks.append(self._group(self.t(title), card([self.setting(r) for r in rows])))
-        return blocks
+        head = item(tile("input-keyboard-symbolic", "blue", big=True), self.t(data.ENABLED.title),
+                    self.t(("Nhớ riêng cho từng ứng dụng", "Remembered for each app")),
+                    sample, styled(self.control(data.ENABLED), "big"))
+        # Bố cục 2 cột đối xứng 0 cần cuộn (đồng bộ Windows & macOS v4).
+        basics_rows = list(data.TYPING_GROUPS[0][1])
+        tones_rows = list(data.TYPING_GROUPS[1][1])
+        adv_rows = list(data.TYPING_GROUPS[2][1])
+        # Chia gọn: Cột trái = Cơ bản + Tương thích (Bảng mã, Điều khiển từ xa); Cột phải = Đặt dấu + Gõ nhanh.
+        left_top = [r for r in basics_rows] + [r for r in adv_rows if r.key == "outputCharset"]
+        left_bot = [r for r in adv_rows if r.key in ("wStandaloneUHorn", "remoteMode")]
+        right_top = tones_rows
+        right_bot = [r for r in adv_rows if r.key in ("autoCapitalize", "quickTyping", "escRestoreRaw")]
+
+        left_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        left_col.pack_start(
+            self._group(self.t(("Cơ bản", "Basics")), card([self.setting(r, compact=True) for r in left_top], full=False)),
+            False, False, 0,
+        )
+        left_col.pack_start(
+            self._group(self.t(("Tương thích", "Compatibility")), card([self.setting(r, compact=True) for r in left_bot], full=False)),
+            False, False, 0,
+        )
+
+        right_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        right_col.pack_start(
+            self._group(self.t(("Đặt dấu & Chính tả", "Tones & Spelling")), card([self.setting(r, compact=True) for r in right_top], full=False)),
+            False, False, 0,
+        )
+        right_col.pack_start(
+            self._group(self.t(("Tiện ích gõ nhanh", "Smart Typing")), card([self.setting(r, compact=True) for r in right_bot], full=False)),
+            False, False, 0,
+        )
+
+        cols = Gtk.Box(homogeneous=True, spacing=12)
+        cols.pack_start(left_col, True, True, 0)
+        cols.pack_start(right_col, True, True, 0)
+        return [card([head]), cols]
 
     def _macros(self) -> list:
         listing = Gtk.ListBox()
