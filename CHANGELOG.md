@@ -2,6 +2,13 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.69](https://github.com/npst6/EnVi/releases/tag/v1.0.69) — 2026-12-28
+
+- Phát hành EnVi v1.0.69 (tự học từ không bỏ dấu, gõ tắt {cursor} + nhập UTF-16, chuyển mã RTF Linux, chuẩn Apple HIG 216px, 3 thẻ giao diện & 5 màu nhấn đồng bộ 3 nền tảng) (`f56653f`)
+- Thêm 5 màu nhấn (accentColor) và 3 thẻ xem trước giao diện thu nhỏ đồng bộ Windows, macOS, Linux (#100) (`0d9fb56`)
+- Nâng cấp giao diện đồng bộ 3 nền tảng và đổi thứ tự Sáng - Tối - Hệ thống (#99) (`72c0f84`)
+- Tự học từ không bỏ dấu cục bộ, gõ tắt {cursor} + nhập tệp UTF-16 cũ, chuyển mã RTF cho Linux và xả RAM WinHTTP (#98) (`04eff35`)
+
 ## [v1.0.68](https://github.com/npst6/EnVi/releases/tag/v1.0.68) — 2026-12-27
 
 - Phát hành EnVi v1.0.68 (nạp nóng từ điển mở rộng envi.dict trên mọi nền tảng) (`432ebbb`)
@@ -111,9 +118,6 @@
 
 - Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (v1.0.50) (`b5af7cb`)
 - Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (#66) (`a89a1c5`)
-
-## [v1.0.49](https://github.com/npst6/EnVi/releases/tag/v1.0.49) — 2026-12-26
-
 - Hoàn thiện Quick Tray Popup Windows 11, link tải trực tiếp & ARM64, bảo mật RAM DPAPI và fcitx5 C++20 (v1.0.49) (`56a9c3b`)
 - Biên dịch thật fcitx5 C++ + kiểm cú pháp Android JNI trên CI & tách gọn hook.rs/test_linux_unit.py (#65) (`c656831`)
 - Thêm link tải trực tiếp EnVi.exe & ARM64 trên web, vệt mờ cuộn Cài đặt và xóa RAM bản rõ DPAPI (#64) (`df4a3c7`)
@@ -124,5 +128,3 @@
 - Sửa lỗi EnVi-Setup.exe bị che nút Cài đặt và tự bấm Install 1-click (v1.0.46) (`aa6ed30`)
 - Sửa lỗi EnVi-Setup.exe bị OuterNotebook che khuất nút Cài đặt và tự bấm Install 1-click (`f3ba9fb`)
 - Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (v1.0.45) (`20a16b8`)
-- Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (`d305cf5`)
-- Bổ sung ARM64 Windows/Linux, chế độ macOS IMK, Linux fcitx5, Android JNI và khung ký OS (v1.0.44) (`ef83450`)
