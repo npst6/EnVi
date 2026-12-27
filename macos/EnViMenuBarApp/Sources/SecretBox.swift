@@ -104,11 +104,23 @@ enum SecretBox {
     }
 }
 
+/// Giới hạn tối đa số ứng dụng ghi nhớ trạng thái V/E để `config.json` không phình vô hạn.
+private let maxRememberedAppStates = 200
+
 /// Phần riêng tư của cài đặt.
 struct PrivateSettings: Codable, Equatable {
     var macros: [String: String] = [:]
     var bypassApps: [String] = []
-    var appInputStates: [String: Bool] = [:]
+    var appInputStates: [String: Bool] = [:] {
+        didSet {
+            if appInputStates.count > maxRememberedAppStates {
+                let excess = appInputStates.count - maxRememberedAppStates
+                for key in appInputStates.keys.sorted().prefix(excess) {
+                    appInputStates.removeValue(forKey: key)
+                }
+            }
+        }
+    }
 
     var isEmpty: Bool { self == PrivateSettings() }
 

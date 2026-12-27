@@ -65,7 +65,11 @@ final class SettingsModel: ObservableObject {
         didSet {
             guard state != oldValue, !isSyncing else { return }
             if state.appearanceMode != oldValue.appearanceMode { EnViL10n.applyAppearance(state.appearanceMode) }
-            onApply(state)
+            let next = state
+            // Nhường nhịp vẽ hiện tại để công tắc trượt mượt 60/120fps rồi mới đẩy FFI + lưu cấu hình.
+            DispatchQueue.main.async { [weak self] in
+                self?.onApply(next)
+            }
         }
     }
     @Published var page: SettingsPage? = .typing
@@ -198,14 +202,14 @@ final class EnViPreferencesWindowController: NSWindowController, NSWindowDelegat
         let host = NSHostingController(rootView: SettingsRoot(model: model))
         host.sizingOptions = []
         let window = EnViSettingsWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 660, height: 468),
+            contentRect: NSRect(x: 0, y: 0, width: 728, height: 500),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false
         )
         window.contentViewController = host
         window.title = "EnVi — \((model.page ?? .typing).title(model))"
-        window.setContentSize(NSSize(width: 660, height: 468))
-        window.contentMinSize = NSSize(width: 620, height: 440)
+        window.setContentSize(NSSize(width: 728, height: 500))
+        window.contentMinSize = NSSize(width: 660, height: 460)
         window.layoutIfNeeded()
         window.center()
         super.init(window: window)

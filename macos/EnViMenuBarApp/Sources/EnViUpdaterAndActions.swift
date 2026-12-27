@@ -366,13 +366,13 @@ extension EnViMenuBarAppDelegate {
             state: initial,
             onApply: { [weak self] st in
                 guard let self = self else { return }
-                let oldAppearance = self.config.appearanceMode
                 let oldEnabled = self.config.vietnameseEnabled
                 let oldMethod = self.config.method
                 let oldBadge = self.config.badgeStyle
                 let oldLang = self.config.uiLanguage
                 let oldHotkey = self.config.toggleHotkey
-                let oldLaunch = self.isLaunchAtLoginEnabled()
+                let oldLaunch = self.config.launchAtLogin
+                let oldQuitRivals = self.config.quitRivals
                 let oldMacros = self.config.macros
                 let oldMacroEnabled = self.config.macroEnabled
 
@@ -404,10 +404,12 @@ extension EnViMenuBarAppDelegate {
                 self.config.bypassApps = st.bypassApps
                 self.isBypassAppCached = st.bypassApps.contains { $0.caseInsensitiveCompare(self.activeBundleId) == .orderedSame }
                 self.publishTapState()
-                self.checkRivals()
 
-                if oldAppearance != st.appearanceMode {
-                    EnViL10n.applyAppearance(st.appearanceMode)
+                // Chỉ quét bộ gõ khác khi người dùng bật/tắt mục này (tránh gọi CGGetEventTapList trên Main Thread mỗi cú click).
+                if oldQuitRivals != st.quitRivals {
+                    DispatchQueue.global(qos: .utility).async { [weak self] in
+                        DispatchQueue.main.async { self?.checkRivals() }
+                    }
                 }
                 if oldLaunch != st.launchAtLogin {
                     self.setLaunchAtLogin(st.launchAtLogin)

@@ -1,33 +1,37 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
-# Clean 1-command uninstaller for EnVi on macOS.
+# Gỡ sạch hoàn toàn EnVi trên macOS (ứng dụng, LaunchAgent tự khởi động và tùy chọn xóa cấu hình).
+
 set -euo pipefail
 
-echo "==> Stopping EnVi..."
-pkill -x EnVi 2>/dev/null || true
-pkill -x EV 2>/dev/null || true
-pkill -x VnKey 2>/dev/null || true
-
-echo "==> Removing LaunchAgents..."
-for lbl in "io.github.npst6.VnKey.plist" "io.github.npst6.vnkey.plist" "io.github.npst6.EnVi.plist" "io.github.npst6.EV.plist" "io.github.npst6.ev.plist"; do
-    PLIST="$HOME/Library/LaunchAgents/$lbl"
-    if [ -f "$PLIST" ]; then
-        launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
-        rm -f "$PLIST"
-    fi
-done
-
-echo "==> Removing /Applications/EnVi.app..."
-rm -rf "/Applications/EnVi.app" "/Applications/EnVi.app.prev" "/Applications/EV.app" "/Applications/VnKey.app"
-
-# Gỡ luôn quyền đã cấp, không để mục "ma" trong Cài đặt hệ thống.
-tccutil reset Accessibility io.github.npst6.EV >/dev/null 2>&1 || true
-tccutil reset ListenEvent io.github.npst6.EV >/dev/null 2>&1 || true
-
-if [ "${1:-}" = "--purge-config" ]; then
-    echo "==> Purging user configuration..."
-    rm -rf "$HOME/Library/Application Support/EV" "$HOME/Library/Application Support/EnVi"
+PURGE_DATA=0
+if [[ "${1:-}" == "--purge" ]]; then
+  PURGE_DATA=1
 fi
 
-echo "UNINSTALL_OK: EnVi cleanly removed from macOS."
+echo "==> Đang dừng EnVi..."
+pkill -x EnVi 2>/dev/null || true
+
+echo "==> Đang gỡ LaunchAgent tự khởi động..."
+for plist in \
+  "$HOME/Library/LaunchAgents/io.github.npst6.EnVi.plist" \
+  "$HOME/Library/LaunchAgents/io.github.npst6.EV.plist"; do
+  if [[ -f "$plist" ]]; then
+    launchctl unload "$plist" 2>/dev/null || true
+    rm -f "$plist"
+  fi
+done
+
+echo "==> Đang gỡ /Applications/EnVi.app..."
+rm -rf "/Applications/EnVi.app"
+
+if [[ "$PURGE_DATA" -eq 1 ]]; then
+  echo "==> Đang xóa cấu hình và từ gõ tắt ($HOME/Library/Application Support/EV)..."
+  rm -rf "$HOME/Library/Application Support/EV"
+else
+  echo "ℹ Cấu hình cá nhân được giữ lại ở: $HOME/Library/Application Support/EV"
+  echo "  (Chạy lại với --purge nếu muốn xóa sạch cả cấu hình và từ gõ tắt.)"
+fi
+
+echo "✓ Đã gỡ EnVi xong."

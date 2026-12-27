@@ -43,14 +43,14 @@ struct Painter<'a> {
     mouse: Option<(f32, f32)>,
 }
 
-/// Thanh cuộn: vị trí núm kéo nằm gọn bên dưới thanh đầu cố định, hoặc `None` nếu trang vừa cửa sổ.
+/// Thanh cuộn: vị trí núm kéo nằm gọn bên lề phải vùng nội dung, hoặc `None` nếu trang vừa cửa sổ.
 pub fn scroll_thumb(height: f32, view_h: f32, scroll: f32) -> Option<Rect> {
     let most = height - view_h;
     if most <= 0.5 {
         return None;
     }
-    let top = 92.0_f32;
-    let track = (view_h - top - 8.0).max(32.0);
+    let top = 12.0_f32;
+    let track = (view_h - top - 12.0).max(32.0);
     let h = (track * view_h / height).max(28.0).min(track);
     let y = top + (track - h) * (scroll / most).clamp(0.0, 1.0);
     Some(Rect::new(WINDOW_W - 10.0, y, 5.0, h))
@@ -180,36 +180,25 @@ impl Painter<'_> {
         let id = element.id;
         match &element.kind {
             Kind::Sidebar => {
-                // Thanh đầu cố định với nền tinh gọn và vạch phân cách hairline phía dưới.
+                // Cột trái Sidebar cố định với nền tinh gọn và vạch phân cách dọc hairline bên phải.
                 canvas.round(rect, 0.0, solid(colors.sidebar));
                 let px = 1.0 / canvas.scale;
                 canvas.round(
-                    Rect::new(rect.x, rect.bottom() - px, rect.w, px),
+                    Rect::new(rect.right() - px, rect.y, px, rect.h),
                     0.0,
                     colors.line,
                 );
             }
             Kind::NavSelected => {
-                // Kiểu Apple Segmented: nền trắng nổi (Sáng) hoặc xám sáng (Tối) với bóng mềm, không tô cục xanh chói.
-                canvas.round(
-                    Rect {
-                        y: rect.y + 1.0,
-                        ..rect
-                    },
-                    6.0,
-                    Shade {
-                        color: Rgb::BLACK,
-                        alpha: if self.look.dark { 0.28 } else { 0.12 },
-                    },
-                );
+                // Mục Sidebar đang chọn: nền trắng nổi (Sáng) hoặc xám sáng #3A3A3E (Tối) + viền mảnh chuẩn Raycast/Apple.
                 let fill = if self.look.dark {
-                    Rgb(0x4A_4A4E)
+                    Rgb(0x3A_3A3E)
                 } else {
                     Rgb::WHITE
                 };
-                canvas.round(rect, 6.0, solid(fill));
-                self.hairline(rect, 6.0);
-                self.focus_ring(id, rect, 6.0);
+                canvas.round(rect, 8.0, solid(fill));
+                self.hairline(rect, 8.0);
+                self.focus_ring(id, rect, 8.0);
             }
             Kind::Card => {
                 // Bóng đổ mềm 2 tầng chuẩn Apple HIG & Windows 11 giúp thẻ nổi khối sắc nét trên nền cửa sổ.

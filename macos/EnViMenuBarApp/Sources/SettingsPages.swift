@@ -50,74 +50,98 @@ struct SettingsRoot: View {
             : Color(red: 0x0A / 255.0, green: 0x66 / 255.0, blue: 0xD6 / 255.0)
     }
 
-    private var tabPillFill: Color {
+    private var sidebarBg: Color {
         colorScheme == .dark
-            ? Color(red: 0x4A / 255.0, green: 0x4A / 255.0, blue: 0x4E / 255.0)
+            ? Color(red: 0x25 / 255.0, green: 0x25 / 255.0, blue: 0x27 / 255.0)
+            : Color(red: 0xEC / 255.0, green: 0xEC / 255.0, blue: 0xEF / 255.0)
+    }
+
+    private var navSelectedFill: Color {
+        colorScheme == .dark
+            ? Color(red: 0x3A / 255.0, green: 0x3A / 255.0, blue: 0x3E / 255.0)
             : Color.white
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Cài đặt v4 đồng bộ 3 hệ: thanh đầu gọn + 5 Tab kiểu Apple Segmented (660×468).
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
+        HStack(spacing: 0) {
+            // Cài đặt v5 — phong cách Apple System Settings / Raycast (700×500): Sidebar 188px cố định + nội dung thoáng rộng.
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
                     Image(nsImage: NSApp.applicationIconImage)
                         .resizable()
-                        .frame(width: 24, height: 24)
-                    Text("EnVi v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
-                        .font(.system(size: 14, weight: .semibold))
-                    Spacer()
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(Color.green)
-                            .frame(width: 7, height: 7)
-                        Text(model.L("Đang hoạt động", "Active"))
+                        .frame(width: 26, height: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("EnVi")
+                            .font(.system(size: 14.5, weight: .semibold))
+                        Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
+                    Spacer()
                 }
-                // Thanh 5 Tab kiểu Apple Segmented (nền trắng/xám nổi, chữ đậm — không tô cục xanh chói).
-                HStack(spacing: 3) {
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 16)
+
+                VStack(spacing: 3) {
                     ForEach(SettingsPage.allCases) { page in
                         let selected = (model.page ?? .typing) == page
                         Button {
                             model.page = page
                         } label: {
-                            Text(page.title(model))
-                                .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? Color.primary : Color.secondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(selected ? tabPillFill : Color.clear)
-                                        .shadow(color: selected ? .black.opacity(colorScheme == .dark ? 0.28 : 0.12) : .clear, radius: 1.5, y: 1)
-                                )
+                            HStack(spacing: 10) {
+                                SymbolTile(symbol: page.symbol, color: page == .typing ? accentColor : page.color, size: 22)
+                                Text(page.title(model))
+                                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 8)
+                            .frame(height: 34)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(selected ? navSelectedFill : Color.clear)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(selected ? Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08) : Color.clear, lineWidth: 0.5)
+                            )
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(page.title(model))
                     }
                 }
-                .padding(2.5)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(0.06))
-                )
+                .padding(.horizontal, 10)
+
+                Spacer()
+
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Color.green)
+                        .frame(width: 7, height: 7)
+                    Text(model.L("Đang hoạt động", "Active"))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 14)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 9)
-            .padding(.bottom, 9)
-            .background(.bar)
+            .frame(width: 188)
+            .frame(maxHeight: .infinity)
+            .background(sidebarBg)
+
             Divider()
+
             Group {
                 switch model.page ?? .typing {
                 case .typing: TypingPage(model: model, accent: accentColor)
-                case .shortcuts: ShortcutsPage(model: model).formStyle(.grouped)
-                case .apps: AppsPage(model: model).formStyle(.grouped)
-                case .system: SystemPage(model: model).formStyle(.grouped)
-                case .about: AboutPage(model: model).formStyle(.grouped)
+                case .shortcuts: ShortcutsPage(model: model)
+                case .apps: AppsPage(model: model)
+                case .system: SystemPage(model: model)
+                case .about: AboutPage(model: model)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .tint(accentColor)
     }
@@ -139,73 +163,84 @@ private struct SymbolTile: View {
                 RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                     .strokeBorder(.white.opacity(0.24), lineWidth: 0.5)
             )
-            .shadow(color: color.opacity(0.22), radius: 2, y: 1)
             .accessibilityHidden(true)
     }
 }
 
-/// Công tắc có dòng giải thích bên dưới.
-private struct Switch: View {
-    let title: String
-    let note: String
-    @Binding var isOn: Bool
-
-    init(_ title: String, _ note: String, _ isOn: Binding<Bool>) {
-        self.title = title
-        self.note = note
-        _isOn = isOn
-    }
+/// Khung chung cho mọi trang Cài đặt: tiêu đề 20pt + vùng cuộn thoáng mắt đồng nhất 100%.
+private struct SettingsPageShell<Content: View>: View {
+    let title: String?
+    @ViewBuilder let content: Content
 
     var body: some View {
-        Toggle(isOn: $isOn) {
-            Text(title)
-            Text(note)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let title {
+                    Text(title)
+                        .font(.system(size: 20, weight: .bold))
+                        .padding(.leading, 2)
+                }
+                content
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 22)
         }
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
-/// Thẻ nhóm gọn cho bố cục 2 cột không cuộn trên trang Gõ phím.
-private struct CompactCard<Content: View>: View {
-    let title: String
+/// Thẻ nhóm thoáng mắt chuẩn Apple System Settings / Raycast (nền phẳng, không shadow blur nặng GPU).
+private struct SettingsCard<Content: View>: View {
+    let title: String?
     @ViewBuilder let content: Content
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 10)
+        VStack(alignment: .leading, spacing: 6) {
+            if let title {
+                Text(title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 12)
+            }
             VStack(spacing: 0) {
                 content
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(colorScheme == .dark ? Color(white: 0.16) : Color.white)
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.05), radius: 3, y: 1)
+                    .fill(colorScheme == .dark ? Color(red: 0x2B / 255.0, green: 0x2B / 255.0, blue: 0x2E / 255.0) : Color.white)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.06), lineWidth: 0.5)
+                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08), lineWidth: 0.5)
             )
         }
     }
 }
 
-/// Dòng công tắc gọn 1 hàng cho bố cục 2 cột.
-private struct CompactToggle: View {
+/// Dòng công tắc thoáng mắt 1 hoặc 2 dòng (nhãn căn trái, công tắc sát mép phải chuẩn Apple HIG).
+private struct SettingToggleRow: View {
     let title: String
+    var note: String? = nil
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle(isOn: $isOn) {
-            Text(title).font(.system(size: 12.5))
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13))
+                if let note {
+                    Text(note).font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            Toggle("", isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
         }
-        .toggleStyle(.switch)
-        .controlSize(.small)
-        .frame(height: 30)
+        .padding(.vertical, note == nil ? 7 : 8)
     }
 }
 
@@ -213,154 +248,144 @@ private struct TypingPage: View {
     @ObservedObject var model: SettingsModel
     let accent: Color
     @State private var sampleText: String = ""
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(spacing: 10) {
+        SettingsPageShell(title: model.L("Gõ phím", "Typing")) {
             if !model.isTrusted {
-                HStack(spacing: 8) {
-                    Label(model.L("Cần quyền Trợ năng để gõ được", "Accessibility access is needed to type"),
-                          systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.orange)
-                    Spacer()
-                    Button(model.L("Mở Cài đặt…", "Open Settings…")) { openAccessibility() }
-                        .controlSize(.small)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-
-            // Thẻ Hero 1 dòng: Bật/tắt gõ Việt + ô gõ thử trực tiếp ngay trên cùng.
-            HStack(spacing: 12) {
-                SymbolTile(symbol: "keyboard.fill", color: accent, size: 32)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(model.L("Gõ tiếng Việt", "Vietnamese Typing")).font(.system(size: 13.5, weight: .semibold))
-                    Text(model.L("Nhớ riêng cho từng ứng dụng", "Remembered for each app"))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                TextField(model.L("Gõ thử…", "Test…"), text: $sampleText)
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
-                    .frame(width: 170)
-                Toggle("", isOn: $model.state.enabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(colorScheme == .dark ? Color(white: 0.16) : Color.white)
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.05), radius: 3, y: 1)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.06), lineWidth: 0.5)
-            )
-
-            // Bố cục 2 cột đối xứng 0 cần cuộn (khớp Windows & Linux).
-            HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 10) {
-                    CompactCard(title: model.L("Cơ bản", "Basics")) {
-                        HStack {
-                            Text(model.L("Kiểu gõ", "Input Method")).font(.system(size: 12.5))
-                            Spacer()
-                            Picker("", selection: $model.state.method) {
-                                Text("Telex").tag(UInt8(0))
-                                Text("VNI").tag(UInt8(1))
-                                Text("VIQR").tag(UInt8(2))
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.segmented)
+                    HStack(spacing: 8) {
+                        Label(model.L("Cần quyền Trợ năng để gõ được", "Accessibility access is needed to type"),
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Button(model.L("Mở Cài đặt…", "Open Settings…")) { openAccessibility() }
                             .controlSize(.small)
-                            .frame(width: 156)
-                        }
-                        .frame(height: 30)
-                        Divider()
-                        HStack {
-                            Text(model.L("Phím chuyển", "Switch Key")).font(.system(size: 12.5))
-                            Spacer()
-                            Picker("", selection: $model.state.toggleHotkey) {
-                                Text("Control + Shift").tag("ctrl+shift")
-                                Text("Option + Shift").tag("opt+shift")
-                                Text("Option + Z").tag("opt+z")
-                                Text("Control + Option + E").tag("ctrl+opt+e")
-                                Text("Control + Shift + E").tag("ctrl+shift+e")
-                                Text("Command + Shift + E").tag("cmd+shift+e")
-                            }
-                            .labelsHidden()
-                            .controlSize(.small)
-                            .frame(maxWidth: 162)
-                        }
-                        .frame(height: 30)
-                        Divider()
-                        HStack {
-                            Text(model.L("Bảng mã", "Charset")).font(.system(size: 12.5))
-                            Spacer()
-                            Picker("", selection: $model.state.outputCharset) {
-                                Text("Unicode").tag(UInt8(0))
-                                Text("TCVN3 (ABC)").tag(UInt8(1))
-                                Text("VNI Windows").tag(UInt8(2))
-                            }
-                            .labelsHidden()
-                            .controlSize(.small)
-                            .frame(maxWidth: 150)
-                        }
-                        .frame(height: 30)
-                        Divider()
-                        CompactToggle(title: model.L("Âm báo khi chuyển", "Switch Sound"), isOn: $model.state.toggleSound)
                     }
-
-                    CompactCard(title: model.L("Tương thích", "Compatibility")) {
-                        CompactToggle(title: model.L("Tự tắt bộ gõ khác", "Quit Other IMEs"), isOn: $model.state.quitRivals)
-                        Divider()
-                        HStack {
-                            Text(model.L("Điều khiển từ xa", "Remote Desktop")).font(.system(size: 12.5))
-                            Spacer()
-                            Picker("", selection: $model.state.remoteMode) {
-                                Text(model.L("Nhường máy xa", "Yield to remote")).tag(UInt8(0))
-                                Text(model.L("Gõ trực tiếp", "Direct typing")).tag(UInt8(1))
-                            }
-                            .labelsHidden()
-                            .controlSize(.small)
-                            .frame(maxWidth: 146)
-                        }
-                        .frame(height: 30)
-                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .frame(maxWidth: .infinity)
 
-                VStack(spacing: 10) {
-                    CompactCard(title: model.L("Đặt dấu & Chính tả", "Tones & Spelling")) {
-                        CompactToggle(title: model.L("Đặt dấu mới (hoà, thuý)", "Modern Tones (hoà, thuý)"), isOn: $model.state.modernTone)
-                        Divider()
-                        CompactToggle(title: model.L("Giữ nguyên từ tiếng Anh", "Keep English Words"), isOn: $model.state.smartRestore)
-                        Divider()
-                        CompactToggle(title: model.L("Tự sửa lỗi gõ nhầm", "Fix Typos"), isOn: $model.state.autoCorrect)
-                        Divider()
-                        CompactToggle(title: model.L("Gõ W đứng riêng → ư", "Standalone W → ư"), isOn: $model.state.wStandaloneUHorn)
+                // Thẻ Hero đầu trang: Bật/tắt gõ Việt + ô gõ thử trực tiếp.
+                SettingsCard(title: nil) {
+                    HStack(spacing: 12) {
+                        SymbolTile(symbol: "keyboard.fill", color: accent, size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.L("Gõ tiếng Việt", "Vietnamese Typing")).font(.system(size: 14, weight: .semibold))
+                            Text(model.L("Tự nhớ riêng cho từng ứng dụng", "Remembered for each app"))
+                                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: $model.state.enabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
                     }
-
-                    CompactCard(title: model.L("Tiện ích gõ nhanh", "Smart Typing")) {
-                        CompactToggle(title: model.L("Viết hoa đầu câu", "Capitalize Sentences"), isOn: $model.state.autoCapitalize)
-                        Divider()
-                        CompactToggle(title: model.L("Gõ nhanh phụ âm", "Quick Consonants"), isOn: $model.state.quickTyping)
-                        Divider()
-                        CompactToggle(title: model.L("Bấm ESC khôi phục gốc", "ESC Restores Raw"), isOn: $model.state.escRestoreRaw)
-                    }
+                    .padding(.vertical, 8)
+                    Divider()
+                    TextField(model.L("Gõ vào đây để thử (vd: vieetj → việt)…", "Type here to test (e.g. vieetj → việt)…"), text: $sampleText)
+                        .textFieldStyle(.roundedBorder)
+                        .padding(.vertical, 8)
                 }
-                .frame(maxWidth: .infinity)
-            }
-            Spacer(minLength: 0)
+
+                SettingsCard(title: model.L("Cơ bản", "Basics")) {
+                    HStack {
+                        Text(model.L("Kiểu gõ", "Input Method")).font(.system(size: 13))
+                        Spacer()
+                        Picker("", selection: $model.state.method) {
+                            Text("Telex").tag(UInt8(0))
+                            Text("VNI").tag(UInt8(1))
+                            Text("VIQR").tag(UInt8(2))
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 186)
+                    }
+                    .padding(.vertical, 7)
+                    Divider()
+                    HStack {
+                        Text(model.L("Phím chuyển Việt – Anh", "Switch Shortcut")).font(.system(size: 13))
+                        Spacer()
+                        Picker("", selection: $model.state.toggleHotkey) {
+                            Text("Control + Shift").tag("ctrl+shift")
+                            Text("Option + Shift").tag("opt+shift")
+                            Text("Option + Z").tag("opt+z")
+                            Text("Control + Option + E").tag("ctrl+opt+e")
+                            Text("Control + Shift + E").tag("ctrl+shift+e")
+                            Text("Command + Shift + E").tag("cmd+shift+e")
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 186)
+                    }
+                    .padding(.vertical, 7)
+                    Divider()
+                    HStack {
+                        Text(model.L("Bảng mã", "Character Set")).font(.system(size: 13))
+                        Spacer()
+                        Picker("", selection: $model.state.outputCharset) {
+                            Text("Unicode").tag(UInt8(0))
+                            Text("TCVN3 (ABC)").tag(UInt8(1))
+                            Text("VNI Windows").tag(UInt8(2))
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 160)
+                    }
+                    .padding(.vertical, 7)
+                    Divider()
+                    SettingToggleRow(title: model.L("Âm báo khi chuyển", "Sound When Switching"), isOn: $model.state.toggleSound)
+                }
+
+                SettingsCard(title: model.L("Đặt dấu & Chính tả", "Tones & Spelling")) {
+                    SettingToggleRow(
+                        title: model.L("Đặt dấu kiểu mới (hoà, thuý)", "Modern Tone Marks (hoà, thuý)"),
+                        note: model.L("Tắt để dùng kiểu cũ (hòa, thúy)", "Turn off for classic (hòa, thúy)"),
+                        isOn: $model.state.modernTone
+                    )
+                    Divider()
+                    SettingToggleRow(
+                        title: model.L("Giữ nguyên từ tiếng Anh", "Keep English Words"),
+                        note: model.L("Tự nhận diện từ tiếng Anh và địa chỉ web", "Skips English words and web addresses"),
+                        isOn: $model.state.smartRestore
+                    )
+                    Divider()
+                    SettingToggleRow(
+                        title: model.L("Tự sửa lỗi gõ nhầm", "Fix Typos"),
+                        note: model.L("Sửa đảo phím và nhầm g / gh", "Fixes swapped keys and g / gh mix-ups"),
+                        isOn: $model.state.autoCorrect
+                    )
+                }
+
+                SettingsCard(title: model.L("Tiện ích & Tương thích", "Smart Typing & Compatibility")) {
+                    SettingToggleRow(title: model.L("Viết hoa đầu câu", "Capitalize Sentences"), isOn: $model.state.autoCapitalize)
+                    Divider()
+                    SettingToggleRow(
+                        title: model.L("Gõ nhanh phụ âm", "Quick Consonants"),
+                        note: "cc → ch, nn → ng, f → ph, j → gi",
+                        isOn: $model.state.quickTyping
+                    )
+                    Divider()
+                    SettingToggleRow(
+                        title: model.L("Bấm ESC khôi phục chữ gốc", "ESC Restores Raw Text"),
+                        note: model.L("Hoàn tác 1 chạm về phím gốc đang gõ", "One-tap undo back to raw ASCII"),
+                        isOn: $model.state.escRestoreRaw
+                    )
+                    Divider()
+                    SettingToggleRow(title: model.L("Gõ W đứng riêng → ư", "Standalone W → ư"), isOn: $model.state.wStandaloneUHorn)
+                    Divider()
+                    SettingToggleRow(title: model.L("Tự tắt bộ gõ khác", "Quit Other IMEs"), isOn: $model.state.quitRivals)
+                    Divider()
+                    HStack {
+                        Text(model.L("Điều khiển từ xa", "Remote Desktop")).font(.system(size: 13))
+                        Spacer()
+                        Picker("", selection: $model.state.remoteMode) {
+                            Text(model.L("Nhường máy xa", "Yield to remote")).tag(UInt8(0))
+                            Text(model.L("Gõ trực tiếp", "Direct typing")).tag(UInt8(1))
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 160)
+                    }
+                    .padding(.vertical, 7)
+                }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
@@ -392,53 +417,75 @@ private struct ShortcutsPage: View {
     @FocusState private var isKeyFocused: Bool
 
     var body: some View {
-        Form {
-            Section {
-                Switch(
-                    model.L("Bật gõ tắt", "Text Shortcuts"),
-                    model.L("Gõ từ tắt rồi bấm phím cách", "Type a shortcut, then press Space"), $model.state.macroEnabled
-                )
-                Switch(
-                    model.L("Dùng cả khi gõ tiếng Anh", "Also in English Mode"),
-                    model.L("Chỉ thay từ tắt, không đặt dấu", "Expands shortcuts without adding tones"), $model.state.macroInEnglish
-                )
-                .disabled(!model.state.macroEnabled)
-            }
-            Section(model.L("Thêm từ mới", "New Shortcut")) {
-                TextField(model.L("Từ tắt", "Shortcut"), text: $key, prompt: Text("vn"))
-                    .focused($isKeyFocused)
-                TextField(model.L("Nội dung", "Replacement"), text: $text, prompt: Text("Việt Nam"))
-                    .onSubmit(add)
-                HStack {
-                    Spacer()
-                    Button(model.L("Thêm", "Add"), action: add)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(cleanKey.isEmpty || cleanText.isEmpty)
+        SettingsPageShell(title: model.L("Gõ tắt", "Shortcuts")) {
+            SettingsCard(title: nil) {
+                    SettingToggleRow(
+                        title: model.L("Bật gõ tắt", "Text Shortcuts"),
+                        note: model.L("Gõ từ tắt rồi bấm phím cách", "Type a shortcut, then press Space"),
+                        isOn: $model.state.macroEnabled
+                    )
+                    Divider()
+                    SettingToggleRow(
+                        title: model.L("Dùng cả khi gõ tiếng Anh", "Also in English Mode"),
+                        note: model.L("Chỉ thay từ tắt, không đặt dấu", "Expands shortcuts without adding tones"),
+                        isOn: $model.state.macroInEnglish
+                    )
+                    .disabled(!model.state.macroEnabled)
                 }
-            }
-            Section {
-                if model.state.macros.isEmpty {
-                    Text(model.L("Chưa có từ gõ tắt nào", "No shortcuts yet")).foregroundStyle(.secondary)
+
+                SettingsCard(title: model.L("Thêm từ mới", "New Shortcut")) {
+                    HStack(spacing: 8) {
+                        TextField(model.L("Từ tắt", "Shortcut"), text: $key, prompt: Text("vn"))
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 110)
+                            .focused($isKeyFocused)
+                        TextField(model.L("Nội dung", "Replacement"), text: $text, prompt: Text("Việt Nam"))
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit(add)
+                        Button(model.L("Thêm", "Add"), action: add)
+                            .buttonStyle(.borderedProminent)
+                            .disabled(cleanKey.isEmpty || cleanText.isEmpty)
+                    }
+                    .padding(.vertical, 8)
                 }
-                ForEach(model.state.macros.keys.sorted(), id: \.self) { key in
-                    LabeledContent {
-                        HStack(spacing: 10) {
-                            Text(model.state.macros[key] ?? "").foregroundStyle(.secondary).lineLimit(2)
-                            RemoveButton(label: model.L("Xóa", "Remove")) { model.state.macros.removeValue(forKey: key) }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(model.L("Từ gõ tắt", "Saved Shortcuts"))
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, 12)
+                        Spacer()
+                        Button(model.L("Nhập…", "Import…")) { model.importMacros() }.controlSize(.small)
+                        Button(model.L("Xuất…", "Export…")) { model.exportMacros() }
+                            .controlSize(.small)
+                            .disabled(model.state.macros.isEmpty)
+                    }
+                    SettingsCard(title: nil) {
+                        if model.state.macros.isEmpty {
+                            Text(model.L("Chưa có từ gõ tắt nào", "No shortcuts yet"))
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 10)
+                        } else {
+                            let keys = model.state.macros.keys.sorted()
+                            ForEach(Array(keys.enumerated()), id: \.element) { idx, k in
+                                if idx > 0 { Divider() }
+                                HStack(spacing: 10) {
+                                    Text(k).font(.system(size: 13, weight: .semibold)).frame(minWidth: 72, alignment: .leading)
+                                    Text(model.state.macros[k] ?? "")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                    Spacer()
+                                    RemoveButton(label: model.L("Xóa", "Remove")) { model.state.macros.removeValue(forKey: k) }
+                                }
+                                .padding(.vertical, 8)
+                            }
                         }
-                    } label: {
-                        Text(key).font(.body.weight(.semibold))
                     }
                 }
-            } header: {
-                HStack {
-                    Text(model.L("Từ gõ tắt", "Saved Shortcuts"))
-                    Spacer()
-                    Button(model.L("Nhập…", "Import…")) { model.importMacros() }
-                    Button(model.L("Xuất…", "Export…")) { model.exportMacros() }.disabled(model.state.macros.isEmpty)
-                }
-                .controlSize(.small)
-            }
         }
     }
 
@@ -456,43 +503,97 @@ private struct ShortcutsPage: View {
 
 private struct AppsPage: View {
     @ObservedObject var model: SettingsModel
+    @State private var openApps: [String] = []
 
     var body: some View {
-        Form {
-            Section {
-                if model.state.bypassApps.isEmpty {
-                    Text(model.L("Chưa chọn ứng dụng nào", "No apps yet")).foregroundStyle(.secondary)
-                }
-                ForEach(model.state.bypassApps, id: \.self) { id in
-                    LabeledContent {
-                        RemoveButton(label: model.L("Xóa", "Remove")) { model.state.bypassApps.removeAll { $0 == id } }
-                    } label: {
-                        AppLabel(id: id)
-                    }
-                }
-                HStack {
-                    Spacer()
-                    Menu(model.L("Thêm ứng dụng", "Add App")) {
-                        ForEach(candidates, id: \.self) { id in
-                            Button { model.state.bypassApps.append(id) } label: { AppLabel(id: id) }
+        SettingsPageShell(title: model.L("Ứng dụng", "Apps")) {
+            SettingsCard(title: model.L("Luôn gõ tiếng Anh trong", "Always Type English In")) {
+                    if model.state.bypassApps.isEmpty {
+                        Text(model.L("Chưa chọn ứng dụng nào", "No apps yet"))
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 10)
+                    } else {
+                        ForEach(Array(model.state.bypassApps.enumerated()), id: \.element) { idx, id in
+                            if idx > 0 { Divider() }
+                            HStack {
+                                AppLabel(id: id)
+                                Spacer()
+                                RemoveButton(label: model.L("Xóa", "Remove")) { model.state.bypassApps.removeAll { $0 == id } }
+                            }
+                            .padding(.vertical, 7)
                         }
                     }
-                    .fixedSize()
+                    Divider()
+                    HStack {
+                        Text(model.L("Ô mật khẩu luôn được tự bỏ qua.", "Password fields are always skipped."))
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Menu(model.L("Thêm ứng dụng", "Add App")) {
+                            ForEach(candidates, id: \.self) { id in
+                                Button { model.state.bypassApps.append(id) } label: { AppLabel(id: id) }
+                            }
+                        }
+                        .fixedSize()
+                    }
+                    .padding(.vertical, 8)
                 }
-            } header: {
-                Text(model.L("Luôn gõ tiếng Anh trong", "Always Type English In"))
-            } footer: {
-                Text(model.L("Ô mật khẩu luôn được tự bỏ qua.", "Password fields are always skipped."))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
         }
+        .onAppear(perform: refreshOpenApps)
     }
 
-    /// App đang mở mà chưa có trong danh sách.
     private var candidates: [String] {
+        let excluded = Set(model.state.bypassApps)
+        return openApps.filter { !excluded.contains($0) }
+    }
+
+    /// Quét danh sách app đang mở một lần khi mở tab (không lặp trong `body` mỗi lần bấm nút).
+    private func refreshOpenApps() {
         let open = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
-        let ids = Set(open.compactMap(\.bundleIdentifier)).subtracting(model.state.bypassApps)
-        return ids.sorted { AppLabel.name($0).localizedCaseInsensitiveCompare(AppLabel.name($1)) == .orderedAscending }
+        let ids = Array(Set(open.compactMap(\.bundleIdentifier)))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let sorted = ids.sorted {
+                AppLabelCache.name($0).localizedCaseInsensitiveCompare(AppLabelCache.name($1)) == .orderedAscending
+            }
+            DispatchQueue.main.async { openApps = sorted }
+        }
+    }
+}
+
+/// Cache tên & biểu tượng app theo `bundleIdentifier` (có trần 200 mục chống phình RAM khi chạy dài ngày).
+private enum AppLabelCache {
+    private static let lock = NSLock()
+    private static let maxEntries = 200
+    private static var names: [String: String] = [:]
+    private static var icons: [String: NSImage] = [:]
+
+    static func name(_ id: String) -> String {
+        lock.lock()
+        if let hit = names[id] { lock.unlock(); return hit }
+        lock.unlock()
+        let path = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path
+        let resolved = path.map(FileManager.default.displayName(atPath:)) ?? id
+        lock.lock()
+        if names.count >= maxEntries { names.removeAll(keepingCapacity: true) }
+        names[id] = resolved
+        lock.unlock()
+        return resolved
+    }
+
+    static func icon(_ id: String) -> NSImage {
+        lock.lock()
+        if let hit = icons[id] { lock.unlock(); return hit }
+        lock.unlock()
+        let path = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path
+        let image = path.map(NSWorkspace.shared.icon(forFile:)) ?? NSWorkspace.shared.icon(for: .applicationBundle)
+        image.size = NSSize(width: 20, height: 20)
+        lock.lock()
+        if icons.count >= maxEntries { icons.removeAll(keepingCapacity: true) }
+        icons[id] = image
+        lock.unlock()
+        return image
     }
 }
 
@@ -500,21 +601,12 @@ private struct AppsPage: View {
 private struct AppLabel: View {
     let id: String
 
-    static func path(_ id: String) -> String? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path }
-    static func name(_ id: String) -> String { path(id).map(FileManager.default.displayName(atPath:)) ?? id }
-
     var body: some View {
         Label {
-            Text(Self.name(id))
+            Text(AppLabelCache.name(id))
         } icon: {
-            Image(nsImage: icon)
+            Image(nsImage: AppLabelCache.icon(id))
         }
-    }
-
-    private var icon: NSImage {
-        let image = Self.path(id).map(NSWorkspace.shared.icon(forFile:)) ?? NSWorkspace.shared.icon(for: .applicationBundle)
-        image.size = NSSize(width: 20, height: 20)
-        return image
     }
 }
 
@@ -522,59 +614,106 @@ private struct SystemPage: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        Form {
-            Section {
-                Picker(model.L("Giao diện", "Appearance"), selection: $model.state.appearanceMode) {
-                    Text(model.L("Tự động", "Auto")).tag(UInt8(0))
-                    Text(model.L("Sáng", "Light")).tag(UInt8(1))
-                    Text(model.L("Tối", "Dark")).tag(UInt8(2))
+        SettingsPageShell(title: model.L("Hệ thống", "System")) {
+            SettingsCard(title: model.L("Hiển thị", "Display")) {
+                    HStack {
+                        Text(model.L("Giao diện", "Appearance")).font(.system(size: 13))
+                        Spacer()
+                        Picker("", selection: $model.state.appearanceMode) {
+                            Text(model.L("Tự động", "Auto")).tag(UInt8(0))
+                            Text(model.L("Sáng", "Light")).tag(UInt8(1))
+                            Text(model.L("Tối", "Dark")).tag(UInt8(2))
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 210)
+                    }
+                    .padding(.vertical, 7)
+                    Divider()
+                    HStack {
+                        Text(model.L("Ngôn ngữ", "Language")).font(.system(size: 13))
+                        Spacer()
+                        Picker("", selection: $model.state.uiLanguage) {
+                            Text(model.L("Theo hệ thống", "System")).tag("auto")
+                            Text("Tiếng Việt").tag("vi")
+                            Text("English").tag("en")
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 160)
+                    }
+                    .padding(.vertical, 7)
+                    Divider()
+                    HStack {
+                        Text(model.L("Biểu tượng thanh menu", "Menu Bar Icon")).font(.system(size: 13))
+                        Spacer()
+                        Picker("", selection: $model.state.badgeStyle) {
+                            Text(model.L("Chữ V / E", "Letter V / E")).tag(UInt8(0))
+                            Text(model.L("Ô màu", "Colored Badge")).tag(UInt8(1))
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 160)
+                    }
+                    .padding(.vertical, 7)
                 }
-                .pickerStyle(.segmented)
-                Picker(model.L("Ngôn ngữ", "Language"), selection: $model.state.uiLanguage) {
-                    Text(model.L("Theo hệ thống", "System")).tag("auto")
-                    Text("Tiếng Việt").tag("vi")
-                    Text("English").tag("en")
+
+                SettingsCard(title: model.L("Khởi động & Cập nhật", "Startup & Updates")) {
+                    SettingToggleRow(title: model.L("Mở cùng macOS", "Open at Login"), isOn: $model.state.launchAtLogin)
+                    Divider()
+                    HStack {
+                        Text(model.L("Quyền Trợ năng", "Accessibility Access")).font(.system(size: 13))
+                        Spacer()
+                        if model.isTrusted {
+                            Label(model.L("Đã cấp", "Granted"), systemImage: "checkmark.circle.fill")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(.green)
+                        } else {
+                            Button(model.L("Mở Cài đặt…", "Open Settings…")) { openAccessibility() }
+                        }
+                    }
+                    .padding(.vertical, 8)
+                    Divider()
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.L("Cập nhật", "Updates")).font(.system(size: 13))
+                            if model.updateText.isEmpty {
+                                Text(model.L("Tự cài khi máy rảnh, luôn kiểm chữ ký", "Installs when idle, always signature-checked"))
+                                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                            } else {
+                                Text(model.updateText).font(.system(size: 11)).foregroundStyle(model.updateColor)
+                            }
+                        }
+                        Spacer()
+                        Button(model.L("Cập nhật", "Update")) { model.onCheckUpdates() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(model.isUpdating)
+                    }
+                    .padding(.vertical, 8)
                 }
-                Picker(model.L("Biểu tượng thanh menu", "Menu Bar Icon"), selection: $model.state.badgeStyle) {
-                    Text(model.L("Chữ V / E", "Letter V / E")).tag(UInt8(0))
-                    Text(model.L("Ô màu", "Colored Badge")).tag(UInt8(1))
-                }
-            }
-            Section {
-                Toggle(model.L("Mở cùng macOS", "Open at Login"), isOn: $model.state.launchAtLogin)
-                LabeledContent(model.L("Quyền Trợ năng", "Accessibility Access")) {
-                    if model.isTrusted {
-                        Label(model.L("Đã cấp", "Granted"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    } else {
-                        Button(model.L("Mở Cài đặt…", "Open Settings…")) { openAccessibility() }
+
+                SettingsCard(title: model.L("Chuyển bảng mã đoạn vừa chép", "Convert Copied Text")) {
+                    HStack {
+                        Text(model.L("Unicode sang", "Unicode to")).font(.system(size: 13))
+                        Spacer()
+                        Button("TCVN3") { model.convert(0, "TCVN3") }
+                        Button("VNI") { model.convert(2, "VNI") }
+                    }
+                    .padding(.vertical, 7)
+                    Divider()
+                    HStack {
+                        Text(model.L("TCVN3 sang", "TCVN3 to")).font(.system(size: 13))
+                        Spacer()
+                        Button("Unicode") { model.convert(1, "Unicode") }
+                    }
+                    .padding(.vertical, 7)
+                    if !model.notice.isEmpty {
+                        Divider()
+                        Text(model.notice)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 6)
                     }
                 }
-                LabeledContent {
-                    Button(model.L("Kiểm tra", "Check Now")) { model.onCheckUpdates() }.disabled(model.isUpdating)
-                } label: {
-                    Text(model.L("Cập nhật", "Updates"))
-                    if model.updateText.isEmpty {
-                        Text(model.L("Tự cài khi máy rảnh, luôn kiểm chữ ký", "Installs when idle, always signature-checked"))
-                    } else {
-                        Text(model.updateText).foregroundStyle(model.updateColor)
-                    }
-                }
-            }
-            Section {
-                LabeledContent(model.L("Unicode sang", "Unicode to")) {
-                    Button("TCVN3") { model.convert(0, "TCVN3") }
-                    Button("VNI") { model.convert(2, "VNI") }
-                }
-                LabeledContent(model.L("TCVN3 sang", "TCVN3 to")) {
-                    Button("Unicode") { model.convert(1, "Unicode") }
-                }
-            } header: {
-                Text(model.L("Chuyển bảng mã đoạn vừa chép", "Convert Copied Text"))
-            } footer: {
-                if !model.notice.isEmpty {
-                    Text(model.notice).frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
         }
     }
 }
@@ -583,33 +722,13 @@ private struct AboutPage: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent(model.L("Phiên bản", "Version"), value: version)
-                LabeledContent {
-                    Button(model.L("Kiểm tra ngay", "Check Now")) { model.onCheckUpdates() }
-                        .disabled(model.isUpdating)
-                } label: {
-                    Text(model.L("Cập nhật phần mềm", "Software Update"))
-                    if model.updateText.isEmpty {
-                        Text(model.L("Tự kiểm tra và cài ngầm khi có bản mới", "Checks and installs updates silently in the background"))
-                    } else {
-                        Text(model.updateText).foregroundStyle(model.updateColor)
-                    }
-                }
-                LabeledContent {
-                    Button(model.L("Lưu đoạn vừa gõ", "Save Last Typing")) { model.onSaveTypingReport() }
-                } label: {
-                    Text(model.L("Gặp lỗi gõ?", "Typing Glitch?"))
-                    Text(model.L("Bấm Control + Option + L ngay lúc đó cũng được", "Or press Control + Option + L right away"))
-                }
-            } header: {
+        ScrollView {
+            VStack(spacing: 16) {
                 VStack(spacing: 8) {
                     Image(nsImage: NSApp.applicationIconImage)
                         .resizable()
-                        .frame(width: 96, height: 96)
-                        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
-                    Text("EnVi").font(.title.bold())
+                        .frame(width: 88, height: 88)
+                    Text("EnVi").font(.system(size: 22, weight: .bold))
                     Text("v\(version)")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -620,13 +739,53 @@ private struct AboutPage: View {
                         model.L("Mọi phím gõ chỉ xử lý trên máy này, không gửi đi đâu.", "Keystrokes stay on this Mac and are never sent anywhere."),
                         systemImage: "lock.shield.fill"
                     )
-                    .font(.subheadline)
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 12)
+                .padding(.top, 12)
+
+                SettingsCard(title: nil) {
+                    HStack {
+                        Text(model.L("Phiên bản", "Version")).font(.system(size: 13))
+                        Spacer()
+                        Text(version).font(.system(size: 13)).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 8)
+                    Divider()
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.L("Cập nhật phần mềm", "Software Update")).font(.system(size: 13))
+                            if model.updateText.isEmpty {
+                                Text(model.L("Tự kiểm tra và cài ngầm khi có bản mới", "Checks and installs updates silently in the background"))
+                                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                            } else {
+                                Text(model.updateText).font(.system(size: 11)).foregroundStyle(model.updateColor)
+                            }
+                        }
+                        Spacer()
+                        Button(model.L("Cập nhật", "Update")) { model.onCheckUpdates() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(model.isUpdating)
+                    }
+                    .padding(.vertical, 8)
+                    Divider()
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.L("Gặp lỗi gõ?", "Typing Glitch?")).font(.system(size: 13))
+                            Text(model.L("Bấm Control + Option + L ngay lúc đó cũng được", "Or press Control + Option + L right away"))
+                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button(model.L("Lưu đoạn vừa gõ", "Save Last Typing")) { model.onSaveTypingReport() }
+                    }
+                    .padding(.vertical, 8)
+                }
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+            .padding(.bottom, 22)
         }
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var version: String {

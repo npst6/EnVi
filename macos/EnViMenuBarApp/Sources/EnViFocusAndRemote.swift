@@ -75,9 +75,11 @@ extension EnViMenuBarAppDelegate {
             // Nhả chuột mới biết là đặt con trỏ hay bôi đen.
             if event.type == .leftMouseUp { self?.recallTextSoon() } else { self?.caretMayHaveMoved() }
         }
-        // Bộ nghe toàn cục không thấy chuột bấm trong cửa sổ của chính EnVi.
+        // Bộ nghe toàn cục không thấy chuột bấm trong cửa sổ của chính EnVi; chỉ xóa từ dở khi đang nhập chữ (không khóa engineLock mỗi cú click nút/tab).
         ownMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
-            if event.type != .leftMouseUp { self?.caretMayHaveMoved() }
+            if event.type != .leftMouseUp, event.window?.firstResponder is NSTextView {
+                self?.caretMayHaveMoved()
+            }
             return event
         }
     }

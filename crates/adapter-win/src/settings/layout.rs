@@ -7,25 +7,21 @@ use super::model::{Action, Choice, Field, Item, Page, Toggle};
 use super::pages::{self, Block, Control, Line, View};
 use super::text::{text, Lang};
 
-pub const WINDOW_W: f32 = 660.0;
-pub const WINDOW_H: f32 = 468.0;
-const HEADER_H: f32 = 80.0;
-const NAV_Y: f32 = 42.0;
-const NAV_H: f32 = 28.0;
-pub const CONTENT_X: f32 = 16.0;
+pub const WINDOW_W: f32 = 728.0;
+pub const WINDOW_H: f32 = 500.0;
+pub const SIDEBAR_W: f32 = 188.0;
+pub const CONTENT_X: f32 = SIDEBAR_W + 24.0;
 /// Thanh cuộn nằm trong lề phải nên thẻ rộng như nhau dù trang có cuộn hay không.
-pub const CONTENT_W: f32 = WINDOW_W - 32.0;
-pub const COL_GAP: f32 = 12.0;
-pub const COL_W: f32 = (CONTENT_W - COL_GAP) / 2.0;
-const TOP: f32 = HEADER_H + 10.0;
-const GAP: f32 = 10.0;
-const HEADING_H: f32 = 17.0;
-const HEADING_GAP: f32 = 5.0;
-pub const PAD: f32 = 12.0;
-const ROW_TALL: f32 = 44.0;
-const ROW: f32 = 34.0;
-const BUTTON_H: f32 = 24.0;
-const FIELD_H: f32 = 26.0;
+pub const CONTENT_W: f32 = WINDOW_W - CONTENT_X - 24.0;
+const TOP: f32 = 22.0;
+const GAP: f32 = 14.0;
+const HEADING_H: f32 = 18.0;
+const HEADING_GAP: f32 = 6.0;
+pub const PAD: f32 = 16.0;
+const ROW_TALL: f32 = 52.0;
+const ROW: f32 = 40.0;
+const BUTTON_H: f32 = 26.0;
+const FIELD_H: f32 = 28.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Rect {
@@ -185,7 +181,7 @@ struct Builder<'a> {
     y: f32,
 }
 
-pub fn build(page: Page, view: &View, lang: Lang, _window_h: f32, measure: &dyn Measure) -> Layout {
+pub fn build(page: Page, view: &View, lang: Lang, window_h: f32, measure: &dyn Measure) -> Layout {
     let mut b = Builder {
         out: Layout::default(),
         view,
@@ -195,12 +191,24 @@ pub fn build(page: Page, view: &View, lang: Lang, _window_h: f32, measure: &dyn 
         w: CONTENT_W,
         y: TOP,
     };
-    b.top_tabs(page);
+    b.sidebar(page, window_h.max(WINDOW_H));
+    // Tiêu đề trang lớn chuẩn Apple System Settings / Raycast (trừ trang Thông tin căn giữa).
+    if page != Page::About {
+        let title = page.title().get(lang);
+        b.text(
+            Rect::new(CONTENT_X + 2.0, b.y, CONTENT_W - 4.0, 28.0),
+            title,
+            Font::Title,
+            Tone::Main,
+            Align::Left,
+        );
+        b.y += 38.0;
+    }
     for block in pages::build(page, view, lang) {
         b.block(block);
     }
     // Khoảng cách sau thẻ cuối đóng vai lề dưới.
-    b.out.height = b.y + 4.0;
+    b.out.height = b.y + 8.0;
     b.out
 }
 
@@ -237,46 +245,41 @@ impl Builder<'_> {
         &mut self.out.widgets[at]
     }
 
-    fn top_tabs(&mut self, page: Page) {
-        let mut top = Vec::new();
-        let mut add = |rect, id, kind| top.push(Element { rect, id, kind });
-        // Nền thanh đầu cố định che phần nội dung cuộn phía trên.
-        let panel = Rect::new(0.0, 0.0, WINDOW_W, HEADER_H);
+    fn sidebar(&mut self, page: Page, window_h: f32) {
+        let mut side = Vec::new();
+        let mut add = |rect, id, kind| side.push(Element { rect, id, kind });
+        // Cột trái Sidebar cố định phong cách Apple System Settings / Raycast.
+        let panel = Rect::new(0.0, 0.0, SIDEBAR_W, window_h);
         add(panel, 0, Kind::Sidebar);
-        // Hàng 1: Logo + tên EnVi + phiên bản bên trái; chấm xanh + trạng thái hoạt động bên phải.
-        add(Rect::new(CONTENT_X, 9.0, 24.0, 24.0), 0, Kind::AppIcon);
+        // Phần thương hiệu trên cùng: Logo 26 + EnVi + phiên bản.
+        add(Rect::new(16.0, 18.0, 26.0, 26.0), 0, Kind::AppIcon);
         add(
-            Rect::new(CONTENT_X + 32.0, 10.0, 180.0, 22.0),
+            Rect::new(50.0, 15.0, SIDEBAR_W - 60.0, 19.0),
             0,
             Kind::Text {
-                text: format!("EnVi v{}", env!("CARGO_PKG_VERSION")),
+                text: "EnVi".to_owned(),
                 font: Font::Brand,
                 tone: Tone::Main,
                 align: Align::Left,
             },
         );
-        let active_txt = text("Đang hoạt động", "Active").get(self.lang);
-        let status_w = self.measure.width(active_txt, Font::Small) + 8.0;
-        let status_x = WINDOW_W - CONTENT_X - status_w;
-        add(Rect::new(status_x - 12.0, 18.0, 7.0, 7.0), 0, Kind::Dot);
         add(
-            Rect::new(status_x, 13.0, status_w, 16.0),
+            Rect::new(50.0, 33.0, SIDEBAR_W - 60.0, 14.0),
             0,
             Kind::Text {
-                text: active_txt.to_owned(),
+                text: format!("v{}", env!("CARGO_PKG_VERSION")),
                 font: Font::Small,
                 tone: Tone::Muted,
                 align: Align::Left,
             },
         );
-        // Hàng 2: Thanh 5 Tab ngang kiểu Apple Segmented (`Gõ phím · Gõ tắt · Ứng dụng · Hệ thống · Thông tin`).
-        let track = Rect::new(CONTENT_X, NAV_Y, CONTENT_W, NAV_H);
-        add(track, 0, Kind::Track);
-        let count = Page::ALL.len() as f32;
-        let inner = track.inset(2.0);
-        let tab_w = inner.w / count;
+        // 5 mục điều hướng có ô biểu tượng màu bo góc 22×22.
+        let mut y = 64.0;
+        let nav_x = 10.0;
+        let nav_w = SIDEBAR_W - 20.0;
+        let nav_h = 34.0;
         for (i, item) in Page::ALL.into_iter().enumerate() {
-            let rect = Rect::new(inner.x + i as f32 * tab_w, inner.y, tab_w, inner.h);
+            let rect = Rect::new(nav_x, y, nav_w, nav_h);
             let selected = item == page;
             add(
                 rect,
@@ -291,17 +294,25 @@ impl Builder<'_> {
                     }
                 },
             );
+            add(
+                rect.middle(rect.x + 8.0, 22.0, 22.0),
+                0,
+                Kind::Tile {
+                    page: item,
+                    glyph: 12,
+                },
+            );
             let tone = if selected { Tone::Main } else { Tone::Muted };
             let nav_font = if selected { Font::Strong } else { Font::Body };
             let title = item.title().get(self.lang);
             add(
-                rect,
+                Rect::new(rect.x + 38.0, rect.y, rect.w - 46.0, rect.h),
                 0,
                 Kind::Text {
                     text: title.to_owned(),
                     font: nav_font,
                     tone,
-                    align: Align::Center,
+                    align: Align::Left,
                 },
             );
             let name = self.chosen(title, selected);
@@ -309,8 +320,23 @@ impl Builder<'_> {
             widget.starts_group = i == 0;
             widget.tab_stop = selected;
             widget.fixed = true;
+            y += nav_h + 3.0;
         }
-        self.out.side = top;
+        // Chân cột trái: chấm xanh + trạng thái hoạt động.
+        let active_txt = text("Đang hoạt động", "Active").get(self.lang);
+        let foot_y = window_h - 28.0;
+        add(Rect::new(18.0, foot_y + 4.0, 7.0, 7.0), 0, Kind::Dot);
+        add(
+            Rect::new(31.0, foot_y, SIDEBAR_W - 42.0, 16.0),
+            0,
+            Kind::Text {
+                text: active_txt.to_owned(),
+                font: Font::Small,
+                tone: Tone::Muted,
+                align: Align::Left,
+            },
+        );
+        self.out.side = side;
     }
 
     /// Windows không cho nút tự vẽ báo trạng thái, nên trạng thái nằm ngay trong tên.
@@ -335,26 +361,6 @@ impl Builder<'_> {
                 actions,
                 lines,
             } => self.group(title, actions, &lines),
-            Block::Columns { left, right } => {
-                let (saved_x, saved_w, start_y) = (self.x, self.w, self.y);
-                self.x = saved_x;
-                self.w = COL_W;
-                self.y = start_y;
-                for sub in left {
-                    self.block(sub);
-                }
-                let left_bottom = self.y;
-                self.x = saved_x + COL_W + COL_GAP;
-                self.w = COL_W;
-                self.y = start_y;
-                for sub in right {
-                    self.block(sub);
-                }
-                let right_bottom = self.y;
-                self.x = saved_x;
-                self.w = saved_w;
-                self.y = left_bottom.max(right_bottom);
-            }
             Block::About { version, privacy } => {
                 let center = self.x + self.w / 2.0;
                 self.push(
@@ -386,7 +392,7 @@ impl Builder<'_> {
     }
 
     fn hero(&mut self, title: &str, sub: &str, toggle: Toggle) {
-        let card = self.card(52.0);
+        let card = self.card(64.0);
         self.out.rows.push(card);
         self.push(
             card,
@@ -398,25 +404,25 @@ impl Builder<'_> {
             },
         );
         self.push(
-            card.middle(card.x + PAD, 34.0, 34.0),
+            card.middle(card.x + PAD, 38.0, 38.0),
             0,
             Kind::Tile {
                 page: Page::Typing,
-                glyph: 19,
+                glyph: 21,
             },
         );
         let switch = card.middle(card.right() - PAD - 44.0, 44.0, 24.0);
-        let x = card.x + PAD + 34.0 + 12.0;
+        let x = card.x + PAD + 38.0 + 12.0;
         let w = switch.x - PAD - x;
         self.text(
-            Rect::new(x, card.y + 8.0, w, 19.0),
+            Rect::new(x, card.y + 13.0, w, 20.0),
             title,
             Font::Brand,
             Tone::Main,
             Align::Left,
         );
         self.text(
-            Rect::new(x, card.y + 28.0, w, 16.0),
+            Rect::new(x, card.y + 34.0, w, 17.0),
             sub,
             Font::Small,
             Tone::Muted,

@@ -71,9 +71,9 @@ pub struct Palette {
 }
 
 pub const LIGHT: Palette = Palette {
-    // Khớp chuẩn SwiftUI `.formStyle(.grouped)` trên macOS: thẻ trắng tinh nổi trên nền xám rất nhẹ.
+    // Khớp chuẩn Apple System Settings / Raycast: sidebar xám dịu, thẻ trắng tinh nổi trên nền #F5F5F7.
     window: Rgb(0xF5_F5F7),
-    sidebar: Rgb(0xEF_EFF2),
+    sidebar: Rgb(0xEC_ECEF),
     card: Rgb(0xFF_FFFF),
     line: black(0.10),
     text: black(0.90),
@@ -86,8 +86,8 @@ pub const LIGHT: Palette = Palette {
 
 pub const DARK: Palette = Palette {
     window: Rgb(0x1E_1E1E),
-    sidebar: Rgb(0x2A_2A2C),
-    card: Rgb(0x28_2828),
+    sidebar: Rgb(0x25_2527),
+    card: Rgb(0x2B_2B2E),
     line: white(0.12),
     text: white(0.92),
     muted: white(0.70),

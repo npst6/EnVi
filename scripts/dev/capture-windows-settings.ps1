@@ -48,15 +48,15 @@ function Test-Picture($Picture, [string]$Name, [bool]$Dark, [double]$Scale) {
         for ($x = 4; $x -lt $Picture.Width; $x += 9) { $colors[$Picture.GetPixel($x, $y).ToArgb()] = $true }
     }
     if ($colors.Count -lt 12) { Fail "$Name chỉ có $($colors.Count) màu, có vẻ trắng hoặc đen toàn bộ" }
-    # Lề trái vùng nội dung (x=6): chỉ có nền cửa sổ.
-    $back = $Picture.GetPixel([int](6 * $Scale), [int]($Picture.Height / 2)).GetBrightness()
+    # Lề trái vùng nội dung (x=200, bên phải Sidebar 188): chỉ có nền cửa sổ.
+    $back = $Picture.GetPixel([int](200 * $Scale), [int]($Picture.Height / 2)).GetBrightness()
     if ($Dark -ne ($back -lt 0.4)) { Fail "$Name sai nền Sáng / Tối (độ sáng $back)" }
 }
 
 function Save-Picture([IntPtr]$Window, [string]$Name, [bool]$Dark) {
     $scale = [Shot]::GetDpiForWindow($Window) / 96.0
     $r = [Shot]::Client($Window)
-    $want = "$([math]::Round(660 * $scale))x$([math]::Round(468 * $scale))"
+    $want = "$([math]::Round(728 * $scale))x$([math]::Round(500 * $scale))"
     if ("$($r.right)x$($r.bottom)" -ne $want) { Fail "$Name cỡ $($r.right)x$($r.bottom), đúng ra $want" }
     if ($r.right -le 0 -or $r.bottom -le 0) { return $Name }
     $picture = New-Object System.Drawing.Bitmap $r.right, $r.bottom
