@@ -138,11 +138,17 @@ APPEARANCE = Row("appearanceMode", "segment", ("Giao diện", "Appearance"),
                  (("Hệ thống", "System"), ("Sáng", "Light"), ("Tối", "Dark")))
 # Thứ tự hiển thị trên thanh chọn: Sáng (1) · Tối (2) · Hệ thống (0), giữ nguyên mã lưu 0/1/2.
 APPEARANCE_ORDER = (1, 2, 0)
+ACCENT_COLORS = (
+    ("#0A66D6", "#3B82F6"), ("#6155F5", "#7C6FFF"), ("#28A745", "#30D158"),
+    ("#E67700", "#FF9F0A"), ("#D6336C", "#FF375F"),
+)
+ACCENT = Row("accentColor", "segment", ("Màu nhấn", "Accent Color"), None,
+             (("Xanh", "Blue"), ("Tím", "Indigo"), ("Lục", "Green"), ("Cam", "Orange"), ("Hồng", "Pink")))
 LANGUAGE = Row("uiLanguage", "choice", ("Ngôn ngữ ứng dụng", "App Language"), None,
                (("Hệ thống", "System"), ("Tiếng Việt", "Tiếng Việt"), ("English", "English")))
 LANGUAGE_VALUES = ("auto", "vi", "en")
 
-ALL_ROWS = (ENABLED, MACRO_ENABLED, APPEARANCE, LANGUAGE) + tuple(r for _, rows in TYPING_GROUPS for r in rows)
+ALL_ROWS = (ENABLED, MACRO_ENABLED, APPEARANCE, ACCENT, LANGUAGE) + tuple(r for _, rows in TYPING_GROUPS for r in rows)
 
 # Mặc định trùng bộ lõi, để công tắc hiện đúng việc bộ gõ đang làm khi tệp chưa có khóa.
 DEFAULTS = {
@@ -152,7 +158,7 @@ DEFAULTS = {
     "escRestoreRaw": False,
     "wStandaloneUHorn": True, "remoteMode": 0, "macroEnabled": True, "macroInEnglish": False,
     "toggleSound": False, "autoUpdate": True, "launchAtLogin": True, "quitRivals": True,
-    "appearanceMode": 0, "uiLanguage": "auto",
+    "appearanceMode": 0, "accentColor": 0, "uiLanguage": "auto",
 }
 
 TEXT = {

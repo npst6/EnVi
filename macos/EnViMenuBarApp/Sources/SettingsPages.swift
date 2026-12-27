@@ -45,9 +45,7 @@ struct SettingsRoot: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var accentColor: Color {
-        colorScheme == .dark
-            ? Color(red: 0x3B / 255.0, green: 0x82 / 255.0, blue: 0xF6 / 255.0)
-            : Color(red: 0x0A / 255.0, green: 0x66 / 255.0, blue: 0xD6 / 255.0)
+        enviAccentColor(model.state.accentColor, dark: colorScheme == .dark)
     }
 
     private var navSelectedFill: Color {
@@ -527,16 +525,24 @@ private struct SystemPage: View {
                     HStack {
                         Text(model.L("Giao diện", "Appearance")).font(.system(size: 13))
                         Spacer()
-                        Picker("", selection: $model.state.appearanceMode) {
-                            Text(model.L("Sáng", "Light")).tag(UInt8(1))
-                            Text(model.L("Tối", "Dark")).tag(UInt8(2))
-                            Text(model.L("Hệ thống", "System")).tag(UInt8(0))
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(width: 216)
+                        ThemePreviewPicker(
+                            mode: $model.state.appearanceMode,
+                            accent: enviAccentColor(model.state.accentColor, dark: false),
+                            labels: (
+                                light: model.L("Sáng", "Light"),
+                                dark: model.L("Tối", "Dark"),
+                                system: model.L("Hệ thống", "System")
+                            )
+                        )
                     }
                     .padding(.vertical, 7)
+                    Divider()
+                    HStack {
+                        Text(model.L("Màu nhấn", "Accent Color")).font(.system(size: 13))
+                        Spacer()
+                        AccentColorPickerRow(selected: $model.state.accentColor)
+                    }
+                    .padding(.vertical, 8)
                     Divider()
                     HStack {
                         Text(model.L("Ngôn ngữ", "Language")).font(.system(size: 13))

@@ -631,13 +631,17 @@ impl Builder<'_> {
 
     fn segments(&mut self, row: Rect, end: f32, title: &str, choice: Choice) -> f32 {
         let options = choice.options();
-        let widest = options
-            .iter()
-            .map(|o| self.measure.width(o.get(self.lang), Font::Body))
-            .fold(30.0, f32::max);
-        let min_each = (widest + 16.0).ceil();
         let count = options.len().max(1) as f32;
-        let track_w = CONTROL_W.max(min_each * count);
+        let track_w = if choice == Choice::Accent {
+            CONTROL_W
+        } else {
+            let widest = options
+                .iter()
+                .map(|o| self.measure.width(o.get(self.lang), Font::Body))
+                .fold(30.0, f32::max);
+            let min_each = (widest + 16.0).ceil();
+            CONTROL_W.max(min_each * count)
+        };
         let w = track_w / count;
         let track = row.middle(end - track_w, track_w, BUTTON_H);
         self.push(track, 0, Kind::Track);
@@ -648,8 +652,10 @@ impl Builder<'_> {
             let selected = i == current;
             self.push(rect, id, Kind::Segment { selected });
             let label = option.get(self.lang);
-            let font = if selected { Font::Strong } else { Font::Body };
-            self.text(rect, label, font, Tone::Main, Align::Center);
+            if choice != Choice::Accent {
+                let font = if selected { Font::Strong } else { Font::Body };
+                self.text(rect, label, font, Tone::Main, Align::Center);
+            }
             let name = self.chosen(&format!("{title}: {label}"), selected);
             let widget = self.widget(id, rect, name);
             widget.starts_group = i == 0;

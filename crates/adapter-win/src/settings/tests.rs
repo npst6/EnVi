@@ -314,6 +314,7 @@ fn every_setting_is_on_exactly_one_page() {
         Choice::Language.id(),
         Choice::Method.id() + 2,
         Choice::Appearance.id() + 2,
+        Choice::Accent.id() + 4,
     ]) {
         assert_eq!(seen.iter().filter(|s| **s == id).count(), 1, "{id}");
     }

@@ -9,7 +9,9 @@ use crate::settings::layout::{
     Align, Element, Font, Kind, Layout, Rect, Tone, CONTENT_X, PAD, WINDOW_W,
 };
 use crate::settings::model::Toggle;
-use crate::settings::palette::{palette, tile, tile_top, Palette, Rgb, Shade};
+use crate::settings::palette::{
+    accent_rgb, palette_with_accent, tile, tile_top, Palette, Rgb, Shade,
+};
 
 const DELETE_GLYPH: char = '\u{E711}';
 const CHEVRON_GLYPH: char = '\u{E70D}';
@@ -57,7 +59,7 @@ pub fn scroll_thumb(height: f32, view_h: f32, scroll: f32) -> Option<Rect> {
 }
 
 pub fn draw(canvas: &mut Canvas<'_>, layout: &Layout, look: &Look<'_>, view_h: f32) {
-    let colors = palette(look.dark);
+    let colors = palette_with_accent(look.dark, look.cfg.accent_color);
     let scrolled = canvas.scrolled;
     let page = Painter {
         canvas,
@@ -339,6 +341,20 @@ impl Painter<'_> {
                     self.hairline(thumb, 6.0);
                 } else if self.over(rect) {
                     canvas.round(rect.inset(2.0), 6.0, colors.hover);
+                }
+                if (1940..=1944).contains(&id) {
+                    let dot_color = accent_rgb((id - 1940) as u8, self.look.dark);
+                    let d = if *selected { 14.0 } else { 12.0 };
+                    let dot = Rect::new(
+                        rect.x + (rect.w - d) * 0.5,
+                        rect.y + (rect.h - d) * 0.5,
+                        d,
+                        d,
+                    );
+                    canvas.round(dot, d * 0.5, solid(dot_color));
+                    if *selected {
+                        canvas.outline(dot.inset(-1.5), (d + 3.0) * 0.5, 1.5, solid(dot_color));
+                    }
                 }
                 self.focus_ring(id, rect, 8.0);
             }

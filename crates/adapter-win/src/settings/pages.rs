@@ -362,6 +362,12 @@ fn system(view: &View, lang: Lang) -> Vec<Block> {
                 ),
                 setting(
                     lang,
+                    text("Màu nhấn", "Accent Color"),
+                    None,
+                    Control::Segment(Choice::Accent),
+                ),
+                setting(
+                    lang,
                     text("Ngôn ngữ ứng dụng", "App Language"),
                     None,
                     Control::Dropdown(Choice::Language),
