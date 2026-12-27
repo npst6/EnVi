@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
+# Winget package manifest cho EnVi trên Windows (x64 + x86 Universal Installer).
+PackageIdentifier: npst6.EnVi
+PackageVersion: 1.0.58
+PackageLocale: vi-VN
+Publisher: Nguyen Phuc Son Tung
+PublisherUrl: https://npst6.github.io/EnVi/
+PublisherSupportUrl: https://github.com/npst6/EnVi/issues
+PackageName: EnVi
+PackageUrl: https://github.com/npst6/EnVi
+License: MIT OR Apache-2.0
+LicenseUrl: https://github.com/npst6/EnVi/blob/main/LICENSE-MIT
+ShortDescription: Bộ gõ tiếng Việt 100% offline viết bằng Rust, siêu nhẹ, hỗ trợ WinPE
+Tags:
+  - vietnamese
+  - ime
+  - keyboard
+  - telex
+  - vni
+  - rust
+InstallerType: inno
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/npst6/EnVi/releases/download/v1.0.58/EnVi-Setup.exe
+    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+  - Architecture: x86
+    InstallerUrl: https://github.com/npst6/EnVi/releases/download/v1.0.58/EnVi-Setup.exe
+    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+ManifestType: singleton
+ManifestVersion: 1.6.0

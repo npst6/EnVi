@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
+# Arch Linux / Manjaro / EndeavourOS PKGBUILD cho EnVi (IBus + Fcitx5 + GTK3 Settings).
+
+pkgname=envi-ime-bin
+pkgver=1.0.58
+pkgrel=1
+pkgdesc="Bộ gõ tiếng Việt 100% offline viết bằng Rust (Telex, VNI, VIQR, siêu nhẹ)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/npst6/EnVi"
+license=('MIT' 'Apache-2.0')
+depends=('glibc' 'python' 'python-gobject' 'gtk3')
+optdepends=(
+  'ibus: tích hợp bộ gõ IBus trên GNOME/Ubuntu'
+  'fcitx5: tích hợp bộ gõ Fcitx5 trên KDE/Wayland'
+)
+source_x86_64=("https://github.com/npst6/EnVi/releases/download/v${pkgver}/EnVi-linux-x86_64.tar.gz")
+source_aarch64=("https://github.com/npst6/EnVi/releases/download/v${pkgver}/EnVi-linux-aarch64.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  cd "${srcdir}/EnVi-linux"
+  install -Dm755 ev-ime-daemon "${pkgdir}/usr/bin/ev-ime-daemon"
+  install -Dm755 ev-settings "${pkgdir}/usr/bin/ev-settings"
+  install -Dm755 ibus-engine-ev "${pkgdir}/usr/libexec/ibus-engine-ev"
+  install -Dm644 libadapter_linux.so "${pkgdir}/usr/lib/libadapter_linux.so"
+  install -Dm644 ev_settings_data.py "${pkgdir}/usr/lib/ev-ime/ev_settings_data.py"
+  install -Dm644 ev_settings_gtk.py "${pkgdir}/usr/lib/ev-ime/ev_settings_gtk.py"
+  install -Dm644 ev_updater.py "${pkgdir}/usr/lib/ev-ime/ev_updater.py"
+  install -Dm644 ev.png "${pkgdir}/usr/share/icons/hicolor/256x256/apps/ev.png"
+  install -Dm644 ev.xml "${pkgdir}/usr/share/ibus/component/ev.xml"
+  install -Dm644 ev.desktop "${pkgdir}/usr/share/applications/ev.desktop"
+  install -Dm644 io.github.npst6.EV.metainfo.xml "${pkgdir}/usr/share/metainfo/io.github.npst6.EV.metainfo.xml"
+  install -Dm644 LICENSE-MIT "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-MIT"
+  install -Dm644 LICENSE-APACHE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-APACHE"
+}

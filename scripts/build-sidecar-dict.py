@@ -82,8 +82,35 @@ def self_test() -> None:
     print(f"SIDECAR_BUILD_OK ({len(blob)} bytes)")
 
 
+def load_repo_corpus(root: pathlib.Path) -> tuple[list[str], list[str]]:
+    corpus = root / "data" / "corpus"
+    vn_syllables: set[str] = set()
+    vn_dict = corpus / "vietnamese_dictionary.txt"
+    if vn_dict.is_file():
+        vn_syllables = {line.strip().lower() for line in vn_dict.read_text(encoding="utf-8").splitlines() if line.strip()}
+    en_words: list[str] = []
+    for name in ("english_exceptions.txt", "english_mangled.txt"):
+        p = corpus / name
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                w = line.strip().lower()
+                # Loại trừ âm tiết tiếng Việt để không làm mất dấu khi gõ từ trùng hình thức (vd: ban, can, an, to).
+                if w and w.isascii() and len(w) >= 2 and w not in vn_syllables:
+                    en_words.append(w)
+    vn_pairs: list[str] = []
+    for name in ("vietnamese_words.txt", "vietnamese_phrases.txt"):
+        p = corpus / name
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                parts = [tok for tok in line.strip().lower().split() if tok]
+                for i in range(len(parts) - 1):
+                    vn_pairs.append(f"{parts[i]} {parts[i + 1]}")
+    return en_words, vn_pairs
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Đóng gói tệp từ điển mở rộng rời envi.dict")
+    parser.add_argument("--from-repo", action="store_true", help="Đóng gói trực tiếp toàn bộ kho data/corpus/ của dự án")
     parser.add_argument("--en", type=pathlib.Path, help="Tệp danh sách từ tiếng Anh (mỗi dòng 1 từ)")
     parser.add_argument("--vn-pairs", type=pathlib.Path, help="Tệp danh sách cặp từ ghép Việt (mỗi dòng: a b)")
     parser.add_argument("--out", type=pathlib.Path, help="Đường dẫn đầu ra envi.dict")
@@ -95,8 +122,12 @@ def main() -> int:
         return 0
     if not args.out:
         parser.error("Cần truyền --out <đường dẫn envi.dict> hoặc --self-test")
-    en_words = args.en.read_text(encoding="utf-8").splitlines() if args.en else []
-    vn_pairs = args.vn_pairs.read_text(encoding="utf-8").splitlines() if args.vn_pairs else []
+    if args.from_repo:
+        root = pathlib.Path(__file__).resolve().parent.parent
+        en_words, vn_pairs = load_repo_corpus(root)
+    else:
+        en_words = args.en.read_text(encoding="utf-8").splitlines() if args.en else []
+        vn_pairs = args.vn_pairs.read_text(encoding="utf-8").splitlines() if args.vn_pairs else []
     blob = encode_sidecar(en_words, vn_pairs, args.fp_rate)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(blob)
