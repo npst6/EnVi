@@ -89,6 +89,10 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var isReconnectingTap = false
     var latencyActivity: NSObjectProtocol?
     var cachedBadgeImages: [String: NSImage] = [:]
+    /// Lưu tạm nội dung Clipboard gốc khi dán từ có dấu sang Remote Desktop (chế độ Gõ trực tiếp).
+    var remoteClipBackup: String?
+    var remoteClipGen: UInt64 = 0
+    var remoteClipExpectedChange: Int = -1
     var config: EnViMenuConfig = EnViMenuConfig.load()
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?
