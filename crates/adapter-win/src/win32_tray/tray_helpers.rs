@@ -599,6 +599,7 @@ fn spawn_rival_watch() {
     const WINDOW: std::time::Duration = std::time::Duration::from_secs(600);
     let _ = std::thread::Builder::new()
         .name("envi-rival-watch".to_owned())
+        .stack_size(128 * 1024)
         .spawn(|| {
             lower_background_thread_priority();
             let mut recent: Vec<std::time::Instant> = Vec::new();

@@ -26,5 +26,6 @@ mod tests;
 pub(crate) use text::{english, tr};
 #[cfg(target_os = "windows")]
 pub(crate) use win::{
-    handle_message, is_admin, open, quick_menu, show_enabled, show_status, use_language,
+    handle_message, is_admin, open, quick_menu, show_enabled, show_status, trim_working_set,
+    use_language,
 };

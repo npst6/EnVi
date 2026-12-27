@@ -471,6 +471,7 @@ unsafe fn popup_proc_inner(hwnd: Handle, msg: u32, w: usize, l: isize) -> isize 
             POPUP.with(|cell| {
                 let _ = cell.borrow_mut().take();
             });
+            trim_working_set();
             0
         }
         _ => DefWindowProcW(hwnd, msg, w, l),

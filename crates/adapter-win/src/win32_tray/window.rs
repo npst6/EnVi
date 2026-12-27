@@ -105,13 +105,12 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                     if let Ok(mut guard) = cell.try_borrow_mut() {
                         if let Some(st) = guard.as_mut() {
                             let loaded = load_windows_config();
-        // Nạp từ điển mở rộng rời `envi.dict` nếu có bên cạnh `EnVi.exe` hoặc trong `%APPDATA%\EV\`
-        // (bỏ qua êm trên WinPE/USB khi chạy trần 1 tệp duy nhất).
+        // Ưu tiên nạp từ điển mở rộng mới nhất trong `%APPDATA%\EV\envi.dict` trước bản cũ bên cạnh `EnVi.exe`.
         for candidate in [
+            win_config_path().and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
             std::env::current_exe()
                 .ok()
                 .and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
-            win_config_path().and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
         ]
         .into_iter()
         .flatten()
@@ -387,13 +386,12 @@ pub fn run() {
         };
 
         let loaded = load_windows_config();
-        // Nạp từ điển mở rộng rời `envi.dict` nếu có bên cạnh `EnVi.exe` hoặc trong `%APPDATA%\EV\`
-        // (bỏ qua êm trên WinPE/USB khi chạy trần 1 tệp duy nhất).
+        // Ưu tiên nạp từ điển mở rộng mới nhất trong `%APPDATA%\EV\envi.dict` trước bản cũ bên cạnh `EnVi.exe`.
         for candidate in [
+            win_config_path().and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
             std::env::current_exe()
                 .ok()
                 .and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
-            win_config_path().and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
         ]
         .into_iter()
         .flatten()
