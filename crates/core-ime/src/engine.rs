@@ -514,17 +514,42 @@ impl EnViEngine {
             && matches!(ch, '\'' | '^' | '(' | '+' | '.' | '?' | '~' | '`');
         let is_telex_bracket =
             self.config.method == InputMethod::Telex && matches!(ch, '[' | ']' | '{' | '}');
-        // Only treat `.` `/` `:` `_` `@` `-` as URL/code connectors while the word is still pure ASCII;
-        // once Vietnamese diacritics exist, punctuation ends the Vietnamese word cleanly (`được.`, `việt/anh`, `không:`).
+        // Only treat `.` `/` `:` `_` `@` `-` as URL/code connectors while the word is still pure ASCII
+        // and does not match an exact macro trigger (so `vn.` expands macro `vn` -> `Việt Nam.`).
         let is_ascii_connector = self.rendered.is_ascii()
             && !self.rendered.is_empty()
-            && matches!(ch, '.' | ':' | '/' | '_' | '@' | '-');
+            && matches!(ch, '.' | ':' | '/' | '_' | '@' | '-')
+            && self.dictionary.lookup(&self.raw_ascii).is_none();
 
         if !ch.is_ascii_alphanumeric() && !is_viqr_mod && !is_telex_bracket && !is_ascii_connector {
             return self.handle_boundary(focus, event);
         }
 
         if self.raw_ascii.chars().count() >= MAX_WORD_CHARS {
+            // Ở chế độ Composition/SafeCommit: chốt ngay 64 ký tự đầu kèm ký tự thứ 65 theo đúng thứ tự
+            // để ký tự thứ 65 không nhảy lên trước 64 ký tự đang nằm trong preedit.
+            if matches!(
+                focus.commit_mode,
+                CommitMode::Composition | CommitMode::SafeCommit
+            ) && !self.rendered.is_empty()
+            {
+                let mut out = self.encode_output(&self.rendered);
+                out.push(ch);
+                self.clear_active_word();
+                self.forget_committed();
+                self.reverted_raw = true;
+                return if focus.commit_mode == CommitMode::Composition {
+                    ImeAction::CommitComposition {
+                        text: out,
+                        epoch: event.epoch,
+                    }
+                } else {
+                    ImeAction::SafeCommitText {
+                        text: out,
+                        epoch: event.epoch,
+                    }
+                };
+            }
             // Stay in `reverted_raw` PassThrough until a real word boundary (Space/Enter/Tab)
             // so char 65+ of a long URL/code token NEVER starts a new Vietnamese word mid-token.
             self.reverted_raw = true;
@@ -562,6 +587,15 @@ impl EnViEngine {
             }
         }
         self.raw_ascii.push(ch);
+
+        if is_ascii_connector && !self.reverted_raw {
+            // Chuỗi có ký tự nối (`-`, `:`, `/`, `_`, `@`, `.`) là định danh/URL: khóa nguyên văn ASCII
+            // để phím dấu phía sau không nhảy ngược qua dấu `-`/`:` (`e-sim`, `U-23`).
+            self.rendered.push(ch);
+            self.reverted_raw = true;
+            self.push_snapshot();
+            return self.emit_delta(focus, event, &prev_rendered);
+        }
 
         if self.reverted_raw {
             if ch == '.'

@@ -164,3 +164,74 @@ fn www_domain_preserves_all_three_ws() {
         }
     }
 }
+
+#[test]
+fn rtf_non_ascii_fallback_after_unicode_escape_never_panics() {
+    // #77: ký tự dự phòng sau `\uN` là UTF-8 nhiều byte (vd `é`, `ư`) không được làm panic slice.
+    let rtf = r"{\rtf1\ansi\uc1 \u225 é\u273 ư text}";
+    let out = core_ime::convert_rtf_charset(rtf, 1);
+    assert!(out.contains("text"));
+}
+
+#[test]
+fn hyphen_and_colon_never_let_tone_jump_backwards_and_macros_expand_before_dot() {
+    // #80: `e-sim` không ra `e-ím`, VNI `U-23` không ra `Ủ-`.
+    let mut telex = EnViEngine::new(LayoutConfig::default());
+    assert_eq!(
+        type_sequence(&mut telex, "e-sim ", CommitMode::LegacyInject),
+        "e-sim "
+    );
+    let mut vni = EnViEngine::new(LayoutConfig {
+        method: ime_protocol::InputMethod::Vni,
+        ..LayoutConfig::default()
+    });
+    assert_eq!(
+        type_sequence(&mut vni, "U-23 ", CommitMode::LegacyInject),
+        "U-23 "
+    );
+
+    // #76: gõ tắt `vn` bung sạch kể cả khi theo sau là dấu `.` hoặc `:`.
+    let mut macro_eng = EnViEngine::new(LayoutConfig::default());
+    assert!(macro_eng
+        .dictionary_mut()
+        .insert("vn".to_owned(), "Việt Nam".to_owned())
+        .is_ok());
+    assert_eq!(
+        type_sequence(&mut macro_eng, "vn. ", CommitMode::LegacyInject),
+        "Việt Nam. "
+    );
+}
+
+#[test]
+fn long_token_over_64_chars_preserves_order_in_composition() {
+    // #78: chuỗi 70 ký tự trong Composition không bị đảo ký tự thứ 65 lên trước 64 ký tự đầu.
+    let long_url = "https://example.com/duong-dan/abcdefghijklmnopqrstuvwxyz0123456789/xyz ";
+    let mut engine = EnViEngine::new(LayoutConfig::default());
+    assert_eq!(
+        type_sequence(&mut engine, long_url, CommitMode::Composition),
+        long_url
+    );
+}
+
+#[test]
+fn dynamic_date_time_tokens_match_exact_utc_and_timezone_offsets() {
+    // #42: 2026-12-28 00:00:00 UTC = 1798416000
+    let mut dict = core_ime::BoundedDictionary::new(64 * 1024);
+    assert!(dict
+        .insert(
+            "now".to_owned(),
+            "{date}|{iso_date}|{time}|{datetime}".to_owned()
+        )
+        .is_ok());
+    dict.set_now_unix_secs(1_798_416_000);
+    dict.set_tz_offset_secs(7 * 3600);
+    assert_eq!(
+        dict.lookup_smart_case("now").as_deref(),
+        Some("28/12/2026|2026-12-28|07:00|28/12/2026 07:00")
+    );
+    dict.set_tz_offset_secs(-5 * 3600);
+    assert_eq!(
+        dict.lookup_smart_case("now").as_deref(),
+        Some("27/12/2026|2026-12-27|19:00|27/12/2026 19:00")
+    );
+}
