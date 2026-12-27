@@ -452,6 +452,19 @@ class TestLinuxUpdater(unittest.TestCase):
                 self.assertFalse(th.is_alive())
                 m_upd.assert_called_once_with("v0.2.0", "ev-ime-daemon")
 
+    def test_missing_secret_key_refuses_to_overwrite_sealed_macros(self) -> None:
+        import ev_settings_data as cfg_data
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            store = cfg_data.Store(root / "config.json", root / "secret.key")
+            cfg_data.add_macros(store, {"vn": "Việt Nam"})
+            orig_sealed = json.loads((root / "config.json").read_text(encoding="utf-8"))["sealed"]
+            (root / "secret.key").unlink()
+            with self.assertRaises(RuntimeError):
+                cfg_data.add_macros(store, {"hn": "Hà Nội"})
+            after_sealed = json.loads((root / "config.json").read_text(encoding="utf-8"))["sealed"]
+            self.assertEqual(orig_sealed, after_sealed)
+
 
 def run_all() -> None:
     suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])

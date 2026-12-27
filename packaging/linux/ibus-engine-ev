@@ -264,6 +264,17 @@ def detect_linux_remote_session() -> tuple[str, bool]:
     _REMOTE_CACHE_TS = now
     _REMOTE_CACHE_VAL = result
     return result
+def unescape_ipc(s: str) -> str:
+    out, i, n = [], 0, len(s)
+    while i < n:
+        if s[i] == "\\" and i + 1 < n:
+            nxt = s[i + 1]
+            if nxt == "n": out.append("\n"); i += 2; continue
+            if nxt == "r": out.append("\r"); i += 2; continue
+            if nxt == "\\": out.append("\\"); i += 2; continue
+        out.append(s[i]); i += 1
+    return "".join(out)
+
 class HeldKey:
     """Bỏ nhịp lặp do giữ phím lỡ tay; cùng luật với crates/core-ime/src/held_key.rs."""
     DELIBERATE_HOLD_S = 0.7
@@ -365,9 +376,18 @@ def run_ibus_engine() -> None:
             self._held = HeldKey()
             self._ensure_daemon()
             active_engines.append(self)
+        def _send_boot(self, cmd: str) -> None:
+            if not self._proc or not self._proc.stdin or not self._proc.stdout: return
+            try:
+                self._proc.stdin.write(cmd + "\n"); self._proc.stdin.flush()
+                ready, _, _ = select.select([self._proc.stdout], [], [], ANSWER_TIMEOUT_S)
+                if ready: self._proc.stdout.readline()
+            except Exception: pass
         def _ensure_daemon(self) -> None:
             if self._proc is None or self._proc.poll() is not None:
                 self._proc = spawn_daemon()
+                self._send_boot(f"TZ {int(time.localtime().tm_gmtoff)}")
+                self._send_boot(f"FOCUS {self._app_token} {1 if self._is_password else 0} {1 if self._is_remote else 0}")
         def _send(self, line: str) -> str:
             self._ensure_daemon()
             if not self._proc or not self._proc.stdin or not self._proc.stdout:
@@ -591,7 +611,7 @@ def run_ibus_engine() -> None:
                 if self._preedit:
                     resp = self._send("TAB" if keyval == IBus.KEY_Tab else "ENTER")
                     if resp.startswith("COMMIT|"):
-                        final_word = resp.split("|", 1)[1].replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
+                        final_word = unescape_ipc(resp.split("|", 1)[1])
                         self._clear_preedit()
                         if final_word:
                             self.commit_text(IBus.Text.new_from_string(final_word))
@@ -617,7 +637,7 @@ def run_ibus_engine() -> None:
                     recalled = self._try_recall_surrounding_word()
                 resp = self._send(f"CHAR {uni}")
             if resp.startswith("PREEDIT|"):
-                text = resp.split("|", 1)[1].replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
+                text = unescape_ipc(resp.split("|", 1)[1])
                 self._preedit = text
                 if text:
                     ibus_txt = IBus.Text.new_from_string(text)
@@ -627,7 +647,7 @@ def run_ibus_engine() -> None:
                 return True
             if resp.startswith(("COMMIT|", "COMMIT_CURSOR|")):
                 left, raw_t = (int(resp.split("|", 2)[1]), resp.split("|", 2)[2]) if resp.startswith("COMMIT_CURSOR|") else (0, resp.split("|", 1)[1])
-                text = raw_t.replace("\\r", "\r").replace("\\n", "\n").replace("\\\\", "\\")
+                text = unescape_ipc(raw_t)
                 self._clear_preedit()
                 if text:
                     self.commit_text(IBus.Text.new_from_string(text))

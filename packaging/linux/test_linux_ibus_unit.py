@@ -464,6 +464,7 @@ class TestIBusEngine(unittest.TestCase):
                 self.assertEqual(eng.committed[-1], "giulai")
                 eng.do_destroy()
                 self.assertTrue(eng.destroyed)
+                self.assertEqual(ns["unescape_ipc"](r"C:\\new\\readme\nline2"), "C:\\new\\readme\nline2")
 
 
 def run_all() -> None:
