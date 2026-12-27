@@ -109,32 +109,53 @@ jobs:
           fi
           gh release upload "$TAG" "${UPLOAD_FILES[@]}" --clobber
 
-  build-windows:
-    name: Windows Universal Installer (x64 + x86 + ARM64)
+  build-windows-arch:
+    name: Windows Build (${{ matrix.arch }})
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: x86
+            target: i686-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc,aarch64-pc-windows-msvc
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - name: Build adapter-win release & EnVi.exe (x64 + x86 + ARM64)
+        with:
+          key: win-${{ matrix.arch }}
+      - name: Build EnVi.exe (${{ matrix.arch }})
         env:
-          # Liên kết tĩnh CRT (0 phụ thuộc VCRUNTIME140.dll) + trì hoãn tải DLL tùy chọn để chạy mượt cả trên WinPE rút gọn.
           RUSTFLAGS: "-C target-feature=+crt-static -C link-arg=/OPT:REF -C link-arg=/OPT:ICF -C link-arg=/DELAYLOAD:winhttp.dll -C link-arg=/DELAYLOAD:crypt32.dll -C link-arg=/DELAYLOAD:winmm.dll -C link-arg=/DELAYLOAD:comdlg32.dll -C link-arg=delayimp.lib"
-        run: |
-          cargo build --release --target x86_64-pc-windows-msvc -p adapter-win --bins --lib
-          cargo build --release --target i686-pc-windows-msvc -p adapter-win --bins --lib
-          cargo build --release --target aarch64-pc-windows-msvc -p adapter-win --bins --lib
+        run: cargo build --release --target ${{ matrix.target }} -p adapter-win --bin EnVi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: envi-win-bin-${{ matrix.arch }}
+          path: target/${{ matrix.target }}/release/EnVi.exe
+
+  build-windows:
+    name: Windows Package & E2E Test (Universal)
+    needs: [build-windows-arch]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: envi-win-bin-*
+          path: win-bins
       - name: Stage Windows release archives & Universal EnVi-Setup.exe
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/EnVi-windows-x64, dist/EnVi-windows-x86, dist/EnVi-windows-arm64 | Out-Null
-          # Đóng gói gọn nhẹ tất cả trong 1: EnVi.exe đã tự nhúng lõi, Cài đặt, manifest và biểu tượng.
-          Copy-Item target/x86_64-pc-windows-msvc/release/EnVi.exe dist/EnVi-windows-x64/
-          Copy-Item target/i686-pc-windows-msvc/release/EnVi.exe dist/EnVi-windows-x86/
-          Copy-Item target/aarch64-pc-windows-msvc/release/EnVi.exe dist/EnVi-windows-arm64/
-          # Giữ gói Windows siêu nhẹ (<600 KB .zip); từ điển mở rộng `envi.dict` được EnVi tự tải ngầm 1 lần duy nhất.
+          Copy-Item win-bins/envi-win-bin-x64/EnVi.exe dist/EnVi-windows-x64/
+          Copy-Item win-bins/envi-win-bin-x86/EnVi.exe dist/EnVi-windows-x86/
+          Copy-Item win-bins/envi-win-bin-arm64/EnVi.exe dist/EnVi-windows-arm64/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-x64/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-x86/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, docs/legal/NOTICE dist/EnVi-windows-arm64/
@@ -159,7 +180,7 @@ jobs:
       - name: Gõ phím thật và cài thử (hỏng thì không phát hành)
         shell: pwsh
         run: |
-          ./scripts/dev/test-windows-typing.ps1 -Exe target/x86_64-pc-windows-msvc/release/EnVi.exe
+          ./scripts/dev/test-windows-typing.ps1 -Exe dist/EnVi-windows-x64/EnVi.exe
           ./scripts/dev/test-windows-typing.ps1 -Setup dist/EnVi-Setup.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -251,6 +272,7 @@ jobs:
           sparse-checkout: crates/envi-runtime/src/update.rs
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
+          pattern: EnVi-*
           path: artifacts
       - name: Compute SHA256SUMS
         run: |
