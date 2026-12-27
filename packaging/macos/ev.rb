@@ -1,8 +1,10 @@
 cask "ev" do
+  arch arm: "arm64", intel: "x86_64"
+
   version "1.0.65"
   sha256 :no_check
 
-  url "https://github.com/npst6/EnVi/releases/download/v#{version}/EnVi-macos-arm64.dmg"
+  url "https://github.com/npst6/EnVi/releases/download/v#{version}/EnVi-macos-#{arch}.dmg"
   name "EnVi"
   desc "100% offline Vietnamese Input Method Engine written in Rust (198,261 words)"
   homepage "https://npst6.github.io/EnVi/"

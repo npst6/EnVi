@@ -498,12 +498,23 @@ extension EnViMenuBarAppDelegate {
     func convertClipboardCharset(mode: UInt8) -> Bool {
         let pb = NSPasteboard.general
         guard let str = pb.string(forType: .string), !str.isEmpty else { return false }
+        let rtfData = pb.data(forType: .rtf)
         return str.withCString { ptr in
             if let outPtr = envi_mac_convert_charset(ptr, mode) {
                 defer { envi_mac_free_string(outPtr) }
                 let converted = String(cString: outPtr)
                 let item = NSPasteboardItem()
                 item.setString(converted, forType: .string)
+                // Giữ nguyên định dạng Word / Pages (RTF) khi chuyển mã giống Windows.
+                if let rtfData, rtfData.count <= 4 * 1024 * 1024,
+                   let rtfStr = String(data: rtfData, encoding: .utf8) ?? String(data: rtfData, encoding: .isoLatin1) {
+                    rtfStr.withCString { rtfPtr in
+                        if let rtfOut = envi_mac_convert_rtf(rtfPtr, mode) {
+                            defer { envi_mac_free_string(rtfOut) }
+                            item.setData(Data(String(cString: rtfOut).utf8), forType: .rtf)
+                        }
+                    }
+                }
                 item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
                 pb.clearContents()
                 return pb.writeObjects([item])

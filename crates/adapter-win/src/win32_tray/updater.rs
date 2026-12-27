@@ -14,6 +14,15 @@ struct LoadedWinConfig {
 }
 
 fn win_config_path() -> Option<std::path::PathBuf> {
+    // Chế độ Portable USB: nếu đặt `portable.flag` hoặc `config.json` ngay cạnh `EnVi.exe`
+    // thì lưu toàn bộ cấu hình & gõ tắt ngay trong thư mục đó (mang USB sang máy khác không mất).
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("portable.flag").is_file() || dir.join("config.json").is_file() {
+                return Some(dir.join("config.json"));
+            }
+        }
+    }
     std::env::var("APPDATA")
         .ok()
         .map(|a| std::path::PathBuf::from(a).join("EV").join("config.json"))
@@ -87,6 +96,24 @@ fn convert_clipboard_charset(hwnd: *mut c_void, mode: u8) {
             return;
         }
         let mut converted_ok = false;
+        // Đọc thêm định dạng `Rich Text Format` (Word / Excel) nếu có để giữ nguyên định dạng in đậm/nghiêng/bảng.
+        let rtf_fmt = RegisterClipboardFormatW(to_wide_null("Rich Text Format").as_ptr());
+        let mut rtf_input: Option<String> = None;
+        if rtf_fmt != 0 {
+            let h_rtf = GetClipboardData(rtf_fmt);
+            if !h_rtf.is_null() {
+                let bytes = GlobalSize(h_rtf);
+                if bytes > 0 && bytes <= 4 * 1024 * 1024 {
+                    let p = GlobalLock(h_rtf).cast::<u8>();
+                    if !p.is_null() {
+                        let raw = std::slice::from_raw_parts(p, bytes);
+                        let end = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
+                        rtf_input = Some(String::from_utf8_lossy(&raw[..end]).into_owned());
+                        let _ = GlobalUnlock(h_rtf);
+                    }
+                }
+            }
+        }
         if !input_text.is_empty() {
             let converted = core_ime::transform_vietnamese_text(&input_text, mode);
             let wide: Vec<u16> = converted.encode_utf16().chain(std::iter::once(0)).collect();
@@ -101,6 +128,24 @@ fn convert_clipboard_charset(hwnd: *mut c_void, mode: u8) {
                     if SetClipboardData(CF_UNICODETEXT, h_mem).is_null() {
                         let _ = GlobalFree(h_mem);
                     } else {
+                        if let Some(rtf_src) = rtf_input.as_deref() {
+                            let rtf_out = core_ime::convert_rtf_charset(rtf_src, mode);
+                            let mut rtf_bytes = rtf_out.into_bytes();
+                            rtf_bytes.push(0);
+                            let h_rtf_out = GlobalAlloc(GMEM_MOVEABLE, rtf_bytes.len());
+                            if !h_rtf_out.is_null() {
+                                let p_rtf = GlobalLock(h_rtf_out).cast::<u8>();
+                                if !p_rtf.is_null() {
+                                    ptr::copy_nonoverlapping(rtf_bytes.as_ptr(), p_rtf, rtf_bytes.len());
+                                    let _ = GlobalUnlock(h_rtf_out);
+                                    if SetClipboardData(rtf_fmt, h_rtf_out).is_null() {
+                                        let _ = GlobalFree(h_rtf_out);
+                                    }
+                                } else {
+                                    let _ = GlobalFree(h_rtf_out);
+                                }
+                            }
+                        }
                         // Chỉ tắt lưu vào lịch sử Win+V và đồng bộ đám mây Microsoft; KHÔNG gắn
                         // `ExcludeClipboardContentFromMonitorProcessing` vì nó chặn Chrome Remote Desktop,
                         // RustDesk, RDP và AnyDesk đồng bộ ngược Clipboard sang máy điều khiển.

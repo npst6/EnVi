@@ -182,7 +182,7 @@ def generate_readme() -> str:
 
 | Nền tảng | Lệnh cài đặt tự động | Tải trực tiếp |
 |---|---|---|
-| **macOS** *(Apple Silicon · tự gỡ kiểm dịch)* | `curl -fsSL https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-macos.sh \\| bash` | [EnVi-macos-arm64.dmg](https://github.com/npst6/EnVi/releases/latest/download/EnVi-macos-arm64.dmg) |
+| **macOS** *(Apple Silicon & Intel · tự gỡ kiểm dịch)* | `curl -fsSL https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-macos.sh \\| bash` | [Apple Silicon (.dmg)](https://github.com/npst6/EnVi/releases/latest/download/EnVi-macos-arm64.dmg) · [Intel (.dmg)](https://github.com/npst6/EnVi/releases/latest/download/EnVi-macos-x86_64.dmg) |
 | **Windows** *(64-bit / 32-bit / ARM64)* | `irm https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-windows.ps1 \\| iex` | [EnVi-Setup.exe](https://github.com/npst6/EnVi/releases/latest/download/EnVi-Setup.exe) |
 | **Linux** *(x86_64 / ARM64 · IBus X11 & Wayland)* | `curl -fsSL https://raw.githubusercontent.com/npst6/EnVi/main/scripts/install-linux.sh \\| bash` | [EnVi-linux-x86_64.deb](https://github.com/npst6/EnVi/releases/latest/download/EnVi-linux-x86_64.deb) |
 
