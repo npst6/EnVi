@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.64](https://github.com/npst6/EnVi/releases/tag/v1.0.64) — 2026-12-27
+
+- Phát hành EnVi v1.0.64: ép tự cập nhật nhanh 5 giây trên cả 3 hệ và tối ưu kiến trúc 0-allocation (`e33d27d`)
+- Ép tự cập nhật nhanh sau 5 giây ngơi tay trên cả 3 hệ (Windows, macOS, Linux) (#93) (`10858f8`)
+
 ## [v1.0.63](https://github.com/npst6/EnVi/releases/tag/v1.0.63) — 2026-12-27
 
 - Phát hành EnVi v1.0.63: đồng bộ 100% UI, UX, bảo mật và tính năng trên Windows, macOS và Linux (`67e16c4`)
@@ -112,9 +117,6 @@
 
 - Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (v1.0.45) (`20a16b8`)
 - Sửa lỗi EnVi-Setup.exe không cài đè được khi bản cũ đang chạy nền (`d305cf5`)
-
-## [v1.0.44](https://github.com/npst6/EnVi/releases/tag/v1.0.44) — 2026-12-26
-
 - Bổ sung ARM64 Windows/Linux, chế độ macOS IMK, Linux fcitx5, Android JNI và khung ký OS (v1.0.44) (`ef83450`)
 - Sửa tương thích PowerShell 5.1 khi giải mã DPAPI trong test-windows-typing.ps1 (`53ad297`)
 - Bổ sung Android JNI + Manifest, mô-đun C++ fcitx5 và tách gọn tệp nguồn vượt trần 800 dòng (#62) (`e534c54`)
@@ -125,5 +127,3 @@
 - fix(win): không chặn đồng bộ Clipboard ngược sang máy điều khiển và thoát sớm Win+* (#59) (`d811d64`)
 - feat(linux,ci): đồng bộ Phím chuyển Cài đặt Linux & gộp đo phủ E2E Windows CI (#58) (`3009cdd`)
 - perf(win): chống lag khi máy CPU 100%, tăng nét UI Windows, thêm verify.ps1 và báo cáo hằng ngày (#56) (`38cdcf6`)
-- build(win): đóng gói EnVi.exe tất cả trong 1 (nhúng biểu tượng PE, bỏ DLL và .ico rời) (#55) (`cfe6f2c`)
-- fix(win): dọn gợi ý tự điền đang bôi đen trong trang web (#54) (`573bd46`)
