@@ -2,6 +2,12 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.75](https://github.com/npst6/EnVi/releases/tag/v1.0.75) — 2026-12-28
+
+- Phát hành EnVi v1.0.75 (huy hiệu nổi V/E thoáng qua 0,7s, nút Khôi phục mặc định, ô gõ thử nhanh & thẻ TCVN3/VNI trên Windows) (`124dab3`)
+- Thêm huy hiệu nổi V/E thoáng qua 0,7s (0 cướp tiêu điểm), nút Khôi phục mặc định và cập nhật ảnh chụp Cài đặt mới nhất (`4f05e34`)
+- Hoàn thiện UI đợt cuối: ô Gõ thử nhanh trong thẻ Hero Windows, huy hiệu bảng mã TCVN3/VNI trên Menu nhanh và ví dụ song ngữ web demo (`d16e18e`)
+
 ## [v1.0.74](https://github.com/npst6/EnVi/releases/tag/v1.0.74) — 2026-12-28
 
 - Phát hành EnVi v1.0.74 (nâng cấp UI/UX 3 HĐH: viên trượt động, Windows 11 Acrylic, Keycap pills, Toast HUD, 1 chạm bỏ qua app, khay V theo 5 màu nhấn) (`0257b93`)
@@ -127,18 +133,8 @@
 - Vá escape AppleScript cập nhật macOS, tối ưu timer tiết kiệm pin và tách hook_helpers.rs (#77) (`e4ee3e3`)
 - Bổ sung tùy chọn phím chuyển Alt+Shift (Option+Shift) đồng bộ 3 hệ điều hành, giữ mặc định Ctrl+Shift (#75) (`890cc66`)
 - Bổ sung tùy chọn bấm ESC hoàn tác 1 chạm về chữ gốc ASCII đồng bộ 3 hệ điều hành (#76) (`56360cc`)
-
-## [v1.0.55](https://github.com/npst6/EnVi/releases/tag/v1.0.55) — 2026-12-27
-
 - Cài đặt v2: cửa sổ gọn 584x468 với 5 Tab ngang viên thuốc, chữ sắc nét, thẻ nổi và xoay khóa kép 3 hệ (v1.0.55) (`1997c54`)
 - Thiết kế lại Cài đặt v2: cửa sổ gọn 584x468, 5 Tab ngang viên thuốc, chữ sắc nét và thẻ nổi khối (#73) (`adc9b4b`)
 - Nâng cấp UI kết hợp tinh hoa gọn 1 màn hình & nổi khối Win11 Fluent + Apple HIG (#72) (`462ddc3`)
 - Nối verify_update_trusted (xoay khóa kép) đồng bộ cả 3 hệ điều hành và hiện phiên bản cập nhật trên Windows (#71) (`bb73634`)
 - Sửa tự cập nhật nền trên macOS/Windows/Linux (0% rate limit api.github.com và không bị launchd giết) (v1.0.54) (`10f6e80`)
-- Sửa tự cập nhật đa nền tảng: bỏ api.github.com rate limit và chặn launchd giết trình cài macOS (#70) (`a4d9a62`)
-- Dùng OpenSSL 3 của Homebrew khi ký lại SHA256SUMS.sig trên runner macOS (`46462be`)
-- Bổ sung sparse-checkout update.rs cho job publish-release để tự ký Ed25519 trên CI (`15aac1e`)
-- Theo dõi modifier WH_KEYBOARD_LL, sửa install-windows.ps1, macOS DMG UDZO + Homebrew Cask và deploy đa máy (v1.0.53) (`65c6b1b`)
-- Theo dõi trực tiếp phím modifier trong WH_KEYBOARD_LL chống race SendInput (#69) (`c94d976`)
-- Bịt nốt kẽ hở phím tắt đa nền tảng và bổ sung bộ kiểm thử 120 trường hợp xấu (v1.0.52) (`fc42886`)
-- Bịt nốt kẽ hở phím tắt đa nền tảng (Win/macOS/Linux) (#68) (`39203c3`)
