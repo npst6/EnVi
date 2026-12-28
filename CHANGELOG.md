@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.73](https://github.com/npst6/EnVi/releases/tag/v1.0.73) — 2026-12-28
+
+- Phát hành EnVi v1.0.73 (vá nóng đơ bàn phím điều khiển từ xa trên WH_KEYBOARD_LL + DPAPI neverAccentWords + Linux IBus/fcitx5) (`116798c`)
+- Sửa đợt 3 (#115, #127, #31, #62, #120, #37/#52, web demo): niêm phong neverAccentWords, đồng bộ MODE/REVERT_RAW IBus, COMMIT_CURSOR fcitx5, ghim SHA CI (`2f80e76`)
+
 ## [v1.0.72](https://github.com/npst6/EnVi/releases/tag/v1.0.72) — 2026-12-28
 
 - Phát hành EnVi v1.0.72 (28 bản sửa đợt 2: Remote Desktop FIFO, VNI Backspace, VIQR, CJK macOS, fcitx5, WASM) (`b8f851e`)
@@ -127,9 +132,6 @@
 - Sửa tự cập nhật nền trên macOS/Windows/Linux (0% rate limit api.github.com và không bị launchd giết) (v1.0.54) (`10f6e80`)
 - Sửa tự cập nhật đa nền tảng: bỏ api.github.com rate limit và chặn launchd giết trình cài macOS (#70) (`a4d9a62`)
 - Dùng OpenSSL 3 của Homebrew khi ký lại SHA256SUMS.sig trên runner macOS (`46462be`)
-
-## [v1.0.53](https://github.com/npst6/EnVi/releases/tag/v1.0.53) — 2026-12-27
-
 - Bổ sung sparse-checkout update.rs cho job publish-release để tự ký Ed25519 trên CI (`15aac1e`)
 - Theo dõi modifier WH_KEYBOARD_LL, sửa install-windows.ps1, macOS DMG UDZO + Homebrew Cask và deploy đa máy (v1.0.53) (`65c6b1b`)
 - Theo dõi trực tiếp phím modifier trong WH_KEYBOARD_LL chống race SendInput (#69) (`c94d976`)
@@ -139,6 +141,3 @@
 - Sửa copy 2 chiều điều khiển từ xa và lỗi xóa đi viết lại trên Win/macOS/Linux (#67) (`fb2afda`)
 - Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (v1.0.50) (`b5af7cb`)
 - Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (#66) (`a89a1c5`)
-- Hoàn thiện Quick Tray Popup Windows 11, link tải trực tiếp & ARM64, bảo mật RAM DPAPI và fcitx5 C++20 (v1.0.49) (`56a9c3b`)
-- Biên dịch thật fcitx5 C++ + kiểm cú pháp Android JNI trên CI & tách gọn hook.rs/test_linux_unit.py (#65) (`c656831`)
-- Thêm link tải trực tiếp EnVi.exe & ARM64 trên web, vệt mờ cuộn Cài đặt và xóa RAM bản rõ DPAPI (#64) (`df4a3c7`)
