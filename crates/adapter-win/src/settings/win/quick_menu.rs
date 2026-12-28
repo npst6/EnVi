@@ -43,8 +43,8 @@ const WS_EX_TOPMOST: u32 = 0x0000_0008;
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 const SPI_GETWORKAREA: u32 = 0x0030;
 
-const POPUP_W: f32 = 272.0;
-const PAD: f32 = 12.0;
+pub(crate) const POPUP_W: f32 = 272.0;
+pub(crate) const PAD: f32 = 12.0;
 
 #[derive(Clone)]
 pub struct QuickMenuModel {
@@ -71,15 +71,15 @@ pub struct QuickMenuModel {
 }
 
 #[derive(Clone, Copy)]
-struct HitItem {
-    rect: Rect,
+pub(crate) struct HitItem {
+    pub(crate) rect: Rect,
     cmd: usize,
     close_after: bool,
-    kind: HitKind,
+    pub(crate) kind: HitKind,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum HitKind {
+pub(crate) enum HitKind {
     Toggle,
     Method(InputMethod),
     Update,
@@ -89,17 +89,17 @@ enum HitKind {
     FooterExit,
 }
 
-struct PopupState {
+pub(crate) struct PopupState {
     hwnd: Handle,
-    model: QuickMenuModel,
-    items: Vec<HitItem>,
-    dividers: Vec<f32>,
-    height: f32,
-    hover: Option<usize>,
-    focused: Option<usize>,
+    pub(crate) model: QuickMenuModel,
+    pub(crate) items: Vec<HitItem>,
+    pub(crate) dividers: Vec<f32>,
+    pub(crate) height: f32,
+    pub(crate) hover: Option<usize>,
+    pub(crate) focused: Option<usize>,
     tracking_leave: bool,
-    scale: f32,
-    logo: Logo,
+    pub(crate) scale: f32,
+    pub(crate) logo: Logo,
 }
 
 thread_local! {

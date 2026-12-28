@@ -5,14 +5,14 @@
 
 mod actions;
 mod apps;
-mod canvas;
+pub(crate) mod canvas;
 mod children;
-mod ffi;
+pub(crate) mod ffi;
 pub mod hud;
 mod paint;
 pub mod quick_menu;
 mod state;
-mod system;
+pub(crate) mod system;
 
 use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
