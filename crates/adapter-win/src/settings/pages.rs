@@ -114,7 +114,7 @@ fn typing(lang: Lang) -> Vec<Block> {
     let simple = |title, control| setting(lang, title, None, control);
     vec![
         Block::Hero {
-            title: text("Gõ tiếng Việt", "Vietnamese Input").get(lang),
+            title: text("Gõ tiếng Việt", "Vietnamese Typing").get(lang),
             sub: text("Tự nhớ riêng cho từng ứng dụng", "Remembered for each app").get(lang),
             toggle: Toggle::Enabled,
         },
@@ -278,7 +278,7 @@ fn macros(view: &View, lang: Lang) -> Vec<Block> {
             ],
         ),
         Block::Group {
-            title: Some(text("Danh sách từ gõ tắt", "Saved Macros").get(lang)),
+            title: Some(text("Danh sách từ gõ tắt", "Saved Shortcuts").get(lang)),
             actions: &[
                 Action::ImportMacros,
                 Action::ExportMacros,
@@ -394,7 +394,7 @@ fn system(view: &View, lang: Lang) -> Vec<Block> {
                 ),
                 setting(
                     lang,
-                    text("Ngôn ngữ ứng dụng", "App Language"),
+                    text("Ngôn ngữ", "Language"),
                     None,
                     Control::Dropdown(Choice::Language),
                 ),
@@ -405,7 +405,7 @@ fn system(view: &View, lang: Lang) -> Vec<Block> {
             vec![
                 setting(
                     lang,
-                    text("Tự khởi động cùng Windows", "Launch at Login"),
+                    text("Mở cùng Windows", "Open at Login"),
                     None,
                     Control::Switch(Toggle::LaunchAtLogin),
                 ),

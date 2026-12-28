@@ -427,4 +427,12 @@ fn remote_hosts_empty_does_not_resurrect_known_remote_hosts_and_url_handles_fqdn
     assert!(!url_is_remote_desktop(
         "javascript://remotedesktop.google.com/"
     ));
+
+    // #129: Khóa gõ tắt hợp lệ chỉ gồm chữ/số ASCII 1–32 ký tự.
+    assert!(is_valid_macro_key("vn"));
+    assert!(is_valid_macro_key("addr1"));
+    assert!(!is_valid_macro_key(""));
+    assert!(!is_valid_macro_key("đc"));
+    assert!(!is_valid_macro_key("c++"));
+    assert!(!is_valid_macro_key("a b"));
 }

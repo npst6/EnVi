@@ -12,6 +12,8 @@ fn sample_model(update_tag: &str, is_admin: bool) -> QuickMenuModel {
         update_tag: update_tag.to_owned(),
         update_busy: false,
         is_admin,
+        active_app: "Code.exe".to_owned(),
+        active_app_bypassed: false,
         appearance: Appearance::System,
         cmd_toggle: 1,
         cmd_telex: 2,
@@ -19,6 +21,7 @@ fn sample_model(update_tag: &str, is_admin: bool) -> QuickMenuModel {
         cmd_viqr: 4,
         cmd_update: 5,
         cmd_elevate: 6,
+        cmd_toggle_bypass_app: 9,
         cmd_settings: 7,
         cmd_exit: 8,
     }

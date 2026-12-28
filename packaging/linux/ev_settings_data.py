@@ -109,7 +109,7 @@ TYPING_GROUPS: tuple[tuple[tuple[str, str], tuple[Row, ...]], ...] = (
         Row("autoCorrect", "switch", ("Tự sửa lỗi gõ nhầm", "Fix Typos"),
             ("Sửa khi gõ đảo phím, nhầm g và gh", "Fixes swapped keys and g / gh mix-ups")),
     )),
-    (("Nâng cao", "Advanced"), (
+    (("Tiện ích & Tương thích", "Utilities & Compatibility"), (
         Row("autoCapitalize", "switch", ("Viết hoa đầu câu", "Capitalize sentences"),
             ("Sau . ! ? và dấu cách, hoặc sau Enter", "After . ! ? plus space, or after Enter")),
         Row("quickTyping", "switch", ("Gõ nhanh phụ âm", "Quick consonants"),
@@ -149,7 +149,7 @@ ACCENT_COLORS = (
 )
 ACCENT = Row("accentColor", "segment", ("Màu nhấn", "Accent Color"), None,
              (("Xanh", "Blue"), ("Tím", "Indigo"), ("Lục", "Green"), ("Cam", "Orange"), ("Hồng", "Pink")))
-LANGUAGE = Row("uiLanguage", "choice", ("Ngôn ngữ ứng dụng", "App Language"), None,
+LANGUAGE = Row("uiLanguage", "choice", ("Ngôn ngữ", "Language"), None,
                (("Hệ thống", "System"), ("Tiếng Việt", "Tiếng Việt"), ("English", "English")))
 LANGUAGE_VALUES = ("auto", "vi", "en")
 
@@ -168,7 +168,8 @@ DEFAULTS = {
 
 TEXT = {
     "title": ("Cài đặt EnVi", "EnVi Settings"),
-    "macro_list": ("Danh sách từ gõ tắt", "Saved Macros"),
+    "macro_list": ("Danh sách từ gõ tắt", "Saved Shortcuts"),
+    "macro_bad_key": ("Từ tắt chỉ gồm chữ cái/số không dấu (tối đa 32 ký tự)", "Shortcut must be ASCII letters or digits only (max 32 chars)"),
     "import": ("Nhập…", "Import…"),
     "export": ("Xuất…", "Export…"),
     "delete": ("Xóa", "Remove"),

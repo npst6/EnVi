@@ -320,6 +320,8 @@ private struct ShortcutsPage: View {
     @ObservedObject var model: SettingsModel
     @State private var key = ""
     @State private var text = ""
+    @State private var filterText = ""
+    @State private var keyError: String? = nil
     @FocusState private var isKeyFocused: Bool
 
     var body: some View {
@@ -367,6 +369,9 @@ private struct ShortcutsPage: View {
                             .controlSize(.small)
                             .disabled(model.state.macros.isEmpty)
                     }
+                    if let err = keyError {
+                        Text(err).font(.system(size: 11.5)).foregroundStyle(.red).padding(.leading, 12)
+                    }
                     SettingsCard(title: nil) {
                         if model.state.macros.isEmpty {
                             Text(model.L("Chưa có từ gõ tắt nào", "No shortcuts yet"))
@@ -375,7 +380,16 @@ private struct ShortcutsPage: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.vertical, 10)
                         } else {
-                            let keys = model.state.macros.keys.sorted()
+                            if model.state.macros.count >= 4 {
+                                TextField(model.L("Tìm nhanh từ tắt…", "Filter shortcuts…"), text: $filterText)
+                                    .textFieldStyle(.roundedBorder)
+                                    .padding(.vertical, 6)
+                                Divider()
+                            }
+                            let q = filterText.trimmingCharacters(in: .whitespaces).lowercased()
+                            let keys = model.state.macros.keys.sorted().filter {
+                                q.isEmpty || $0.lowercased().contains(q) || (model.state.macros[$0]?.lowercased().contains(q) ?? false)
+                            }
                             ForEach(Array(keys.enumerated()), id: \.element) { idx, k in
                                 if idx > 0 { Divider() }
                                 HStack(spacing: 10) {
@@ -400,6 +414,11 @@ private struct ShortcutsPage: View {
 
     private func add() {
         guard !cleanKey.isEmpty, !cleanText.isEmpty else { return }
+        guard isValidEnViMacroKey(cleanKey) else {
+            keyError = model.L("Từ tắt chỉ gồm chữ cái/số không dấu (tối đa 32 ký tự)", "Shortcut must be ASCII letters or digits only (max 32 chars)")
+            return
+        }
+        keyError = nil
         model.state.macros[cleanKey] = cleanText
         key = ""
         text = ""

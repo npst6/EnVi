@@ -214,3 +214,34 @@ struct AccentColorPickerRow: View {
         .frame(width: 216, alignment: .trailing)
     }
 }
+
+/// Huy hiệu phím bấm (`Keycap pill`) chuẩn Apple/Raycast cho các phím tắt.
+struct KeycapPill: View {
+    let label: String
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Text(label)
+            .font(.system(size: 11, weight: .medium, design: .rounded))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.045))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.12), lineWidth: 0.75)
+            )
+    }
+}
+
+/// Kiểm tra khóa gõ tắt hợp lệ (1–32 ký tự chữ/số ASCII không dấu, khớp `envi_runtime::is_valid_macro_key`).
+func isValidEnViMacroKey(_ raw: String) -> Bool {
+    let k = raw.trimmingCharacters(in: .whitespaces)
+    guard !k.isEmpty, k.count <= 32 else { return false }
+    return k.unicodeScalars.allSatisfy { s in
+        s.isASCII && ((s.value >= 48 && s.value <= 57) || (s.value >= 65 && s.value <= 90) || (s.value >= 97 && s.value <= 122))
+    }
+}

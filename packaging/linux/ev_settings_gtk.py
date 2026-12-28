@@ -452,7 +452,12 @@ class SettingsWindow:
             listing.show_all()
         def add() -> None:
             key, value = entry_key.get_text().strip(), entry_value.get_text().strip()
-            if key and value and self.apply(lambda: data.add_macros(self.store, {key: value})):
+            if not key or not value:
+                return
+            if len(key) > 32 or not key.isascii() or not key.isalnum():
+                self.message(self.t(data.TEXT["macro_bad_key"]))
+                return
+            if self.apply(lambda: data.add_macros(self.store, {key: value})):
                 entry_key.set_text("")
                 entry_value.set_text("")
                 entry_key.grab_focus()

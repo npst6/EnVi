@@ -374,11 +374,11 @@ fn add_macro() {
             "Nhập đủ từ tắt và nội dung",
             "Enter both the shortcut and its text",
         ));
-    } else if key.contains(char::is_whitespace) {
-        // Phím cách là lúc bung chữ, nên từ tắt có dấu cách không bao giờ chạy.
+    } else if !envi_runtime::is_valid_macro_key(&key) {
+        // Lõi IME kích hoạt gõ tắt theo phím ASCII không dấu (1–32 ký tự chữ/số).
         toast(tr(
-            "Từ tắt không được có dấu cách",
-            "A shortcut cannot contain spaces",
+            "Từ tắt chỉ gồm chữ cái/số không dấu (tối đa 32 ký tự)",
+            "Shortcut must be ASCII letters or digits only (max 32 chars)",
         ));
     } else {
         change(|cfg| {

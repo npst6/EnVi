@@ -462,14 +462,29 @@ impl Painter<'_> {
 
     fn toast(&self, text: &str, view_h: f32) {
         use crate::settings::layout::{Measure, CONTENT_W};
-        let w = (self.canvas.fonts.width(text, Font::Body) + 2.0 * PAD + 4.0).min(CONTENT_W);
+        let w = (self.canvas.fonts.width(text, Font::Body) + 2.0 * PAD + 22.0).min(CONTENT_W);
         let x = CONTENT_X + (CONTENT_W - w) / 2.0;
-        let rect = Rect::new(x, view_h - 50.0, w, 34.0);
-        // Nền ngược với cửa sổ để không lẫn vào thẻ bên dưới.
-        let back = self.colors.text.color.mix(self.colors.window, 0.16);
+        let rect = Rect::new(x, view_h - 52.0, w, 34.0);
+        // Bóng đổ mềm + viền mảnh + chấm màu nhấn tạo cảm giác HUD nổi chuẩn Apple/Raycast.
+        let shadow = Shade {
+            color: Rgb::BLACK,
+            alpha: if self.look.dark { 0.36 } else { 0.18 },
+        };
+        self.canvas.round(
+            Rect {
+                y: rect.y + 2.0,
+                ..rect
+            },
+            17.0,
+            shadow,
+        );
+        let back = self.colors.text.color.mix(self.colors.window, 0.14);
         self.canvas.round(rect, 17.0, solid(back));
+        self.hairline(rect, 17.0);
+        let dot = Rect::new(rect.x + 12.0, rect.y + 13.0, 8.0, 8.0);
+        self.canvas.round(dot, 4.0, solid(self.colors.accent));
         self.canvas.text(
-            rect.inset(2.0),
+            Rect::new(rect.x + 24.0, rect.y + 2.0, rect.w - 34.0, rect.h - 4.0),
             text,
             Font::Body,
             self.colors.window,

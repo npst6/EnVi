@@ -198,6 +198,42 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                         tr("Chưa có đoạn gõ nào để lưu", "No recent typing to save")
                     });
                 }
+                IDM_TOGGLE_BYPASS_APP => {
+                    let target = HOST.with(|cell| {
+                        cell.try_borrow()
+                            .ok()
+                            .and_then(|g| g.as_ref().map(|st| st.last_proc_name.clone()))
+                            .unwrap_or_default()
+                    });
+                    if !target.is_empty() {
+                        if let Some(path) = win_config_path() {
+                            let mut cfg = win32_secret::load(&path);
+                            if let Some(pos) = cfg
+                                .bypass_apps
+                                .iter()
+                                .position(|b| b.eq_ignore_ascii_case(&target))
+                            {
+                                cfg.bypass_apps.remove(pos);
+                            } else {
+                                cfg.bypass_apps.push(target.clone());
+                            }
+                            let _ = win32_secret::save(&path, &cfg);
+                            HOST.with(|cell| {
+                                if let Ok(mut guard) = cell.try_borrow_mut() {
+                                    if let Some(st) = guard.as_mut() {
+                                        st.bypass_apps = cfg.bypass_apps.clone();
+                                        st.last_fg_bypassed = envi_runtime::is_auto_bypass_game(
+                                            &st.last_proc_name,
+                                        ) || st.bypass_apps.iter().any(|b| {
+                                            b.eq_ignore_ascii_case(&st.last_proc_name)
+                                        });
+                                    }
+                                }
+                            });
+                            settings::reload();
+                        }
+                    }
+                }
                 IDM_EXIT => {
                     let _ = DestroyWindow(hwnd);
                 }
@@ -267,15 +303,34 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
 }
 
 unsafe fn show_context_menu(hwnd: *mut c_void) {
-    let (enabled, method, hk) = HOST.with(|cell| {
+    let (enabled, method, hk, active_app, active_app_bypassed) = HOST.with(|cell| {
         cell.try_borrow()
             .ok()
             .and_then(|guard| {
-                guard
-                    .as_ref()
-                    .map(|s| (s.vietnamese_enabled, s.method, s.toggle_hotkey))
+                guard.as_ref().map(|s| {
+                    let proc_l = s.last_proc_name.to_ascii_lowercase();
+                    let show_app = !proc_l.is_empty()
+                        && !matches!(
+                            proc_l.as_str(),
+                            "envi.exe"
+                                | "explorer.exe"
+                                | "shellexperiencehost.exe"
+                                | "searchhost.exe"
+                        );
+                    (
+                        s.vietnamese_enabled,
+                        s.method,
+                        s.toggle_hotkey,
+                        if show_app {
+                            s.last_proc_name.clone()
+                        } else {
+                            String::new()
+                        },
+                        s.last_fg_bypassed,
+                    )
+                })
             })
-            .unwrap_or((true, InputMethod::Telex, ToggleHotkey::CtrlShift))
+            .unwrap_or((true, InputMethod::Telex, ToggleHotkey::CtrlShift, String::new(), false))
     });
     let appearance = win_config_path()
         .map(|p| win32_secret::load(&p).appearance)
@@ -289,6 +344,8 @@ unsafe fn show_context_menu(hwnd: *mut c_void) {
         update_tag: pending_update_tag(),
         update_busy: UPDATE_BUSY.load(Ordering::Relaxed) != 0,
         is_admin: settings::is_admin(),
+        active_app,
+        active_app_bypassed,
         appearance,
         cmd_toggle: IDM_TOGGLE,
         cmd_telex: IDM_TELEX,
@@ -296,6 +353,7 @@ unsafe fn show_context_menu(hwnd: *mut c_void) {
         cmd_viqr: IDM_VIQR,
         cmd_update: IDM_UPDATE_NOW,
         cmd_elevate: IDM_ELEVATE,
+        cmd_toggle_bypass_app: IDM_TOGGLE_BYPASS_APP,
         cmd_settings: IDM_SETTINGS,
         cmd_exit: IDM_EXIT,
     });
