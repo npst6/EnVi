@@ -14,6 +14,21 @@ import math
 import pathlib
 import struct
 import sys
+import unicodedata
+
+TONE_MARKS = {chr(0x301): "1", chr(0x300): "2", chr(0x309): "3", chr(0x303): "4", chr(0x323): "5"}
+
+
+def pair_key(syllable: str) -> str:
+    """Chuẩn hóa âm tiết sang dạng `syllable_key` (khớp `rush.rs` và `sync-dictionaries.py`)."""
+    tone = "0"
+    letters = []
+    for ch in unicodedata.normalize("NFD", syllable.lower()):
+        if ch in TONE_MARKS:
+            tone = TONE_MARKS[ch]
+        else:
+            letters.append(ch)
+    return unicodedata.normalize("NFC", "".join(letters)) + tone
 
 MAGIC = b"ENVIDICT"
 VERSION = 1
@@ -107,9 +122,21 @@ def load_repo_corpus(root: pathlib.Path) -> tuple[list[str], list[str]]:
         p = corpus / name
         if p.is_file():
             for line in p.read_text(encoding="utf-8").splitlines():
-                parts = [tok for tok in line.strip().lower().split() if tok]
+                clean = line.strip()
+                if not clean or clean.startswith("#"):
+                    continue
+                if name == "vietnamese_corpus.txt":
+                    if "|" not in clean:
+                        continue
+                    _, clean = clean.split("|", 1)
+                parts = [
+                    tok.strip(".,;:!?()\"'")
+                    for tok in clean.replace("-", " ").replace("/", " ").split()
+                ]
                 for i in range(len(parts) - 1):
-                    vn_pairs.append(f"{parts[i]} {parts[i + 1]}")
+                    a, b = parts[i], parts[i + 1]
+                    if a and b and a.isalpha() and b.isalpha():
+                        vn_pairs.append(f"{pair_key(a)} {pair_key(b)}")
     return en_words, vn_pairs
 
 

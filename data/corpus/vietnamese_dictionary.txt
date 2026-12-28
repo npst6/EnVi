@@ -1,4 +1,4 @@
-# Từ điển âm tiết Tiếng Việt chuẩn cho EnVi (21473 âm tiết NFC hợp lệ)
+# Từ điển âm tiết Tiếng Việt chuẩn cho EnVi (21479 âm tiết NFC hợp lệ)
 # Sinh tự động từ quy tắc âm vị học tiếng Việt bởi scripts/sync-dictionaries.py.
 a
 acgông
@@ -13327,6 +13327,12 @@ quiệng
 quiệp
 quiệt
 quiệu
+quoăng
+quoắng
+quoằng
+quoẳng
+quoẵng
+quoặng
 quy
 quym
 quyn

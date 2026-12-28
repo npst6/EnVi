@@ -238,3 +238,360 @@ thân thiện người dùng
 hỗ trợ kỹ thuật
 cập nhật liên tục
 cải tiến mỗi ngày
+
+mô hình ngôn ngữ lớn
+mạng nơ ron
+xử lý ngôn ngữ tự nhiên
+tự động hóa quy trình
+cơ sở dữ liệu
+hệ quản trị dữ liệu
+máy chủ ảo
+máy chủ riêng
+tường lửa bảo vệ
+mạng riêng ảo
+chứng chỉ bảo mật
+mã hóa đầu cuối
+xác thực hai lớp
+khóa bí mật
+khóa công khai
+giao diện lập trình
+mã nguồn đóng
+kho lưu trữ mã
+nhánh chính thức
+yêu cầu hợp nhất
+kiểm thử đơn vị
+kiểm thử tích hợp
+triển khai liên tục
+môi trường sản xuất
+môi trường thử nghiệm
+nhật ký hệ thống
+giám sát hiệu năng
+băng thông rộng
+ổ cứng thể rắn
+vi xử lý đa nhân
+card đồ họa rời
+màn hình độ phân giải cao
+bàn phím cơ
+chuột không dây
+tai nghe chống ồn
+kết nối không dây
+cổng kết nối nhanh
+pin dung lượng cao
+sạc nhanh không dây
+khởi động nhanh
+tắt máy hoàn toàn
+ngủ đông tiết kiệm
+cập nhật bảo mật
+vá lỗ hổng
+sửa lỗi hiển thị
+tối ưu bộ nhớ
+giảm dung lượng
+tăng tốc độ xử lý
+đồng bộ dữ liệu
+sao lưu đám mây
+nhập xuất dữ liệu
+tìm kiếm toàn văn
+lọc kết quả nhanh
+sắp xếp theo ngày
+phân trang dữ liệu
+thông báo đẩy
+hộp thoại cài đặt
+thanh trạng thái
+biểu tượng ứng dụng
+cửa sổ nổi
+chế độ toàn màn hình
+tự sửa chính tả
+giữ nguyên tiếng anh
+nhận diện ngữ cảnh
+phông chữ hệ thống
+hỗ trợ đa nền tảng
+chạy ngầm nhẹ nhàng
+không chiếm tài nguyên
+báo cáo doanh thu
+báo cáo lợi nhuận
+dòng tiền kinh doanh
+cân đối kế toán
+kiểm toán độc lập
+quyết toán thuế
+thuế giá trị gia tăng
+thuế thu nhập cá nhân
+thuế thu nhập doanh nghiệp
+chứng từ thanh toán
+ủy nhiệm chi
+sao kê tài khoản
+số dư khả dụng
+hạn mức tín dụng
+thẻ tín dụng quốc tế
+thẻ ghi nợ nội địa
+chuyển tiền nhanh
+quét mã thanh toán
+lãi suất tiết kiệm
+lãi suất cho vay
+gửi tiết kiệm kỳ hạn
+rút tiền mặt
+nạp tiền vào ví
+tỷ giá ngoại tệ
+thị trường chứng khoán
+cổ phiếu tăng trưởng
+trái phiếu doanh nghiệp
+quỹ đầu tư mở
+danh mục đầu tư
+phân tích kỹ thuật
+phân tích cơ bản
+quản trị rủi ro
+bảo hiểm nhân thọ
+bảo hiểm y tế
+bảo hiểm thất nghiệp
+lương tháng mười ba
+thưởng cuối năm
+bảng chấm công
+bảng lương nhân viên
+tuyển dụng nhân sự
+phỏng vấn trực tuyến
+thử việc hai tháng
+nhân viên chính thức
+cộng tác viên
+làm việc linh hoạt
+họp giao ban đầu tuần
+biên bản cuộc họp
+kế hoạch hành động
+tiến độ thực hiện
+đánh giá hiệu quả
+chỉ tiêu doanh số
+ngân sách dự kiến
+chi phí vận hành
+biên lợi nhuận
+tăng trưởng bền vững
+chiến lược kinh doanh
+nghiên cứu thị trường
+khảo sát khách hàng
+phản hồi người dùng
+dịch vụ hậu mãi
+bảo hành chính hãng
+đổi trả miễn phí
+miễn phí vận chuyển
+mã giảm giá
+chương trình khuyến mãi
+khách hàng thân thiết
+hợp đồng kinh tế
+phụ lục hợp đồng
+thanh lý hợp đồng
+điều khoản sử dụng
+quyền sở hữu trí tuệ
+đăng ký kinh doanh
+giấy phép hoạt động
+mã số thuế
+người đại diện pháp luật
+hội đồng quản trị
+ban giám đốc
+phòng kinh doanh
+phòng kỹ thuật
+phòng nhân sự
+phòng kế toán
+phòng hành chính
+bộ phận chăm sóc
+đối tác chiến lược
+hộ chiếu phổ thông
+giấy khai sinh
+giấy chứng nhận
+giấy phép lái xe
+sổ hộ khẩu
+đăng ký tạm trú
+xác nhận cư trú
+cổng dịch vụ công
+nộp hồ sơ trực tuyến
+thủ tục hành chính
+cơ quan nhà nước
+ủy ban nhân dân
+chính quyền địa phương
+quy định pháp luật
+nghị định chính phủ
+thông tư hướng dẫn
+bộ luật lao động
+luật doanh nghiệp
+luật an ninh mạng
+trường đại học
+học viện công nghệ
+trường trung học
+trường tiểu học
+nhà trẻ mẫu giáo
+sinh viên năm nhất
+sinh viên năm cuối
+học sinh giỏi
+giáo viên chủ nhiệm
+giảng viên hướng dẫn
+đồ án môn học
+bài tập lớn
+kỳ thi cuối kỳ
+kỳ thi tuyển sinh
+điểm trung bình
+học bổng toàn phần
+chứng chỉ tiếng anh
+khóa học trực tuyến
+tài liệu tham khảo
+bài giảng điện tử
+thư viện số
+hội thảo chuyên đề
+đào tạo nội bộ
+phòng khám chuyên khoa
+trung tâm y tế
+bác sĩ chuyên khoa
+khám sức khỏe định kỳ
+xét nghiệm máu
+chụp cộng hưởng từ
+siêu âm tổng quát
+đơn thuốc bác sĩ
+nhà thuốc đạt chuẩn
+tiêm chủng phòng bệnh
+dinh dưỡng hợp lý
+tập thể dục đều đặn
+giấc ngủ chất lượng
+sức khỏe tinh thần
+chào buổi sáng
+chào buổi chiều
+chào buổi tối
+chúc ngủ ngon
+chúc cuối tuần vui vẻ
+chúc mừng năm mới
+chúc mừng sinh nhật
+chúc sức khỏe dồi dào
+vạn sự như ý
+an khang thịnh vượng
+cảm ơn rất nhiều
+xin lỗi vì đã làm phiền
+phiền bạn kiểm tra giúp
+nhờ anh xem qua nhé
+mình gửi lại file nhé
+em đã nhận được rồi
+để mình kiểm tra lại
+chờ mình một chút nhé
+hẹn gặp lại sau
+khi nào rảnh nhắn mình
+có gì cứ bảo mình nhé
+cứ để đó mình lo
+xong việc rồi báo mình
+gấp lắm rồi bạn ơi
+cần xử lý trong hôm nay
+hạn chót là thứ sáu
+cuối tuần này đi đâu
+đi ăn trưa không bạn
+uống cà phê sữa đá
+trà sữa trân châu
+phở bò tái chín
+bún chả hà nội
+bánh mì thịt nướng
+cơm tấm sườn bì chả
+bún bò huế
+mì quảng gà
+hủ tiếu nam vang
+bánh xèo miền tây
+gỏi cuốn tôm thịt
+nem rán giòn rụm
+lẩu thái chua cay
+đồ nướng không khói
+hải sản tươi sống
+trái cây theo mùa
+nước ép cam tươi
+đặt phòng khách sạn
+khu nghỉ dưỡng cao cấp
+du lịch tự túc
+lịch trình tham quan
+thời tiết hôm nay
+trời nắng đẹp quá
+trời mưa tầm tã
+dự báo thời tiết
+kẹt xe giờ cao điểm
+đặt xe công nghệ
+giao hàng tận nơi
+thanh toán khi nhận hàng
+kiểm tra hàng trước khi trả
+đánh giá năm sao
+chất lượng tuyệt vời
+giá cả phải chăng
+đóng gói cẩn thận
+giao hàng siêu nhanh
+buôn ma thuột
+nha trang khánh hòa
+đà lạt lâm đồng
+phú quốc kiên giang
+hạ long quảng ninh
+hội an quảng nam
+cố đô huế
+sa pa lào cai
+quy nhơn bình định
+vũng tàu bà rịa
+mũi né bình thuận
+tràng an ninh bình
+côn đảo bà rịa
+krông pắk đắk lắk
+pleiku gia lai
+loăng quoăng
+ngoằn ngoèo
+khúc khuỷu
+gập ghềnh
+bấp bênh
+chênh vênh
+lênh đênh
+mênh mông
+thênh thang
+rộng rãi
+thoáng mát
+sạch sẽ
+gọn gàng
+ngăn nắp
+chỉn chu
+cẩn thận
+tỉ mỉ
+chu đáo
+tận tâm
+nhiệt tình
+thân thiện
+cởi mở
+chân thành
+trung thực
+minh bạch
+công bằng
+khách quan
+chính xác
+nhanh chóng
+kịp thời
+hiệu quả
+linh hoạt
+sáng tạo
+đổi mới
+đột phá
+bền bỉ
+kiên trì
+nỗ lực
+quyết tâm
+tự tin
+bình tĩnh
+thoải mái
+hào hứng
+phấn khởi
+hài lòng
+yên tâm
+lo lắng
+băn khoăn
+phân vân
+ngạc nhiên
+bất ngờ
+thú vị
+hấp dẫn
+ấn tượng
+tuyệt vời
+xuất sắc
+hoàn hảo
+ổn định
+mượt mà
+sắc nét
+tinh tế
+hiện đại
+chuyên nghiệp
+đáng tin cậy
+an toàn tuyệt đối
+tiện lợi vô cùng
+dễ dàng sử dụng
+không cần cài đặt
+tự động hoàn toàn
+không mất dấu

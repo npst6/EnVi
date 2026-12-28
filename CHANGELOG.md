@@ -2,6 +2,50 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.81](https://github.com/npst6/EnVi/releases/tag/v1.0.81) — 2026-12-28
+
+- Phát hành EnVi v1.0.81 (xác nhận xanh 4 nền tảng Windows, Linux, macOS và Android APK) (`0babad2`)
+- Sửa 3 lỗi CI phát hành v1.0.80: trả về macos-15, ép JDK 17 cho Gradle Android và giữ 600ms settle cho phím dồn Edge (`04c7f9d`)
+- docs: tự động cập nhật README, phiên bản và thông tin dự án [skip ci] (`f0bab0a`)
+
+## [v1.0.80](https://github.com/npst6/EnVi/releases/tag/v1.0.80) — 2026-12-28
+
+- Phát hành EnVi v1.0.80 (tách gọn UI dưới 510 dòng, tăng tốc stress test lõi, hỗ trợ đóng gói Android APK và chuyển runner macOS sang macos-14) (`a4c5ebf`)
+- Dùng pub(crate) cho kiểu nội bộ quick_menu để triệt tiêu cảnh báo is private trên rust-analyzer (`ca06945`)
+- Đưa quick_menu_paint.rs làm module con của quick_menu để sạch 0 cảnh báo rust-analyzer (`8463390`)
+- Tăng tốc stress test lõi (tái dùng Engine + 4 luồng) và chuyển runner macOS sang macos-14 (`5e12be0`)
+- Gỡ 4 tham chiếu secret ANDROID_* chưa tạo khỏi release.yml để sạch cảnh báo YAML (`ac5a7da`)
+- Ghim Gradle 8.11.1 (SHA 40 ký tự) và hỗ trợ ký release Android APK trong release.yml (`5edaf1c`)
+- Hoàn thiện đóng gói Android APK (arm64-v8a) bằng Gradle + NDK trong release.yml (`a34d3c4`)
+- Gộp 2 job macOS vào 1 runner macos-15 để giảm một nửa nghẽn hàng đợi CI (`9c40924`)
+- Tách quick_menu.rs và SettingsPages.swift dưới 510 dòng để tránh chạm trần 800 dòng (`dab9708`)
+- Tăng tốc CI: bỏ cài thừa rust-toolchain trên Windows, tối ưu mutate-core (2,3x), cắt sleep thừa E2E và lọc vùng thay đổi (`0b56d0f`)
+- docs: tự động cập nhật README, phiên bản và thông tin dự án [skip ci] (`a694da8`)
+
+## [v1.0.79](https://github.com/npst6/EnVi/releases/tag/v1.0.79) — 2026-12-28
+
+- Phát hành EnVi v1.0.79 (phát hành siêu tốc mục tiêu 5 giây) (`555f6ac`)
+- Tối ưu release_fast.py mục tiêu ~5s (build trước khi đổi version, zip 430 KB, đo từng pha) (`a383219`)
+- docs: tự động cập nhật README, phiên bản và thông tin dự án [skip ci] (`fdaa374`)
+
+## [v1.0.78](https://github.com/npst6/EnVi/releases/tag/v1.0.78) — 2026-12-28
+
+- Phát hành EnVi v1.0.78 (ép tốc độ phát hành nhanh xuống dưới 10 giây) (`a8b7c37`)
+- Ép phát hành nhanh cục bộ xuống <= 10s (opt-level=0 + tải 1 tệp zip) (`73be0e2`)
+- docs: tự động cập nhật README, phiên bản và thông tin dự án [skip ci] (`ba4fc33`)
+
+## [v1.0.77](https://github.com/npst6/EnVi/releases/tag/v1.0.77) — 2026-12-28
+
+- Phát hành EnVi v1.0.77 (phát hành siêu nhanh dưới 10 giây và sửa đường dẫn E2E hậu kiểm) (`fafc39e`)
+- Tối ưu release_fast.py xuống <= 10s (build tăng dần song song git push) và sửa đường dẫn E2E hậu kiểm (`318fad6`)
+- docs: tự động cập nhật README, phiên bản và thông tin dự án [skip ci] (`26709a8`)
+
+## [v1.0.76](https://github.com/npst6/EnVi/releases/tag/v1.0.76) — 2026-12-28
+
+- Phát hành EnVi v1.0.76 (tối ưu tốc độ phát hành CI và thêm phát hành nhanh cục bộ dưới 30 giây) (`fd9dc1d`)
+- Tăng tốc phát hành EnVi: tách E2E song song trên CI (~80s) và thêm release_fast.py cục bộ (<= 30s) (`d24951e`)
+- chore(autopilot): cập nhật báo cáo tự kiểm toán 14 lá chắn và đề xuất tối ưu tuần (`08c7bdd`)
+
 ## [v1.0.75](https://github.com/npst6/EnVi/releases/tag/v1.0.75) — 2026-12-28
 
 - Phát hành EnVi v1.0.75 (huy hiệu nổi V/E thoáng qua 0,7s, nút Khôi phục mặc định, ô gõ thử nhanh & thẻ TCVN3/VNI trên Windows) (`124dab3`)
@@ -93,48 +137,12 @@
 - Phát hành EnVi v1.0.62: menu gọn, tự nhường game VN, fix 5 lỗi tầng sâu, nhúng envi.dict 182k từ & ARM64 (`7e9a6ab`)
 - Hồ sơ tương thích game & app VN, Scoop manifest, SLSA Attestation và README v5 (#91) (`bb17672`)
 - Dọn gọn menu khay hệ thống Windows và thanh menu macOS: bỏ các nút chuyển mã & đổi chữ ít dùng (#90) (`a77d881`)
-
-## [v1.0.61](https://github.com/npst6/EnVi/releases/tag/v1.0.61) — 2026-12-27
-
 - Phát hành EnVi v1.0.61: cập nhật tàng hình 100% trên Windows (0 nháy bảng, 0 Inno Setup) (`507c673`)
 - Cập nhật tàng hình 100% trên Windows: thay tại chỗ bằng .zip (0 nháy bảng, 0 Inno Setup) và thêm -WindowStyle Hidden vào EnVi.iss (#89) (`348f2e3`)
-
-## [v1.0.60](https://github.com/npst6/EnVi/releases/tag/v1.0.60) — 2026-12-27
-
 - Phát hành EnVi v1.0.60 (Sửa lỗi bấm các tab Sidebar trên macOS & Linux, đồng bộ tiêu đề cửa sổ) (`9fdf14b`)
 - Sửa lỗi bấm vùng trống các tab Sidebar không ăn click trên macOS (.contentShape) và giữ sáng tab trên Linux (#88) (`4297d6b`)
-
-## [v1.0.59](https://github.com/npst6/EnVi/releases/tag/v1.0.59) — 2026-12-27
-
 - Phát hành EnVi v1.0.59 (Cài đặt v5 Apple/Raycast 3 hệ, Smart Transient Clipboard Remote, Gõ tắt động {date}/{time}, từ điển rời envi.dict 182k từ và PKGBUILD/Winget) (`2aa6181`)
 - Bổ sung Gõ tắt động {date}/{time}/{datetime} đồng bộ 3 hệ và tự nạp từ điển mở rộng envi.dict trên macOS (#87) (`04ffda5`)
 - Tự động đóng gói từ điển mở rộng envi.dict (182k từ, 284 KB) vào Release kèm Arch PKGBUILD và Winget manifest (#86) (`b7f06f0`)
 - Hỗ trợ Smart Transient Clipboard cho chế độ Gõ trực tiếp trong Remote Desktop (macOS & Windows) (#85) (`c4003c4`)
-
-## [v1.0.58](https://github.com/npst6/EnVi/releases/tag/v1.0.58) — 2026-12-27
-
 - Phát hành EnVi v1.0.58 (Cài đặt v5 Apple/Raycast đồng bộ 3 hệ, mượt 120fps macOS, lazy-load Linux, ghim SHA release.yml, stress-fuzz 31k ca) (`40e63c2`)
-- Tối ưu mượt UI/UX macOS: bỏ shadow/blur nặng GPU, cache AppLabel và gỡ nghẽn Main Thread (#84) (`305283f`)
-
-## [v1.0.57](https://github.com/npst6/EnVi/releases/tag/v1.0.57) — 2026-12-27
-
-- Phát hành EnVi v1.0.57 (Cài đặt v4 2 cột 0 cuộn đồng bộ 3 hệ, lõi gõ v3, WinPE-native, từ điển rời envi.dict và giảm 45 KB icon) (`96487aa`)
-- Kiến trúc từ điển rời envi.dict (FNV-1a) cho WinPE/Desktop và bỏ nhúng trùng 45 KB EnVi.ico (#82) (`726453f`)
-- Thiết kế lại Cài đặt v4: 2 cột đối xứng 0 cuộn, xanh lam sâu và Tab Apple Segmented đồng bộ 3 hệ (#83) (`09090d2`)
-- Lõi gõ v3 (ngữ cảnh Anh-Việt, chat kéo dài, horn_swap), WinPE-native và trang trí lại README Sáng/Tối (#80) (`a58a789`)
-- Tinh chỉnh UI/UX Cài đặt v3 đa nền tảng: căn thẳng tiêu đề nhóm, sửa lỗi cuộn khi đổi Sáng/Tối, nút gạt cân đối và ô gõ thử trực tiếp (#81) (`82d36d7`)
-
-## [v1.0.56](https://github.com/npst6/EnVi/releases/tag/v1.0.56) — 2026-12-27
-
-- Phát hành EnVi v1.0.56 (Cài đặt v2 584x468 đồng bộ 3 hệ, Alt+Shift, ESC hoàn tác 1 chạm, bảng mã trực tiếp TCVN3/VNI, tối ưu pin và bảo mật) (`3f9b9f0`)
-- Bổ sung chọn bảng mã gõ trực tiếp (Unicode, TCVN3, VNI Windows) đồng bộ 3 hệ điều hành (#79) (`5f89633`)
-- Đồng bộ Cài đặt v2 (584x468, 5 Tab ngang) cho macOS và Linux GTK (#74) (`73e0230`)
-- Đồng bộ khóa cấu hình 3 hệ (remoteHosts/Linux defaults) và thêm danh sách từ ngoại lệ riêng neverAccentWords (#78) (`d368a6a`)
-- Vá escape AppleScript cập nhật macOS, tối ưu timer tiết kiệm pin và tách hook_helpers.rs (#77) (`e4ee3e3`)
-- Bổ sung tùy chọn phím chuyển Alt+Shift (Option+Shift) đồng bộ 3 hệ điều hành, giữ mặc định Ctrl+Shift (#75) (`890cc66`)
-- Bổ sung tùy chọn bấm ESC hoàn tác 1 chạm về chữ gốc ASCII đồng bộ 3 hệ điều hành (#76) (`56360cc`)
-- Cài đặt v2: cửa sổ gọn 584x468 với 5 Tab ngang viên thuốc, chữ sắc nét, thẻ nổi và xoay khóa kép 3 hệ (v1.0.55) (`1997c54`)
-- Thiết kế lại Cài đặt v2: cửa sổ gọn 584x468, 5 Tab ngang viên thuốc, chữ sắc nét và thẻ nổi khối (#73) (`adc9b4b`)
-- Nâng cấp UI kết hợp tinh hoa gọn 1 màn hình & nổi khối Win11 Fluent + Apple HIG (#72) (`462ddc3`)
-- Nối verify_update_trusted (xoay khóa kép) đồng bộ cả 3 hệ điều hành và hiện phiên bản cập nhật trên Windows (#71) (`bb73634`)
-- Sửa tự cập nhật nền trên macOS/Windows/Linux (0% rate limit api.github.com và không bị launchd giết) (v1.0.54) (`10f6e80`)

@@ -5,11 +5,12 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-/// Ultra-compact zero-relocation Bloom filter (21473 NFC Vietnamese syllables in 37584 bytes, O(1) lookup).
+/// Ultra-compact zero-relocation Bloom filter (21479 NFC Vietnamese syllables in 42960 bytes, 0.045% FPR, O(1) lookup).
 const VN_BLOOM_BITS: &[u8] = include_bytes!("vn_dict.bin");
-const VN_BLOOM_K: u64 = 10;
-/// 2718 cặp âm tiết hay đi liền nhau, 4760 byte.
+const VN_BLOOM_K: u64 = 11;
+/// 4383 cặp âm tiết hay đi liền nhau, 7672 byte.
 const VN_PAIR_BITS: &[u8] = include_bytes!("vn_pairs.bin");
+const VN_PAIR_K: u64 = 10;
 
 #[inline]
 fn fnv1a_64(bytes: &[u8], seed: u64) -> u64 {
@@ -24,15 +25,15 @@ fn fnv1a_64(bytes: &[u8], seed: u64) -> u64 {
 /// Returns `true` if `word` (case-insensitive) is a valid Vietnamese syllable (`O(1)`).
 #[must_use]
 pub fn is_valid_vietnamese_syllable(word: &str) -> bool {
-    !word.is_empty() && contains(VN_BLOOM_BITS, &crate::tables::vn_to_lower(word))
+    !word.is_empty() && contains(VN_BLOOM_BITS, &crate::tables::vn_to_lower(word), VN_BLOOM_K)
 }
 
 /// Khóa là hai âm tiết dạng `syllable_key`, cách nhau một dấu cách.
 pub(crate) fn is_common_pair(key: &str) -> bool {
-    contains(VN_PAIR_BITS, key) || crate::sidecar_dict::sidecar_contains_vn_pair(key)
+    contains(VN_PAIR_BITS, key, VN_PAIR_K) || crate::sidecar_dict::sidecar_contains_vn_pair(key)
 }
 
-fn contains(bits: &[u8], key: &str) -> bool {
+fn contains(bits: &[u8], key: &str, k: u64) -> bool {
     if bits.is_empty() {
         return false;
     }
@@ -40,7 +41,7 @@ fn contains(bits: &[u8], key: &str) -> bool {
     let h1 = fnv1a_64(key.as_bytes(), 0xcbf2_9ce4_8422_2325);
     let h2 = fnv1a_64(key.as_bytes(), 0x8422_2325_cbf2_9ce4) | 1;
     let mut i = 0u64;
-    while i < VN_BLOOM_K {
+    while i < k {
         let bit = h1.wrapping_add(i.wrapping_mul(h2)) % num_bits;
         let byte_idx = (bit >> 3) as usize;
         let mask = 1u8 << (bit & 7);
