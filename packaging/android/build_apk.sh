@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
+# Đóng gói EnVi-android-arm64.apk (Rust adapter-mobile + JNI C + Kotlin IME).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ANDROID_DIR="$ROOT/packaging/android"
+DIST_DIR="$ROOT/dist"
+
+# 1. Tìm Android NDK clang cho aarch64 (API 26+).
+NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+if [ -z "$NDK_ROOT" ] && [ -n "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}" ]; then
+    SDK_BASE="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+    NDK_ROOT="$(ls -1d "$SDK_BASE"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)"
+fi
+if [ -z "$NDK_ROOT" ] || [ ! -d "$NDK_ROOT" ]; then
+    echo "ERROR: Không tìm thấy Android NDK (ANDROID_NDK_HOME / ANDROID_HOME/ndk)." >&2
+    exit 1
+fi
+
+CC_BIN="$(find "$NDK_ROOT/toolchains/llvm/prebuilt" -name "aarch64-linux-android26-clang" -type f | head -n 1)"
+if [ -z "$CC_BIN" ]; then
+    echo "ERROR: Không tìm thấy aarch64-linux-android26-clang trong $NDK_ROOT." >&2
+    exit 1
+fi
+
+# 2. Biên dịch lõi Rust adapter-mobile cho aarch64-linux-android.
+echo "==> Building adapter-mobile (aarch64-linux-android)..."
+(cd "$ROOT" && CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_BIN" \
+    cargo build --release --target aarch64-linux-android -p adapter-mobile --lib)
+
+LIB_A="$ROOT/target/aarch64-linux-android/release/libadapter_mobile.a"
+JNI_OUT="$ANDROID_DIR/jniLibs/arm64-v8a"
+mkdir -p "$JNI_OUT" "$DIST_DIR"
+
+# 3. Liên kết envi_jni.c + libadapter_mobile.a thành 1 tệp libadapter_mobile.so duy nhất.
+echo "==> Linking libadapter_mobile.so (JNI + Rust staticlib)..."
+"$CC_BIN" -shared -O2 -fPIC -Wl,--gc-sections \
+    -I "$ROOT/crates/adapter-mobile/include" \
+    "$ANDROID_DIR/jni/envi_jni.c" \
+    "$LIB_A" \
+    -llog -lm \
+    -o "$JNI_OUT/libadapter_mobile.so"
+
+# 4. Đóng gói APK bằng Gradle (dọn thư mục tạm sau khi xuất).
+trap 'rm -rf "$ANDROID_DIR/jniLibs" "$ANDROID_DIR/build" "$ANDROID_DIR/.gradle"' EXIT
+echo "==> Assembling APK via Gradle..."
+(cd "$ANDROID_DIR" && gradle --no-daemon assembleDebug)
+
+APK_SRC="$ANDROID_DIR/build/outputs/apk/debug/android-debug.apk"
+if [ ! -f "$APK_SRC" ]; then
+    APK_SRC="$(find "$ANDROID_DIR/build/outputs/apk/debug" -name '*.apk' | head -n 1)"
+fi
+cp "$APK_SRC" "$DIST_DIR/EnVi-android-arm64.apk"
+echo "ANDROID_APK_OK: $DIST_DIR/EnVi-android-arm64.apk ($(du -h "$DIST_DIR/EnVi-android-arm64.apk" | cut -f1))"

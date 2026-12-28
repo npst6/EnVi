@@ -15,6 +15,24 @@ android {
         versionName = "1.0.79"
     }
 
+    sourceSets {
+        getByName("main") {
+            manifest.srcFile("AndroidManifest.xml")
+            kotlin.setSrcDirs(listOf("."))
+            res.setSrcDirs(listOf("res"))
+            jniLibs.srcDirs("jniLibs")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
