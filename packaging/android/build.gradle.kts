@@ -18,7 +18,7 @@ android {
     sourceSets {
         getByName("main") {
             manifest.srcFile("AndroidManifest.xml")
-            kotlin.setSrcDirs(listOf("."))
+            kotlin.setSrcDirs(listOf("src/main/kotlin"))
             res.setSrcDirs(listOf("res"))
             jniLibs.srcDirs("jniLibs")
         }

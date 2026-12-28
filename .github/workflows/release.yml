@@ -13,18 +13,28 @@ permissions:
 
 jobs:
   build-macos:
-    name: macOS EnVi.app & DMG
+    name: macOS EnVi.app & DMG (${{ matrix.arch }})
     runs-on: macos-15
     environment: release
-    timeout-minutes: 30
-    # Máy Mac cục bộ qua release.py đã dựng, tải lên và ký DMG; không để nghẽn runner macOS miễn phí làm đỏ giả Release.
+    timeout-minutes: 25
+    # Chia 2 runner song song (arm64 + x86_64) cắt đôi thời gian dựng (~1m30s/runner) và cô lập lỗi theo kiến trúc.
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: x86_64
+            target: x86_64-apple-darwin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: macos-${{ matrix.arch }}
       - name: Import stable signing identity (keeps macOS Accessibility across updates)
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
@@ -44,18 +54,17 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" >/dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           security find-identity -p codesigning | grep -E '"(Developer ID Application|EV Local Dev)'
-      - name: Build single-arch macOS DMGs (arm64 + x86_64, <1 MB each)
+      - name: Build single-arch macOS DMG (${{ matrix.arch }}, <1 MB)
         env:
           UNIVERSAL: "0"
+          MACOS_ARCH: ${{ matrix.arch }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: |
           chmod +x macos/EnViMenuBarApp/build_menubar_app.sh packaging/macos/build_dmg.sh
-          MACOS_ARCH=arm64 ./macos/EnViMenuBarApp/build_menubar_app.sh
-          MACOS_ARCH=arm64 ./packaging/macos/build_dmg.sh
-          MACOS_ARCH=x86_64 ./macos/EnViMenuBarApp/build_menubar_app.sh
-          MACOS_ARCH=x86_64 ./packaging/macos/build_dmg.sh
+          ./macos/EnViMenuBarApp/build_menubar_app.sh
+          ./packaging/macos/build_dmg.sh
           # Chỉ công chứng Apple Notarization khi có cả bí mật Apple Developer lẫn chứng chỉ Developer ID thật.
           if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ] && security find-identity -p codesigning | grep -q "Developer ID Application"; then
             for dmg in dist/EnVi-macos-*.dmg; do
@@ -65,35 +74,33 @@ jobs:
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: EnVi-macos
-          path: dist/EnVi-macos-*.dmg
+          name: EnVi-macos-${{ matrix.arch }}
+          path: dist/EnVi-macos-${{ matrix.arch }}.dmg
       - name: Attach DMG + checksum to the GitHub Release (independent of Windows/Linux publish)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ENVI_SIGNING_KEY_PEM: ${{ secrets.ENVI_SIGNING_KEY_PEM }}
+          DMG_NAME: EnVi-macos-${{ matrix.arch }}.dmg
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           for i in $(seq 1 90); do
             gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx SHA256SUMS.txt && break
-            sleep 20
+            sleep 15
           done
-          # Chỉ bỏ qua nếu CẢ HAI DMG macOS (arm64 và x86_64) đã được gắn sẵn (vd từ máy Mac cục bộ).
           ASSETS_LIST="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
-          if printf '%s\n' "$ASSETS_LIST" | grep -qx 'EnVi-macos-arm64\.dmg' && printf '%s\n' "$ASSETS_LIST" | grep -qx 'EnVi-macos-x86_64\.dmg'; then
-            echo "Both macOS DMGs (arm64 + x86_64) already attached to $TAG — skipping duplicate upload."
+          if printf '%s\n' "$ASSETS_LIST" | grep -qx "$DMG_NAME"; then
+            echo "$DMG_NAME already attached to $TAG — skipping duplicate upload."
             exit 0
           fi
           cd dist
           gh release download "$TAG" -p SHA256SUMS.txt -D . --clobber || touch SHA256SUMS.txt
-          for f in EnVi-macos-*.dmg; do
-            grep -v " \*\?$f\$" SHA256SUMS.txt > SHA256SUMS.tmp || true
-            mv SHA256SUMS.tmp SHA256SUMS.txt
-            shasum -a 256 "$f" >> SHA256SUMS.txt
-          done
-          UPLOAD_FILES=(EnVi-macos-*.dmg SHA256SUMS.txt)
+          grep -v " \*\?$DMG_NAME\$" SHA256SUMS.txt > SHA256SUMS.tmp || true
+          mv SHA256SUMS.tmp SHA256SUMS.txt
+          shasum -a 256 "$DMG_NAME" >> SHA256SUMS.txt
+          UPLOAD_FILES=("$DMG_NAME" SHA256SUMS.txt)
           if [ -n "${ENVI_SIGNING_KEY_PEM:-}" ]; then
             OPENSSL_BIN="openssl"
             for cand in /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
@@ -210,21 +217,29 @@ jobs:
             dist/EnVi-windows-arm64.zip
 
   verify-windows-e2e:
-    name: Windows Real Typing E2E (Post-Package)
+    name: Windows E2E (${{ matrix.suite }})
     needs: [build-windows]
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: EnVi.exe Typing
+            arg: -Exe
+            target: dist/EnVi-windows-x64/EnVi.exe
+          - suite: EnVi-Setup.exe Installer
+            arg: -Setup
+            target: dist/EnVi-Setup.exe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: EnVi-windows
           path: dist
-      - name: Gõ phím thật và cài thử (chạy song song sau khi đóng gói)
+      - name: Gõ phím thật / cài thử (${{ matrix.suite }})
         shell: pwsh
         run: |
-          ./scripts/dev/test-windows-typing.ps1 -Exe dist/EnVi-windows-x64/EnVi.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/dev/test-windows-typing.ps1 -Setup dist/EnVi-Setup.exe
+          ./scripts/dev/test-windows-typing.ps1 ${{ matrix.arg }} ${{ matrix.target }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   build-linux:
@@ -321,10 +336,23 @@ jobs:
         with:
           name: EnVi-android
           path: dist/EnVi-android-arm64.apk
+      - name: Attach Android APK to GitHub Release (independent of Desktop publish)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          for i in $(seq 1 60); do
+            gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx SHA256SUMS.txt && break
+            sleep 10
+          done
+          gh release upload "$TAG" dist/EnVi-android-arm64.apk --clobber
 
   publish-release:
     name: Publish GitHub Release with SHA256SUMS
-    needs: [build-windows, build-linux, build-linux-arm64, build-android]
+    needs: [build-windows, build-linux, build-linux-arm64]
     # macOS attaches its own DMG + checksum later, so a congested macOS runner queue can never
     # block Windows/Linux users from getting a fix.
     if: startsWith(github.ref, 'refs/tags/v')

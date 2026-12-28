@@ -54,10 +54,15 @@ fi
 
 KEYSTORE_TMP=""
 cleanup() {
-    rm -rf "$ANDROID_DIR/jniLibs" "$ANDROID_DIR/build" "$ANDROID_DIR/.gradle"
+    rm -rf "$ANDROID_DIR/jniLibs" "$ANDROID_DIR/src" "$ANDROID_DIR/build" "$ANDROID_DIR/.gradle"
     [ -n "$KEYSTORE_TMP" ] && rm -f "$KEYSTORE_TMP" || true
 }
 trap cleanup EXIT
+
+# Chép 2 tệp Kotlin vào `src/main/kotlin` tạm để Gradle không quét nhầm thư mục `build/`.
+KT_DIR="$ANDROID_DIR/src/main/kotlin/io/github/npst6/ev"
+mkdir -p "$KT_DIR"
+cp "$ANDROID_DIR/EnViInputMethodService.kt" "$ANDROID_DIR/EnViSetupActivity.kt" "$KT_DIR/"
 
 if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ]; then
     echo "==> Assembling signed release APK via Gradle..."
