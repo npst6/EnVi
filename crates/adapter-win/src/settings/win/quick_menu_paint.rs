@@ -5,10 +5,10 @@
 
 use ime_protocol::InputMethod;
 
-use super::canvas::{solid, Buffer, Canvas, Fonts};
-use super::ffi::{Handle, RECT};
-use super::quick_menu::{HitKind, PopupState, PAD, POPUP_W};
-use super::system;
+use super::super::canvas::{solid, Buffer, Canvas, Fonts};
+use super::super::ffi::{Handle, RECT};
+use super::super::system;
+use super::{HitKind, PopupState, PAD, POPUP_W};
 use crate::settings::layout::{Align, Font, Rect};
 use crate::settings::palette::{palette, Rgb, Shade};
 use crate::settings::tr;

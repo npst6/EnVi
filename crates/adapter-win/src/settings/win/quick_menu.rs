@@ -13,10 +13,13 @@ use ime_protocol::InputMethod;
 
 use super::canvas::Logo;
 use super::ffi::*;
-use super::quick_menu_paint::paint_popup;
 use super::system;
 use crate::settings::layout::Rect;
 use crate::settings::tr;
+use paint::paint_popup;
+
+#[path = "quick_menu_paint.rs"]
+mod paint;
 
 const CLASS: &str = "EnViQuickPopupClass";
 const WM_DESTROY: u32 = 0x0002;
@@ -40,8 +43,8 @@ const WS_EX_TOPMOST: u32 = 0x0000_0008;
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 const SPI_GETWORKAREA: u32 = 0x0030;
 
-pub(super) const POPUP_W: f32 = 272.0;
-pub(super) const PAD: f32 = 12.0;
+const POPUP_W: f32 = 272.0;
+const PAD: f32 = 12.0;
 
 #[derive(Clone)]
 pub struct QuickMenuModel {
@@ -68,15 +71,15 @@ pub struct QuickMenuModel {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct HitItem {
-    pub(super) rect: Rect,
+struct HitItem {
+    rect: Rect,
     cmd: usize,
     close_after: bool,
-    pub(super) kind: HitKind,
+    kind: HitKind,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum HitKind {
+enum HitKind {
     Toggle,
     Method(InputMethod),
     Update,
@@ -86,17 +89,17 @@ pub(super) enum HitKind {
     FooterExit,
 }
 
-pub(super) struct PopupState {
+struct PopupState {
     hwnd: Handle,
-    pub(super) model: QuickMenuModel,
-    pub(super) items: Vec<HitItem>,
-    pub(super) dividers: Vec<f32>,
-    pub(super) height: f32,
-    pub(super) hover: Option<usize>,
-    pub(super) focused: Option<usize>,
+    model: QuickMenuModel,
+    items: Vec<HitItem>,
+    dividers: Vec<f32>,
+    height: f32,
+    hover: Option<usize>,
+    focused: Option<usize>,
     tracking_leave: bool,
-    pub(super) scale: f32,
-    pub(super) logo: Logo,
+    scale: f32,
+    logo: Logo,
 }
 
 thread_local! {
