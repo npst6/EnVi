@@ -234,9 +234,9 @@ jobs:
           name: cai-dat-linux
           path: cai-dat-linux
 
-  # 8a. macOS Swift UI & 8 bộ kiểm thử Swift song song (~35s, không cần Rust)
-  macos-swift-tests:
-    name: macOS Swift UI & Unit Tests
+  # 8. macOS Swift UI & 8 bộ kiểm thử Swift + Rust Adapter & EnVi.app (gộp 1 runner macos-15 để tránh nghẽn hàng đợi)
+  adapter-macos:
+    name: macOS Swift UI, Rust Adapter & EnVi.app
     needs: changes
     if: needs.changes.outputs.macos == 'true'
     runs-on: macos-15
@@ -267,16 +267,6 @@ jobs:
           name: macos-settings-screenshots
           path: dist/macos-settings-shots/*.png
           if-no-files-found: ignore
-
-  # 8b. macOS Rust Adapter & EnVi.app (~1m10s, chạy song song với Swift tests)
-  adapter-macos:
-    name: macOS Rust Adapter & EnVi.app
-    needs: changes
-    if: needs.changes.outputs.macos == 'true'
-    runs-on: macos-15
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Test adapter-mac & adapter-mobile
