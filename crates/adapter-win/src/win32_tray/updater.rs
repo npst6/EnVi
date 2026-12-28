@@ -468,7 +468,7 @@ fn spawn_update_checker() {
                 if crate::win_os::should_trim_working_set(idle_ms()) {
                     settings::trim_working_set();
                 }
-                std::thread::sleep(std::time::Duration::from_secs(300));
+                std::thread::sleep(std::time::Duration::from_secs(21_600));
             }
         });
 }

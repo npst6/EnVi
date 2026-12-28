@@ -227,6 +227,11 @@ pub const fn should_trim_working_set(idle_ms: u32) -> bool {
     idle_ms >= 60_000
 }
 
+/// Ngủ các tác vụ bảo trì nền (giữ ấm RAM, quét bộ gõ đối thủ) khi máy đã rảnh >= 60 giây để tiết kiệm pin.
+pub const fn should_run_background_maintenance(idle_ms: u32) -> bool {
+    idle_ms < 60_000
+}
+
 /// Lùi nhịp cài đặt tự động khi thất bại liên tiếp (10 phút -> 30 phút -> dừng ở lần thứ 3 cho tới khi đổi bản).
 pub const fn should_attempt_auto_install(fail_count: u32, elapsed_since_fail_secs: u64) -> bool {
     match fail_count {
@@ -429,5 +434,12 @@ mod tests {
         assert!(!super::should_attempt_auto_install(2, 1_799));
         assert!(super::should_attempt_auto_install(2, 1_800));
         assert!(!super::should_attempt_auto_install(3, 999_999));
+    }
+
+    #[test]
+    fn background_maintenance_pauses_when_idle() {
+        assert!(super::should_run_background_maintenance(0));
+        assert!(super::should_run_background_maintenance(59_999));
+        assert!(!super::should_run_background_maintenance(60_000));
     }
 }

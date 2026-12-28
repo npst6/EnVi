@@ -8,6 +8,38 @@
 
 #include "../../../crates/adapter-mobile/include/envi_mobile.h"
 
+static jclass g_tap_action_cls = NULL;
+static jmethodID g_tap_action_ctor = NULL;
+
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    (void)reserved;
+    JNIEnv *env = NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK || env == NULL) {
+        return JNI_ERR;
+    }
+    jclass local = (*env)->FindClass(env, "io/github/npst6/ev/TapAction");
+    if (local != NULL) {
+        g_tap_action_cls = (jclass)(*env)->NewGlobalRef(env, local);
+        (*env)->DeleteLocalRef(env, local);
+        if (g_tap_action_cls != NULL) {
+            g_tap_action_ctor = (*env)->GetMethodID(env, g_tap_action_cls, "<init>", "(ILjava/lang/String;)V");
+        }
+    }
+    return JNI_VERSION_1_6;
+}
+
+JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *vm, void *reserved) {
+    (void)reserved;
+    JNIEnv *env = NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) == JNI_OK && env != NULL) {
+        if (g_tap_action_cls != NULL) {
+            (*env)->DeleteGlobalRef(env, g_tap_action_cls);
+            g_tap_action_cls = NULL;
+            g_tap_action_ctor = NULL;
+        }
+    }
+}
+
 JNIEXPORT jlong JNICALL
 Java_io_github_npst6_ev_EnViNativeBridge_nativeNew(
     JNIEnv *env,
@@ -67,13 +99,17 @@ Java_io_github_npst6_ev_EnViNativeBridge_nativeOnTap(
     jlong timestamp_ms
 ) {
     (void)thiz;
-    jclass cls = (*env)->FindClass(env, "io/github/npst6/ev/TapAction");
-    if (cls == NULL) {
-        return NULL;
-    }
-    jmethodID ctor = (*env)->GetMethodID(env, cls, "<init>", "(ILjava/lang/String;)V");
-    if (ctor == NULL) {
-        return NULL;
+    jclass cls = g_tap_action_cls;
+    jmethodID ctor = g_tap_action_ctor;
+    if (cls == NULL || ctor == NULL) {
+        cls = (*env)->FindClass(env, "io/github/npst6/ev/TapAction");
+        if (cls == NULL) {
+            return NULL;
+        }
+        ctor = (*env)->GetMethodID(env, cls, "<init>", "(ILjava/lang/String;)V");
+        if (ctor == NULL) {
+            return NULL;
+        }
     }
     if (handle_ptr == 0) {
         return (*env)->NewObject(env, cls, ctor, (jint)ENVI_MOBILE_PASS_THROUGH, NULL);

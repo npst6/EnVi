@@ -116,10 +116,11 @@ enum SuggestionProbe {
         let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
         let screenFrames = activeDisplayBounds()
         for window in windows {
-            guard let layer = window[kCGWindowLayer as String] as? Int,
+            // Lọc nhanh theo lớp cửa sổ & kích thước trước khi cấp phát NSRunningApplication.
+            guard let layer = window[kCGWindowLayer as String] as? Int, layer > 0,
                   let bounds = window[kCGWindowBounds as String] as? [String: Any],
-                  let width = bounds["Width"] as? Double,
-                  let height = bounds["Height"] as? Double,
+                  let width = bounds["Width"] as? Double, width >= 300,
+                  let height = bounds["Height"] as? Double, height >= 36,
                   let pid = window[kCGWindowOwnerPID as String] as? Int32,
                   let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { continue }
             let alpha = (window[kCGWindowAlpha as String] as? Double) ?? 1.0

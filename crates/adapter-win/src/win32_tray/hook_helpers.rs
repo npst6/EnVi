@@ -18,6 +18,17 @@ fn try_handle_global_shortcut(vk_code: u32, ctrl: bool, alt: bool, shift: bool) 
         return true;
     }
 
+    // Nhường phím tắt toàn cục (Ctrl+Alt+L, Ctrl+Shift+F5/F6/F9) cho ứng dụng bỏ qua & phiên điều khiển từ xa.
+    let yield_app = HOST.with(|cell| {
+        cell.try_borrow()
+            .ok()
+            .and_then(|g| g.as_ref().map(|st| yields_to_remote(st) || st.last_fg_bypassed))
+            .unwrap_or(false)
+    });
+    if yield_app {
+        return false;
+    }
+
     // Ctrl + Alt + L: lưu đoạn vừa gõ. Chừa Alt phải vì AltGr + L là chữ "ł" của bàn phím Ba Lan.
     if ctrl
         && alt

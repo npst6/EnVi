@@ -268,11 +268,11 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             self.checkForUpdates(silent: true)
         }
         autoUpdateTimer?.invalidate()
-        let updTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+        let updTimer = Timer.scheduledTimer(withTimeInterval: 21_600, repeats: true) { [weak self] _ in
             guard let self = self, self.config.autoUpdate else { return }
             self.checkForUpdates(silent: true)
         }
-        updTimer.tolerance = 30
+        updTimer.tolerance = 300
         autoUpdateTimer = updTimer
         // Reclaim one-time AppKit/CoreText startup scratch pages back to macOS after launch settles
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {

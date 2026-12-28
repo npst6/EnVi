@@ -107,6 +107,11 @@ def main() -> int:
         ("macos/EnViMenuBarApp/Sources/EnViMenuBarMain.swift", "NSSystemTimeZoneDidChange", "macOS refreshes Rust timezone offset on system timezone/DST changes"),
         ("macos/EnViMenuBarApp/Sources/EnViEventTap.swift", "!yieldsToRemote && !snap.isBypassApp", "macOS global utility hotkeys yield to remote sessions and bypass apps"),
         ("macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift", 'EnViL10n.t(config.uiLanguage, vi: " ✓ đã lưu"', "macOS Save Last Typing menu bar feedback follows selected UI language"),
+        ("crates/adapter-win/src/win32_tray/hook_helpers.rs", "st.last_fg_bypassed", "Windows global utility shortcuts yield to remote sessions and bypass apps"),
+        ("macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift", "kTISPropertyInputSourceCategory", "macOS yields to non-Latin/CJK system input methods as well as built-in Vietnamese"),
+        ("packaging/linux/fcitx5/envi_fcitx5.cpp", "poll(&pfd, 1, 600)", "fcitx5 daemon pipe enforces 600ms poll timeout so hung daemon never freezes typing"),
+        ("packaging/android/jni/envi_jni.c", "JNI_OnLoad", "Android JNI caches TapAction jclass and ctor jmethodID once in JNI_OnLoad"),
+        ("scripts/release.py", "git status --porcelain", "release.py checks clean working tree before bumping version"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

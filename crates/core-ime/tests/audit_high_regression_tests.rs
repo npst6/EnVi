@@ -275,3 +275,66 @@ fn hotkey_revert_raw_respects_secure_input_and_cursor_left_handles_vni_charset()
     // "việt" trong VNI Windows là "vieät" (5 ký tự) + 1 dấu cách = 6 bước lùi (Unicode chỉ 4+1=5).
     assert_eq!(vni_eng.take_cursor_left(), 6);
 }
+
+#[test]
+fn safe_commit_flushes_word_on_navigation_and_viqr_backslash_escapes_punctuation() {
+    // #79: SafeCommit khi bấm mũi tên/Escape (không bật esc_restore_raw) phải chốt từ đang soạn.
+    let mut eng = EnViEngine::new(LayoutConfig {
+        esc_restore_raw: false,
+        ..LayoutConfig::default()
+    });
+    let focus = FocusContext {
+        focus_epoch: 1,
+        commit_mode: CommitMode::SafeCommit,
+        ..FocusContext::default()
+    };
+    let mut seq = 1u64;
+    for ch in "vieetj".chars() {
+        let ev = InputEvent {
+            epoch: EpochToken::new(1, seq),
+            timestamp_ms: seq * 10,
+            rtt_ms: 1,
+            scan_code: 0,
+            virtual_key: 0,
+            key: KeyCode::Char(ch),
+            modifiers: KeyModifiers::default(),
+            is_synthetic: false,
+        };
+        seq += 1;
+        let _ = eng.process_event(&focus, &ev);
+    }
+    let nav = InputEvent {
+        epoch: EpochToken::new(1, seq),
+        timestamp_ms: seq * 10,
+        rtt_ms: 1,
+        scan_code: 0,
+        virtual_key: 0,
+        key: KeyCode::Navigation,
+        modifiers: KeyModifiers::default(),
+        is_synthetic: false,
+    };
+    assert_eq!(
+        eng.process_event(&focus, &nav),
+        ImeAction::SafeCommitText {
+            text: "việt".to_owned(),
+            epoch: nav.epoch,
+        },
+        "#79: SafeCommit không được bỏ mất từ đang soạn khi bấm phím điều hướng"
+    );
+
+    // #128: VIQR hỗ trợ phím thoát `\` để gõ dấu `?` và `.` cuối câu mà không bị nuốt thành dấu thanh.
+    let mut viqr = EnViEngine::new(LayoutConfig {
+        method: ime_protocol::InputMethod::Viqr,
+        ..LayoutConfig::default()
+    });
+    assert_eq!(
+        type_sequence(&mut viqr, r"sao\? ", CommitMode::LegacyInject),
+        "sao? ",
+        r"#128: VIQR `sao\? ` phải ra `sao? ` chứ không mất dấu hỏi"
+    );
+    assert_eq!(
+        type_sequence(&mut viqr, r"to^i ddi\. ", CommitMode::LegacyInject),
+        "tôi đi. ",
+        r"#128: VIQR `to^i ddi\. ` phải ra `tôi đi. `"
+    );
+}

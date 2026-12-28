@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <poll.h>
 #include <string>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -105,6 +106,14 @@ public:
         }
         std::string out;
         char buf[1024];
+        struct pollfd pfd;
+        pfd.fd = fileno(out_fp_);
+        pfd.events = POLLIN;
+        pfd.revents = 0;
+        if (poll(&pfd, 1, 600) <= 0 || !(pfd.revents & POLLIN)) {
+            close();
+            return "PASS";
+        }
         while (std::fgets(buf, sizeof(buf), out_fp_)) {
             out.append(buf);
             if (!out.empty() && out.back() == '\n') {
