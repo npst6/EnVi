@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
-"""Phát hành nhanh EnVi trên Windows (mục tiêu <= 30 giây khi cache nóng).
+"""Phát hành siêu nhanh EnVi trên Windows (mục tiêu <= 10 giây khi cache nóng).
 
 Cách dùng:
-  python scripts/release_fast.py --warm                     # Nạp sẵn cache ngoài repo (1 lần đầu)
-  python scripts/release_fast.py patch "Mô tả thay đổi"     # Build + push + tạo Release trong <= 30s
-  python scripts/release_fast.py 1.0.76 "Mô tả" --dry-run   # Đo thời gian build không push/publish
+  python scripts/release_fast.py --warm                     # Nạp sẵn cache build ngoài repo (1 lần đầu)
+  python scripts/release_fast.py patch "Mô tả thay đổi"     # Build + push song song + tạo Release trong <= 10s
+  python scripts/release_fast.py 1.0.77 "Mô tả" --dry-run   # Đo thời gian build không push/publish
 """
 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 import pathlib
 import re
@@ -23,12 +24,23 @@ import time
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
+
+WORKSPACE_CRATES = (
+    "ime-protocol",
+    "core-ime",
+    "envi-runtime",
+    "diag-harness",
+    "adapter-mac",
+    "adapter-win",
+    "adapter-linux",
+    "adapter-mobile",
+    "envi-wasm",
+)
 
 
 def cache_dir() -> pathlib.Path:
     base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
-    return pathlib.Path(base) / "EnVi-build-cache"
+    return pathlib.Path(base) / "EnVi-build-cache-fast"
 
 
 def find_gh() -> str:
@@ -68,10 +80,78 @@ def run(cmd: list[str], env: dict[str, str] | None = None, check: bool = True) -
     return subprocess.run(cmd, cwd=ROOT, text=True, encoding="utf-8", errors="replace", env=env, check=check)
 
 
+def sync_manifests_fast(ver: str) -> int:
+    """Đồng bộ phiên bản thuần Python (~0,05s, không gọi subprocess ngoài)."""
+    targets = [
+        ("docs/index.html", r'"softwareVersion":\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'"softwareVersion": "{ver}"'),
+        ("docs/index.html", r"EnVi v[0-9]+\.[0-9]+\.[0-9]+", f"EnVi v{ver}"),
+        ("docs/index.html", r"envi_wasm\.wasm\?v=[0-9]+\.[0-9]+\.[0-9]+", f"envi_wasm.wasm?v={ver}"),
+        ("docs/index.html", r"\(v[0-9]+\.[0-9]+\.[0-9]+\)", f"(v{ver})"),
+        ("docs/index.html", r"Phiên bản mới nhất: v[0-9]+\.[0-9]+\.[0-9]+", f"Phiên bản mới nhất: v{ver}"),
+        ("docs/index.html", r"Latest release: v[0-9]+\.[0-9]+\.[0-9]+", f"Latest release: v{ver}"),
+        ("macos/EnViMenuBarApp/Info.plist", r"<key>CFBundleShortVersionString</key>\s*<string>[0-9]+\.[0-9]+\.[0-9]+</string>", f"<key>CFBundleShortVersionString</key>\n    <string>{ver}</string>"),
+        ("packaging/macos/ev.rb", r'version\s+"[0-9]+\.[0-9]+\.[0-9]+"', f'version "{ver}"'),
+        ("packaging/windows/EnVi.iss", r'#define ENVI_VERSION "[0-9]+\.[0-9]+\.[0-9]+"', f'#define ENVI_VERSION "{ver}"'),
+        ("packaging/windows/AppxManifest.xml", r'(?<!\w)Version="[0-9]+\.[0-9]+\.[0-9]+\.0"', f'Version="{ver}.0"'),
+        ("packaging/windows/scoop/envi.json", r'"version":\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'"version": "{ver}"'),
+        ("packaging/windows/scoop/envi.json", r"/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/", f"/releases/download/v{ver}/"),
+        ("packaging/windows/winget/npst6.EnVi.yaml", r"PackageVersion:\s*[0-9]+\.[0-9]+\.[0-9]+", f"PackageVersion: {ver}"),
+        ("packaging/windows/winget/npst6.EnVi.yaml", r"/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/", f"/releases/download/v{ver}/"),
+        ("packaging/linux/PKGBUILD", r"^pkgver=[0-9]+\.[0-9]+\.[0-9]+", f"pkgver={ver}"),
+        ("packaging/linux/build_deb.sh", r'VERSION="[0-9]+\.[0-9]+\.[0-9]+"', f'VERSION="{ver}"'),
+        ("packaging/linux/ev.xml", r"<version>[0-9]+\.[0-9]+\.[0-9]+</version>", f"<version>{ver}</version>"),
+        ("packaging/linux/ibus-engine-ev", r'"[0-9]+\.[0-9]+\.[0-9]+",\s*\n(\s*"MIT)', f'"{ver}",\n\\1'),
+        ("packaging/linux/ev_settings_data.py", r'^VERSION = "[0-9]+\.[0-9]+\.[0-9]+"', f'VERSION = "{ver}"'),
+        ("packaging/linux/io.github.npst6.EV.metainfo.xml", r'release version="[0-9]+\.[0-9]+\.[0-9]+"', f'release version="{ver}"'),
+        ("packaging/linux/snapcraft.yaml", r'version:\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'version: "{ver}"'),
+        ("packaging/android/build.gradle.kts", r'versionName\s*=\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'versionName = "{ver}"'),
+        ("packaging/ios/EnViOnboardingViewController.swift", r'\?\?\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'?? "{ver}"'),
+    ]
+    by_file: dict[str, list[tuple[str, str]]] = {}
+    for rel, pat, repl in targets:
+        by_file.setdefault(rel, []).append((pat, repl))
+    synced = 0
+    for rel, rules in by_file.items():
+        p = ROOT / rel
+        if not p.exists():
+            continue
+        raw = p.read_bytes()
+        has_bom = raw.startswith(b"\xef\xbb\xbf")
+        txt = raw[3:].decode("utf-8") if has_bom else raw.decode("utf-8")
+        new_txt = txt
+        for pat, repl in rules:
+            new_txt = re.sub(pat, repl, new_txt, flags=re.M)
+        if new_txt != txt:
+            p.write_bytes((b"\xef\xbb\xbf" if has_bom else b"") + new_txt.encode("utf-8"))
+            synced += 1
+
+    # Đồng bộ luôn version các crate nội bộ trong Cargo.lock để chạy `cargo build --offline --locked`
+    # song song với `git add/commit/push` mà không tranh chấp tệp.
+    lock_path = ROOT / "Cargo.lock"
+    if lock_path.exists():
+        ltxt = lock_path.read_text(encoding="utf-8")
+        new_ltxt = ltxt
+        for crate in WORKSPACE_CRATES:
+            new_ltxt = re.sub(
+                rf'(name = "{re.escape(crate)}"\r?\nversion = ")[0-9]+\.[0-9]+\.[0-9]+(")',
+                rf"\g<1>{ver}\g<2>",
+                new_ltxt,
+            )
+        if new_ltxt != ltxt:
+            lock_path.write_text(new_ltxt, encoding="utf-8")
+            synced += 1
+    return synced
+
+
 def build_windows_fast(target_dir: pathlib.Path) -> pathlib.Path:
+    """Biên dịch cực nhanh (~1,1s tăng dần) bằng hồ sơ phát hành nhanh; CI sẽ thay bằng bản tối ưu kích thước."""
     env = os.environ.copy()
     env["CARGO_TARGET_DIR"] = str(target_dir)
-    run(["cargo", "build", "--release", "-p", "adapter-win", "--bin", "EnVi"], env=env)
+    env["CARGO_PROFILE_RELEASE_LTO"] = "off"
+    env["CARGO_PROFILE_RELEASE_CODEGEN_UNITS"] = "16"
+    env["CARGO_PROFILE_RELEASE_OPT_LEVEL"] = "1"
+    env["CARGO_PROFILE_RELEASE_INCREMENTAL"] = "true"
+    run(["cargo", "build", "--release", "--offline", "--locked", "-p", "adapter-win", "--bin", "EnVi"], env=env)
     exe = target_dir / "release" / "EnVi.exe"
     if not exe.exists():
         sys.exit(f"Không tìm thấy tệp dựng tại {exe}")
@@ -85,7 +165,7 @@ def stage_assets(exe: pathlib.Path, ver: str, stage: pathlib.Path) -> list[pathl
     assets.append(staged_exe)
 
     zip_path = stage / "EnVi-windows-x64.zip"
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
         zf.write(staged_exe, "EnVi.exe")
         for lic in ("LICENSE-MIT", "LICENSE-APACHE", "docs/legal/NOTICE"):
             p = ROOT / lic
@@ -95,7 +175,6 @@ def stage_assets(exe: pathlib.Path, ver: str, stage: pathlib.Path) -> list[pathl
 
     iscc = find_iscc()
     if iscc:
-        # Đóng gói luôn EnVi-Setup.exe cục bộ nếu máy đã cài Inno Setup 6.
         win64_dir = ROOT / "dist" / "EnVi-windows-x64"
         win64_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(staged_exe, win64_dir / "EnVi.exe")
@@ -109,8 +188,15 @@ def stage_assets(exe: pathlib.Path, ver: str, stage: pathlib.Path) -> list[pathl
     return assets
 
 
+def git_commit_tag_push(tag: str, message: str) -> None:
+    run(["git", "add", "-A"])
+    run(["git", "commit", "-q", "-m", f"Phát hành EnVi {tag} ({message})"])
+    run(["git", "tag", "-a", tag, "-m", f"EnVi {tag}"])
+    run(["git", "push", "--atomic", "origin", "main", tag])
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Phát hành nhanh EnVi <= 30 giây trên Windows.")
+    ap = argparse.ArgumentParser(description="Phát hành siêu nhanh EnVi <= 10 giây trên Windows.")
     ap.add_argument("spec", nargs="?", help="patch | minor | major | X.Y.Z")
     ap.add_argument("message", nargs="?", help="Mô tả commit tiếng Việt")
     ap.add_argument("--warm", action="store_true", help="Nạp sẵn cache build ngoài repo")
@@ -123,19 +209,18 @@ def main() -> int:
 
     if args.warm:
         exe = build_windows_fast(tdir)
-        print(f"WARM_OK: Cache sẵn sàng tại {tdir} ({exe.stat().st_size // 1024} KB, {time.monotonic() - t0:.1f}s)")
+        print(f"WARM_OK: Cache sẵn sàng tại {tdir} ({exe.stat().st_size // 1024} KB, {time.monotonic() - t0:.2f}s)")
         return 0
 
     if not args.spec or not args.message:
-        ap.error("Cần truyền <patch|minor|major|X.Y.Z> và \"<mô tả>\" (hoặc --warm).")
+        ap.error('Cần truyền <patch|minor|major|X.Y.Z> và "<mô tả>" (hoặc --warm).')
 
     cargo = ROOT / "Cargo.toml"
     txt = cargo.read_text(encoding="utf-8")
     m = re.search(r'^version\s*=\s*"(\d+\.\d+\.\d+)"', txt, re.M)
     if not m:
         sys.exit("Không đọc được version từ Cargo.toml")
-    cur_ver = m.group(1)
-    new_ver = next_version(cur_ver, args.spec)
+    new_ver = next_version(m.group(1), args.spec)
     tag = f"v{new_ver}"
 
     if args.dry_run:
@@ -143,7 +228,7 @@ def main() -> int:
             exe = build_windows_fast(tdir)
             assets = stage_assets(exe, new_ver, pathlib.Path(tmp))
             names = ", ".join(p.name for p in assets)
-            print(f"DRY_RUN_OK: {tag} [{names}] ({exe.stat().st_size // 1024} KB) trong {time.monotonic() - t0:.1f}s")
+            print(f"DRY_RUN_OK: {tag} [{names}] ({exe.stat().st_size // 1024} KB) trong {time.monotonic() - t0:.2f}s")
         return 0
 
     dirty = subprocess.run(
@@ -157,33 +242,26 @@ def main() -> int:
     if branch != "main":
         sys.exit(f"Chỉ phát hành từ nhánh `main` (hiện tại: `{branch}`).")
 
-    # 1. Nâng phiên bản và đồng bộ toàn bộ 22 manifest (~1s).
+    # 1. Nâng phiên bản + đồng bộ 22 manifest & Cargo.lock thuần Python (~0,05s).
     cargo.write_text(
         re.sub(r'^(version\s*=\s*")\d+\.\d+\.\d+(")', rf"\g<1>{new_ver}\g<2>", txt, count=1, flags=re.M),
         encoding="utf-8",
     )
-    import autopilot  # noqa: PLC0415
+    sync_manifests_fast(new_ver)
 
-    autopilot.auto_heal()
-
-    # 2. Biên dịch tăng dần từ cache nóng ngoài repo (~5-10s) và đóng gói.
+    # 2. Chạy SONG SONG biên dịch tăng dần (~1,1s) và git commit/tag/push (~3s).
     with tempfile.TemporaryDirectory(prefix="envi-fast-rel-") as tmp:
-        exe = build_windows_fast(tdir)
-        assets = stage_assets(exe, new_ver, pathlib.Path(tmp))
+        stage = pathlib.Path(tmp)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_build = pool.submit(lambda: stage_assets(build_windows_fast(tdir), new_ver, stage))
+            f_git = pool.submit(git_commit_tag_push, tag, args.message)
+            assets = f_build.result()
+            f_git.result()
 
-        # 3. Commit, gắn tag và đẩy nguyên tử (--atomic).
-        run(["git", "add", "-A"])
-        run(["git", "commit", "-m", f"Phát hành EnVi {tag} ({args.message})"])
-        run(["git", "tag", "-a", tag, "-m", f"EnVi {tag}"])
-        run(["git", "push", "--atomic", "origin", "main", tag])
-
-        # 4. Tạo GitHub Release ngay lập tức để người dùng Windows tải được trong <= 30s;
-        #    GitHub Actions release.yml sẽ tự bổ sung x86/arm64/Setup/Linux/macOS + SHA256SUMS.sig sau ~75-90s.
+        # 3. Tạo GitHub Release ngay lập tức (~3-4s); CI sẽ tự gắn tiếp 3 HĐH + chữ ký Ed25519 sau ~90s.
         gh = find_gh()
         run([gh, "release", "create", tag, *[str(p) for p in assets], "--title", tag, "--generate-notes"])
 
-    # Dọn __pycache__ phát sinh từ import autopilot để giữ repo sạch.
-    shutil.rmtree(ROOT / "scripts" / "__pycache__", ignore_errors=True)
     elapsed = time.monotonic() - t0
     print(f"FAST_RELEASE_OK: EnVi {tag} đã lên GitHub Release trong {elapsed:.1f}s (CI đang tự gắn đủ 3 HĐH + chữ ký Ed25519).")
     return 0

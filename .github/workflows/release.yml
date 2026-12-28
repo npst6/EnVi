@@ -222,7 +222,7 @@ jobs:
       - name: Gõ phím thật và cài thử (chạy song song sau khi đóng gói)
         shell: pwsh
         run: |
-          ./scripts/dev/test-windows-typing.ps1 -Exe dist/EnVi.exe
+          ./scripts/dev/test-windows-typing.ps1 -Exe dist/EnVi-windows-x64/EnVi.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/dev/test-windows-typing.ps1 -Setup dist/EnVi-Setup.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
