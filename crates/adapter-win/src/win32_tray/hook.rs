@@ -11,9 +11,10 @@ fn is_mod_down(vk: i32) -> bool {
 }
 
 /// Kiểm tra phím bổ trợ qua cả 3 nguồn (`GetAsyncKeyState`, `GetKeyState`, và `key_is_down` tự
-/// theo dõi ngay trong `WH_KEYBOARD_LL`) để chống race khi app điều khiển từ xa bơm `SendInput([Ctrl, C])`.
+/// theo dõi trong cửa sổ 200ms ngay trong `WH_KEYBOARD_LL`) để vừa thắng race `SendInput([Ctrl, C])`,
+/// vừa không bao giờ kẹt phím bổ trợ ma nếu Remote Desktop làm rớt `WM_KEYUP`.
 #[inline]
-fn is_mod_down_tracked(vk: i32) -> bool {
+fn is_mod_down_tracked(vk: i32, now_ms: u32) -> bool {
     if is_mod_down(vk) {
         return true;
     }
@@ -21,7 +22,16 @@ fn is_mod_down_tracked(vk: i32) -> bool {
         HOST.with(|cell| {
             cell.try_borrow()
                 .ok()
-                .and_then(|g| g.as_ref().map(|st| st.key_is_down[i]))
+                .and_then(|g| {
+                    g.as_ref().map(|st| {
+                        crate::win_os::is_recent_mod_down(
+                            false,
+                            st.key_is_down[i],
+                            now_ms,
+                            st.mod_down_time[i],
+                        )
+                    })
+                })
                 .unwrap_or(false)
         })
     })
@@ -90,20 +100,22 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             HOST.with(|cell| {
                 if let Ok(mut guard) = cell.try_borrow_mut() {
                     if let Some(st) = guard.as_mut() {
-                        st.key_is_down[kb.vk_code as usize] = true;
+                        let idx = kb.vk_code as usize;
+                        st.key_is_down[idx] = true;
+                        st.mod_down_time[idx] = kb.time;
                     }
                 }
             });
         }
-        let shift = is_mod_down_tracked(VK_SHIFT)
-            || is_mod_down_tracked(VK_LSHIFT as i32)
-            || is_mod_down_tracked(VK_RSHIFT as i32);
-        let ctrl = is_mod_down_tracked(VK_CONTROL)
-            || is_mod_down_tracked(VK_LCONTROL as i32)
-            || is_mod_down_tracked(VK_RCONTROL as i32);
-        let alt = is_mod_down_tracked(VK_MENU)
-            || is_mod_down_tracked(VK_LMENU)
-            || is_mod_down_tracked(VK_RMENU);
+        let shift = is_mod_down_tracked(VK_SHIFT, kb.time)
+            || is_mod_down_tracked(VK_LSHIFT as i32, kb.time)
+            || is_mod_down_tracked(VK_RSHIFT as i32, kb.time);
+        let ctrl = is_mod_down_tracked(VK_CONTROL, kb.time)
+            || is_mod_down_tracked(VK_LCONTROL as i32, kb.time)
+            || is_mod_down_tracked(VK_RCONTROL as i32, kb.time);
+        let alt = is_mod_down_tracked(VK_MENU, kb.time)
+            || is_mod_down_tracked(VK_LMENU, kb.time)
+            || is_mod_down_tracked(VK_RMENU, kb.time);
 
         // Track pure Ctrl+Shift / Alt+Shift tap-to-toggle (cancels if any non-modifier key is pressed).
         let is_alt_vk = matches!(kb.vk_code as i32, VK_MENU | VK_LMENU | VK_RMENU);
@@ -170,8 +182,9 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
         // Reset composing word cleanly on any Ctrl+*, Alt+*, Win+*, or Ctrl+LAlt+* shortcut
         // (Ctrl+C/V/X/A/Z, Ctrl+Shift+C/V, Win+C/Cmd+C từ máy Mac, Alt+Tab/F4...) để mọi phím tắt
         // và copy/dán 2 chiều đi thẳng 0 µs; chỉ để duy nhất AltGr phải (Ctrl+RAlt) đi qua ToUnicodeEx.
-        let meta_held = is_mod_down_tracked(VK_LWIN) || is_mod_down_tracked(VK_RWIN);
-        let is_altgr = ctrl && alt && is_mod_down_tracked(VK_RMENU);
+        let meta_held =
+            is_mod_down_tracked(VK_LWIN, kb.time) || is_mod_down_tracked(VK_RWIN, kb.time);
+        let is_altgr = ctrl && alt && is_mod_down_tracked(VK_RMENU, kb.time);
         if (ctrl || alt || meta_held) && !is_altgr {
             crate::win32_focus::clear_caret_text();
             HOST.with(|cell| {
@@ -305,8 +318,12 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                     || crate::win32_focus::page_is_remote(fg as usize).unwrap_or(
                         st.title_hints_remote || (!hwnd_changed && st.last_fg_remote),
                     ));
-            if hwnd_changed || is_remote_tab != st.last_fg_remote {
-                st.last_fg_remote = is_remote_tab;
+            let is_remote = crate::win_os::is_remote_foreground(
+                crate::is_remote_win_process(&st.last_proc_name),
+                is_remote_tab,
+            );
+            if hwnd_changed || is_remote != st.last_fg_remote {
+                st.last_fg_remote = is_remote;
                 let effective_proc = if is_remote_tab {
                     "chrome.remotedesktop.exe".to_owned()
                 } else {
@@ -409,12 +426,20 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                 }
             };
 
-            // Phím giữ lì = KEYDOWN mới khi chưa thấy KEYUP. Không đoán theo thời gian:
-            // Windows chờ tới ~1s mới lặp lần đầu, còn gõ đúp nhanh thì có KEYUP ở giữa.
+            if crate::win_os::should_passthrough_unicode_packet(kb.vk_code, uni_char) {
+                st.session.reset_word();
+                return false;
+            }
+
+            // Phím giữ lì = KEYDOWN mới khi chưa thấy KEYUP (chỉ áp dụng cho phím vật lý `LLKHF_INJECTED == 0`).
+            // Phím bơm qua mạng từ Remote Desktop (`LLKHF_INJECTED`) tuyệt đối không bị coi là `is_held_repeat`
+            // hay `KeyPress::Slip` kẻo nuốt mất chữ đúp `ee`/`dd`/`oo`/`aa` trên máy bị điều khiển!
             let vk = kb.vk_code as usize;
-            let is_held_repeat = kb.vk_code != VK_PACKET
+            let was_down = kb.vk_code != VK_PACKET
                 && vk < 256
                 && std::mem::replace(&mut st.key_is_down[vk], true);
+            let is_held_repeat =
+                crate::win_os::is_physical_held_repeat(kb.vk_code, kb.flags, was_down);
             st.last_key_time = kb.time;
             let press = st
                 .held_key

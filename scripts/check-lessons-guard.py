@@ -122,6 +122,10 @@ def main() -> int:
         ("crates/adapter-win/src/win32_secret.rs", "never_accent_words: cfg.never_accent_words.clone()", "Windows DPAPI seals neverAccentWords alongside macros and bypassApps"),
         (".github/workflows/auto-corpus-and-toolchain.yml", "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "auto-corpus workflow pins actions/checkout to 40-char commit SHA"),
         ("crates/adapter-win/src/win32_tray/hook_helpers.rs", "if !ctrl {", "try_handle_global_shortcut exits in 0ns when Ctrl is not held so WH_KEYBOARD_LL never calls GetWindowTextW on normal keystrokes"),
+        ("crates/adapter-win/src/win32_tray/hook.rs", "is_physical_held_repeat(", "Remote LLKHF_INJECTED keystrokes never trigger physical held_repeat or KeyPress::Slip"),
+        ("crates/adapter-win/src/win32_tray/hook.rs", "is_remote_foreground(", "Native remote desktop apps also set st.last_fg_remote for 0us PassThroughToRemote"),
+        ("crates/adapter-win/src/win32_tray/hook.rs", "should_passthrough_unicode_packet(", "Pre-composed non-ASCII VK_PACKET characters from remote controllers pass through untouched"),
+        ("crates/adapter-win/src/win32_tray/hook.rs", "is_recent_mod_down(", "Tracked modifier fallback expires after 200ms so dropped remote WM_KEYUP never sticks Ctrl/Alt/Shift"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

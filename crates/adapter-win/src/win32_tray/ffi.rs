@@ -453,6 +453,7 @@ struct HostState {
     bypass_apps: Vec<String>,
     last_key_time: u32,
     key_is_down: [bool; 256],
+    mod_down_time: [u32; 256],
     held_key: core_ime::HeldKey,
     pending_ctrl_shift: bool,
     per_app_enabled: BTreeMap<String, bool>,

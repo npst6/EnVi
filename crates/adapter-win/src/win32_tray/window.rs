@@ -551,6 +551,7 @@ pub fn run() {
                 bypass_apps: loaded.bypass_apps,
                 last_key_time: 0,
                 key_is_down: [false; 256],
+                mod_down_time: [0; 256],
                 held_key: core_ime::HeldKey::default(),
                 pending_ctrl_shift: false,
                 per_app_enabled: BTreeMap::new(),

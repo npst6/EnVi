@@ -271,6 +271,55 @@ pub fn resolve_config_path(
     appdata.map(|a| a.join("EV").join("config.json"))
 }
 
+/// Phím giữ lì thật chỉ tính khi phím đến từ bàn phím vật lý (`LLKHF_INJECTED == 0`) và không phải `VK_PACKET`.
+/// Phím bơm qua mạng từ Chrome Remote Desktop / RustDesk / AnyDesk / RDP (`flags & 0x10 != 0`) thường thiếu
+/// hoặc lệch thứ tự `WM_KEYUP`; tuyệt đối không coi là phím giữ lì hay `KeyPress::Slip` kẻo nuốt mất `ee/dd/oo/aa`.
+#[must_use]
+pub const fn is_physical_held_repeat(vk_code: u32, llkhf_flags: u32, was_down: bool) -> bool {
+    const LLKHF_INJECTED: u32 = 0x0010;
+    const VK_PACKET: u32 = 0xE7;
+    was_down && vk_code != VK_PACKET && (llkhf_flags & LLKHF_INJECTED) == 0
+}
+
+/// Cửa sổ trước mặt là phiên điều khiển từ xa nếu là app native (`mstsc`, `rustdesk`, `anydesk`, `ultraviewer`...)
+/// HOẶC là tab điều khiển từ xa trong trình duyệt.
+#[must_use]
+pub const fn is_remote_foreground(
+    is_native_remote_proc: bool,
+    is_remote_browser_tab: bool,
+) -> bool {
+    is_native_remote_proc || is_remote_browser_tab
+}
+
+/// Khi máy điều khiển đã gửi sẵn ký tự Unicode có dấu qua `VK_PACKET` (`ế`, `đ`, `ư`...),
+/// máy bị điều khiển phải cho đi thẳng không xử lý chồng dấu lần hai.
+#[must_use]
+pub const fn should_passthrough_unicode_packet(vk_code: u32, uni_char: Option<char>) -> bool {
+    const VK_PACKET: u32 = 0xE7;
+    if vk_code != VK_PACKET {
+        return false;
+    }
+    match uni_char {
+        Some(c) => !c.is_ascii(),
+        None => false,
+    }
+}
+
+/// Giữ fallback `key_is_down` cho phím bổ trợ trong tối đa 200 ms kể từ `WM_KEYDOWN` để thắng race
+/// `SendInput([Ctrl, C])`, nhưng tự hết hạn sau 200 ms nếu Remote Desktop làm rớt `WM_KEYUP` (tránh kẹt Ctrl ma).
+#[must_use]
+pub const fn is_recent_mod_down(
+    os_down: bool,
+    tracked_down: bool,
+    now_ms: u32,
+    down_ms: u32,
+) -> bool {
+    if os_down {
+        return true;
+    }
+    tracked_down && now_ms.wrapping_sub(down_ms) <= 200
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -441,5 +490,42 @@ mod tests {
         assert!(super::should_run_background_maintenance(0));
         assert!(super::should_run_background_maintenance(59_999));
         assert!(!super::should_run_background_maintenance(60_000));
+    }
+
+    #[test]
+    fn remote_injected_keys_never_trigger_physical_held_repeat() {
+        // Phím thật giữ lì (LLKHF_INJECTED = 0) thì báo held repeat;
+        // phím bơm từ Remote Desktop (LLKHF_INJECTED = 0x10) tuyệt đối không bị nuốt chữ đúp `ee/dd/oo/aa`.
+        assert!(super::is_physical_held_repeat(0x45, 0x00, true));
+        assert!(!super::is_physical_held_repeat(0x45, 0x00, false));
+        assert!(!super::is_physical_held_repeat(0x45, 0x10, true));
+        assert!(!super::is_physical_held_repeat(0xE7, 0x00, true));
+    }
+
+    #[test]
+    fn native_remote_apps_and_remote_tabs_both_mark_remote_foreground() {
+        assert!(super::is_remote_foreground(true, false));
+        assert!(super::is_remote_foreground(false, true));
+        assert!(super::is_remote_foreground(true, true));
+        assert!(!super::is_remote_foreground(false, false));
+    }
+
+    #[test]
+    fn non_ascii_vk_packet_passes_through_untouched() {
+        assert!(super::should_passthrough_unicode_packet(0xE7, Some('ế')));
+        assert!(super::should_passthrough_unicode_packet(0xE7, Some('đ')));
+        assert!(!super::should_passthrough_unicode_packet(0xE7, Some('e')));
+        assert!(!super::should_passthrough_unicode_packet(0x45, Some('ế')));
+    }
+
+    #[test]
+    fn tracked_modifier_expires_after_200ms_if_remote_drops_keyup() {
+        // OS báo đang giữ -> luôn true.
+        assert!(super::is_recent_mod_down(true, false, 10_000, 0));
+        // OS chưa cập nhật kịp (<200ms sau KEYDOWN SendInput([Ctrl, C])) -> vẫn true để thắng race.
+        assert!(super::is_recent_mod_down(false, true, 1_150, 1_000));
+        // Sau 200ms mà OS báo đã nhả (Remote Desktop làm rớt WM_KEYUP) -> tự nhả, không kẹt phím ma!
+        assert!(!super::is_recent_mod_down(false, true, 1_250, 1_000));
+        assert!(!super::is_recent_mod_down(false, false, 1_050, 1_000));
     }
 }
