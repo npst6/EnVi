@@ -249,7 +249,7 @@ extension EnViMenuBarAppDelegate {
         let title = (extractAXString(winElem, attr: kAXTitleAttribute as String) ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let baseTitle = Self.stripBrowserSuffix(title)
-        if !title.isEmpty && (knownRemoteTitles.contains(title) || knownRemoteTitles.contains(baseTitle) || RemoteTab.isRemote(title: title)) {
+        if !title.isEmpty && (knownRemoteTitles.contains(title) || knownRemoteTitles.contains(baseTitle) || matchesConfiguredRemoteHost(title) || RemoteTab.isRemote(title: title)) {
             return (true, baseTitle)
         }
         return (false, baseTitle)
@@ -526,7 +526,7 @@ extension EnViMenuBarAppDelegate {
         let key = "\(pid):\(title)"
         // Chỉ nhớ ngắn hạn: tên tab giữ nguyên mà trang bên trong vẫn đổi được.
         if key == lastLocalTab.key, Date().timeIntervalSince(lastLocalTab.at) < 2 { return (.local, "") }
-        let kind = RemoteTab.isRemote(title: title)
+        let kind = (RemoteTab.isRemote(title: title) || matchesConfiguredRemoteHost(title))
             ? .remote : RemoteTab.kind(window: window, focused: root.element(kAXFocusedUIElementAttribute))
         if kind == .remote { rememberRemoteTitle(title) }
         if kind == .local {
@@ -537,6 +537,16 @@ extension EnViMenuBarAppDelegate {
         return (kind, kind == .remote ? title : "")
     }
 
+
+    func matchesConfiguredRemoteHost(_ title: String) -> Bool {
+        let lower = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !lower.isEmpty else { return false }
+        let hosts = config.knownRemoteHosts
+        return hosts.contains { host in
+            let h = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return !h.isEmpty && lower.contains(h)
+        }
+    }
 
     func isNativeRemoteBundle(_ bundleId: String) -> Bool {
         let lower = bundleId.lowercased()

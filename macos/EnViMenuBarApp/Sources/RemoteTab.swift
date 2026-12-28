@@ -23,10 +23,14 @@ enum RemoteTab {
     private static let exactHosts: Set<String> = [
         "remotedesktop.google.com",
         "windows365.microsoft.com",
+        "windows.cloud.microsoft",
         "client.wvd.microsoft.com",
         "rdweb.wvd.microsoft.com",
         "web.rustdesk.com",
+        "app.rustdesk.com",
         "my.anydesk.com",
+        "app.anydesk.com",
+        "go.anydesk.com",
         "web.teamviewer.com",
         "web.parsec.app",
         "app.parsec.app",
@@ -34,8 +38,13 @@ enum RemoteTab {
     private static let hostSuffixes = [".kasmweb.com", ".meshcentral.com", ".splashtop.com"]
     private static let titleMarkers = [
         "chrome remote desktop", "remotedesktop.google.com", "máy tính từ xa của chrome",
+        "rustdesk", "anydesk", "teamviewer", "parsec", "windows 365", "novnc", "guacamole",
     ]
-    private static let maxNodes = 160
+    private static let leafRoles: Set<String> = [
+        "AXButton", "AXStaticText", "AXImage", "AXMenuItem", "AXMenu", "AXMenuBar",
+        "AXRadioButton", "AXCheckBox", "AXLink", "AXTab",
+    ]
+    private static let maxNodes = 600
 
     /// Chỉ so tên máy chủ hợp lệ (`http`/`https`), bỏ dấu chấm cuối FQDN để chống vượt mặt.
     static func isRemote(url raw: String) -> Bool {
@@ -92,6 +101,9 @@ enum RemoteTab {
                 if let url, url.hasPrefix("http") { sawPage = true }
             } else if role == "AXTextField" || role == "AXComboBox" {
                 if let value = current.text("AXValue") ?? nil, isRemote(url: value) { return .remote }
+            }
+            if let role, leafRoles.contains(role) {
+                continue
             }
             if let children = current.children() {
                 queue.append(contentsOf: children)

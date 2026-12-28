@@ -54,6 +54,10 @@ enum Runner {
         _ = deep
         let search = page("https://www.google.com/search?q=remotedesktop.google.com")
         check("tìm kiếm", RemoteTab.kind(window: window(search), focused: nil), .local)
+        // Chrome mở >200 tab/nút thanh dấu trang đứng trước AXWebArea: phải bỏ qua nút lá để vẫn nhận ra tab từ xa.
+        let manyTabs = (0..<220).map { i in Node(["AXRole": "AXButton", "AXTitle": "Tab \(i)"]) }
+        let busyChrome = Node(["AXRole": "AXWindow"], [Node(["AXRole": "AXGroup"], manyTabs + [page(session)])])
+        check("cửa sổ Chrome nhiều tab", RemoteTab.kind(window: busyChrome, focused: nil), .remote)
         if failures > 0 { exit(1) }
         print("REMOTE_TAB_OK")
     }

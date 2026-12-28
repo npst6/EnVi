@@ -213,9 +213,10 @@ extension EnViMenuBarAppDelegate {
     }
 
     static let nativeRemoteKeywords: [String] = [
-        "rustdesk", "anydesk", "teamviewer", "com.microsoft.rdc", "vnc", "parsec", "splashtop",
-        "nomachine", "moonlight", "screensharing", "todesk", "sunlogin", "utm",
-        "vmware", "parallels", "virtualbox", "ultraviewer", "deskin", "citrix",
-        "jumpdesktop", "royaltsx",
+        "rustdesk", "anydesk", "teamviewer", "com.microsoft.rdc", "windowsapp", "vnc", "parsec",
+        "splashtop", "nomachine", "moonlight", "screensharing", "todesk", "sunlogin", "utm",
+        "vmware", "parallels", "virtualbox", "ultraviewer", "deskin", "citrix", "jumpdesktop",
+        "royaltsx", "anyviewer", "supremo", "dwservice", "screenconnect", "connectwise",
+        "zohoassist", "logmein", "gotomypc", "beyondtrust", "edovia", "teradici", "hpanyware",
     ]
 }

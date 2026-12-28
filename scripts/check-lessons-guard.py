@@ -126,6 +126,8 @@ def main() -> int:
         ("crates/adapter-win/src/win32_tray/hook.rs", "is_remote_foreground(", "Native remote desktop apps also set st.last_fg_remote for 0us PassThroughToRemote"),
         ("crates/adapter-win/src/win32_tray/hook.rs", "should_passthrough_unicode_packet(", "Pre-composed non-ASCII VK_PACKET characters from remote controllers pass through untouched"),
         ("crates/adapter-win/src/win32_tray/hook.rs", "is_recent_mod_down(", "Tracked modifier fallback expires after 200ms so dropped remote WM_KEYUP never sticks Ctrl/Alt/Shift"),
+        ("macos/EnViMenuBarApp/Sources/RemoteTab.swift", "maxNodes = 600", "macOS RemoteTab BFS traverses past 200+ Chrome tab/bookmark nodes to reach AXWebArea"),
+        ("macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift", "matchesConfiguredRemoteHost(", "macOS remote detection checks user-configured remoteHosts in both fast and async paths"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")
