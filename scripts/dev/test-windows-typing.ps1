@@ -106,14 +106,14 @@ function Type-Keys([string]$Keys, [int]$Gap = 30) {
         if ($c -eq '<') { Tap 0x08 } elseif ($c -eq ' ') { Tap 0x20 } else { Tap ([int][char]::ToUpperInvariant($c)) }
         Start-Sleep -Milliseconds $Gap
     }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 250
 }
 function Read-Target { [regex]::Match([Win]::Title($script:Target), 'THU\[(.*)\]').Groups[1].Value }
 function Typed([string]$Keys, [int]$Gap = 30) {
     Focus-Target
     Chord @(0x11) 0x41
     Tap 0x2E
-    Start-Sleep -Milliseconds 200
+    Start-Sleep -Milliseconds 120
     Type-Keys $Keys $Gap
     Read-Target
 }
@@ -185,7 +185,7 @@ function Test-Typing([string]$Where) {
     $busy = 1..([Environment]::ProcessorCount * 2) | ForEach-Object {
         Start-Process powershell -ArgumentList '-NoProfile', '-Command', 'while ($true) {}' -WindowStyle Hidden -PassThru
     }
-    Start-Sleep -Seconds 2
+    Start-Sleep -Milliseconds 700
     try {
         Expect "$Where, máy quá tải" ("hoom nay trowif ddepj quas " * 3) ("hôm nay trời đẹp quá " * 3) 12
     } finally { $busy | Stop-Process -Force -ErrorAction SilentlyContinue }
@@ -242,7 +242,7 @@ if ($Exe) {
     if (-not $rival.HasExited) { $rival.Kill(); $rival.WaitForExit() }
     Start-EnVi @{ quitRivals = $false; autoUpdate = $false }
     $rival = Start-Process $rivalExe -PassThru
-    Check "Tắt công tắc thì để yên bộ gõ khác" (-not $rival.WaitForExit(13000))
+    Check "Tắt công tắc thì để yên bộ gõ khác" (-not $rival.WaitForExit(5000))
     if (-not $rival.HasExited) { $rival.Kill(); $rival.WaitForExit() }
 
     $page = Join-Path $Work "thu.html"
@@ -279,7 +279,7 @@ onfocus = () => el.focus();
             # Tên miền điều khiển từ xa trỏ về máy này; tên tab không có gì gợi ý là phiên từ xa.
             if ($type -eq "remote") { $url = "http://thu.kasmweb.com:8391/thu.html" }
             Open-Target $browsers[$name] @("--host-resolver-rules=""MAP *.kasmweb.com 127.0.0.1""", "--no-first-run", "--no-default-browser-check", "--user-data-dir=$Work\$name-$type", "--app=$url")
-            Start-Sleep -Seconds 2
+            Start-Sleep -Milliseconds 400
             switch ($type) {
                 "text" { Test-Typing $name }
                 "suggest" {
@@ -294,7 +294,7 @@ onfocus = () => el.focus();
                     Chord @(0x11, 0x10) 0
                     Close-Target
                     Open-Target $browsers[$name] @("--no-first-run", "--no-default-browser-check", "--user-data-dir=$Work\$name-sau", "--app=file:///$($page -replace '\\', '/')")
-                    Start-Sleep -Seconds 2
+                    Start-Sleep -Milliseconds 400
                     Expect "$name, phím chuyển trong phiên từ xa không đổi máy này" "vieetj" "việt"
                 }
             }

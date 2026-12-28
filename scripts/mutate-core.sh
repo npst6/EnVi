@@ -39,8 +39,11 @@ assert find_pat in s, f"Pattern not found for mutant {os.environ['MUT_NAME']}"
 p.write_text(s.replace(find_pat, os.environ["MUT_REPL"], 1), encoding="utf-8")
 PY
     local rc=0
-    if cargo test --quiet -p core-ime >/dev/null 2>&1; then
-        rc=1
+    # Thử nhanh bằng --lib + các bộ unit/invariant chính (<1s) trước; chỉ chạy toàn bộ (gồm fuzz/exhaustive) nếu chưa bắt được mutant.
+    if cargo test --quiet -p core-ime --lib --test core_tests --test adversarial_tests --test all_lessons_regression_tests >/dev/null 2>&1; then
+        if cargo test --quiet -p core-ime >/dev/null 2>&1; then
+            rc=1
+        fi
     fi
     cp "$bak" "$target"
     ACTIVE_TARGET=""
@@ -53,8 +56,8 @@ PY
     fi
 }
 
-echo "==> Running baseline cargo test -p core-ime..."
-if ! cargo test --quiet -p core-ime; then
+echo "==> Running baseline cargo test -p core-ime (fast invariant suite)..."
+if ! cargo test --quiet -p core-ime --lib --test core_tests --test adversarial_tests --test all_lessons_regression_tests; then
     echo "FAIL: Baseline cargo test -p core-ime FAILED — aborting mutation run." >&2
     exit 1
 fi

@@ -19,12 +19,12 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  # 0. Xác định nhanh vùng thay đổi để PR chỉ sửa Windows/Linux không bị nghẽn hàng đợi runner macos-15.
-  # Khi push lên main luôn chạy đầy đủ cả 3 hệ điều hành.
+  # 0. Xác định nhanh vùng thay đổi để PR và push chỉ sửa tài liệu/script không chạy thừa 3 HĐH nặng.
   changes:
     name: Detect Changed Areas
     runs-on: ubuntu-latest
     outputs:
+      core: ${{ steps.filter.outputs.core }}
       macos: ${{ steps.filter.outputs.macos }}
       windows: ${{ steps.filter.outputs.windows }}
       linux: ${{ steps.filter.outputs.linux }}
@@ -34,13 +34,16 @@ jobs:
           fetch-depth: 0
       - id: filter
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "macos=true" >> "$GITHUB_OUTPUT"
-            echo "windows=true" >> "$GITHUB_OUTPUT"
-            echo "linux=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            DIFF="$(git diff --name-only origin/${{ github.base_ref }}...HEAD || true)"
+          else
+            DIFF="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo 'Cargo.toml')"
           fi
-          DIFF="$(git diff --name-only origin/${{ github.base_ref }}...HEAD || true)"
+          if echo "$DIFF" | grep -qE '^(crates/(core-ime|envi-runtime|ime-protocol|diag-harness|envi-wasm)/|scripts/(mutate-core|coverage)\.sh$|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
+            echo "core=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "core=false" >> "$GITHUB_OUTPUT"
+          fi
           if echo "$DIFF" | grep -qE '^(macos/|packaging/macos/|scripts/install-macos\.sh$|crates/(core-ime|envi-runtime|ime-protocol|adapter-mac|adapter-mobile)/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
             echo "macos=true" >> "$GITHUB_OUTPUT"
           else
@@ -119,22 +122,25 @@ jobs:
           cargo test -p ime-protocol -p core-ime -p envi-runtime -p diag-harness -p envi-wasm
           cargo check --target aarch64-linux-android -p adapter-mobile --lib
 
-  # 4. Kiểm thử đột biến lõi 7/7 (tách riêng để lỗi đột biến chỉ chạy lại đúng job này) (~35s)
+  # 4. Kiểm thử đột biến lõi 7/7 (chạy khi lõi/Cargo/CI đổi, ~20s nhờ --lib fast path)
   mutation:
     name: Core Mutation Suite (7/7)
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Run 7-mutant suite on core-ime
         run: |
           chmod +x scripts/mutate-core.sh
           ./scripts/mutate-core.sh
 
-  # 5. Biên dịch WebAssembly phát hành (~20s)
+  # 5. Biên dịch WebAssembly phát hành (~18s)
   wasm-build:
     name: WebAssembly Build
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -148,6 +154,8 @@ jobs:
   # 6. Đo độ phủ kiểm thử toàn dự án (Rust + Python) & ghi bảng vào Job Summary (~35s)
   coverage:
     name: Code Coverage (Rust + Python)
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -279,7 +287,7 @@ jobs:
           chmod +x macos/EnViIMK/build_imk.sh
           ./macos/EnViIMK/build_imk.sh
 
-  # 9a. Windows Unit Tests, Clippy & MSVC TSF DLL (~53s, tách riêng để báo lỗi nhanh)
+  # 9a. Windows Unit Tests, Clippy & MSVC TSF DLL (~30s, dùng sẵn Rust/Clippy trên windows-latest)
   windows-unit-tsf:
     name: Windows Unit, Clippy & TSF DLL
     needs: changes
@@ -287,9 +295,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Test & Clippy adapter-win
         shell: pwsh
@@ -360,7 +365,7 @@ jobs:
           path: dist/cai-dat-windows
           if-no-files-found: warn
 
-  # 9c. Windows Real Typing E2E (~1m15s nhờ tắt LTO trên PR; Release vẫn giữ full LTO)
+  # 9c. Windows Real Typing E2E (~75s nhờ opt-level=0 trên CI; Release vẫn giữ opt-level=z + thin LTO)
   windows-typing-e2e:
     name: Windows Real Typing E2E
     needs: changes
@@ -369,15 +374,15 @@ jobs:
     env:
       CARGO_PROFILE_RELEASE_LTO: "off"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build release EnVi.exe & gõ phím thật trên Windows
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          cargo build --release -p adapter-win --bins --lib
+          cargo build --release -p adapter-win --bin EnVi
           ./target/release/EnVi.exe --self-test
           ./scripts/dev/test-windows-typing.ps1 -Exe target/release/EnVi.exe
