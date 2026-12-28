@@ -606,13 +606,14 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
 
 /// Bấm phím tắt ngay sau khi đổi app (chưa gõ chữ nào): lấy trạng thái của app đang đứng trước
 /// (kể cả cờ `last_fg_remote` và `last_fg_bypassed`) rồi mới đảo, tránh nuốt/nhường nhầm phím tắt.
+/// TUYỆT ĐỐI không gán `st.last_fg_hwnd` ở đây, để phím chữ đầu tiên vẫn thấy `hwnd_changed = true`
+/// và gọi `st.session.on_focus_changed(...)` đầy đủ.
 fn adopt_foreground_app(st: &mut HostState) {
     // SAFETY: GetForegroundWindow không nhận con trỏ; HWND rỗng được xử lý ở hàm đọc tên.
     let fg = unsafe { GetForegroundWindow() };
     let proc_name = foreground_process_name(fg);
     let is_browser = is_browser_process(&proc_name);
     crate::win32_focus::watch_page(is_browser);
-    st.last_fg_hwnd = fg as usize as u64;
     st.last_fg_is_browser = is_browser;
     st.last_fg_bypassed = envi_runtime::is_auto_bypass_game(&proc_name)
         || st
