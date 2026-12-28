@@ -636,7 +636,7 @@ class SettingsWindow:
         head.pack_start(Gtk.Image.new_from_pixbuf(self._app_icon(96)), False, False, 0)
         for text, style in (
             ("EnVi", "title"),
-            (f"v{data.VERSION}", "pill"),
+            (f"v{data.VERSION} · Rust < 1 MB · 182k · 0 telemetry · Ed25519", "pill"),
             (self.t(data.TEXT["privacy"]), "second"),
         ):
             line = label(text, style, wrap=False)

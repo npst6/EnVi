@@ -279,7 +279,7 @@ pub fn show(model: QuickMenuModel) {
         if hwnd.is_null() {
             return;
         }
-        system::dress_window(hwnd, dark);
+        system::dress_popup(hwnd, dark);
 
         POPUP.with(|cell| {
             *cell.borrow_mut() = Some(PopupState {
@@ -337,7 +337,7 @@ unsafe fn popup_proc_inner(hwnd: Handle, msg: u32, w: usize, l: isize) -> isize 
                     .as_ref()
                     .is_some_and(|s| system::is_dark(s.model.appearance))
             });
-            system::dress_window(hwnd, dark);
+            system::dress_popup(hwnd, dark);
             let _ = InvalidateRect(hwnd, ptr::null(), 0);
             0
         }

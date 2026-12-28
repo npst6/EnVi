@@ -151,6 +151,16 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                                 .engine_mut()
                                 .set_never_accent_words(&loaded.never_accent_words);
                             apply_macros(&mut st.session, &loaded.macros);
+                            if st.accent_color != loaded.accent_color {
+                                st.accent_color = loaded.accent_color;
+                                let old = st.hicon_v;
+                                st.hicon_v =
+                                    create_letter_tray_icon_colored(true, st.accent_color);
+                                if !old.is_null() {
+                                    // SAFETY: `old` là HICON do EnVi tạo và vừa thay thế.
+                                    let _ = DestroyIcon(old);
+                                }
+                            }
                             update_tray_tip(st);
                         }
                     }
@@ -523,6 +533,7 @@ pub fn run() {
                 held_key: core_ime::HeldKey::default(),
                 pending_ctrl_shift: false,
                 per_app_enabled: BTreeMap::new(),
+                accent_color: loaded.accent_color,
             });
         });
         // Nâng ưu tiên tiến trình và luồng hook bàn phím lên mức thời gian thực để khi máy CPU 100%

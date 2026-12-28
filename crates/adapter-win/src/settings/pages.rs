@@ -454,9 +454,10 @@ fn about(lang: Lang) -> Vec<Block> {
     vec![
         Block::About {
             version: format!(
-                "{} {}",
+                "{} {} · Rust < 1 MB · 182k {} · 0 telemetry · Ed25519",
                 text("Phiên bản", "Version").get(lang),
-                env!("CARGO_PKG_VERSION")
+                env!("CARGO_PKG_VERSION"),
+                text("từ điển", "dict").get(lang),
             ),
             privacy: text(
                 "Mọi phím gõ chỉ xử lý trên máy này, không gửi đi đâu",

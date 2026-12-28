@@ -185,8 +185,27 @@ pub fn delete_focused() -> bool {
 }
 
 fn select(index: usize) {
-    let changed = with(|st| st.view.selected_macro.replace(index) != Some(index));
-    if changed == Some(true) {
+    let was_same = with(|st| st.view.selected_macro.replace(index) == Some(index));
+    if was_same == Some(true) {
+        // Bấm lần hai vào hàng gõ tắt đang chọn -> nạp ngược vào ô nhập để sửa trực tiếp.
+        if let Some((k, v)) = with(|st| {
+            st.view
+                .cfg
+                .macros
+                .iter()
+                .nth(index)
+                .map(|(k, v)| (k.clone(), v.clone()))
+        })
+        .flatten()
+        {
+            state::set_field(Field::MacroKey, &k);
+            state::set_field(Field::MacroValue, &v);
+            toast(tr(
+                "Đã nạp vào ô nhập để sửa — đổi xong bấm Thêm",
+                "Loaded for editing — click Add to save",
+            ));
+        }
+    } else {
         state::relayout();
     }
 }

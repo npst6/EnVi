@@ -8,7 +8,7 @@ use super::ffi::Handle;
 use crate::settings::layout::{
     Align, Element, Font, Kind, Layout, Rect, Tone, CONTENT_X, PAD, WINDOW_W,
 };
-use crate::settings::model::Toggle;
+use crate::settings::model::{Choice, Toggle};
 use crate::settings::palette::{
     accent_rgb, palette_with_accent, tile, tile_top, Palette, Rgb, Shade,
 };
@@ -33,6 +33,8 @@ pub struct Look<'a> {
     pub toast: Option<&'a str>,
     /// Núm gạt đang trượt: 0 tắt, 1 bật.
     pub knobs: &'a [(Toggle, f32)],
+    /// Viên phân đoạn đang trượt mượt theo chỉ số mục.
+    pub seg_slides: &'a [(Choice, f32)],
     pub logo: &'a Logo,
     pub icons: &'a [Handle],
     pub cfg: &'a envi_runtime::EnViRuntimeConfig,
@@ -319,7 +321,16 @@ impl Painter<'_> {
             }
             Kind::Segment { selected } => {
                 if *selected {
-                    let thumb = rect.inset(2.0);
+                    let mut thumb = rect.inset(2.0);
+                    for &(choice, at) in self.look.seg_slides {
+                        let base = choice.id();
+                        let count = choice.options().len() as u16;
+                        if id >= base && id < base + count {
+                            let idx = (id - base) as f32;
+                            thumb.x += (at - idx) * rect.w;
+                            break;
+                        }
+                    }
                     let shadow = Shade {
                         color: Rgb::BLACK,
                         alpha: if self.look.dark { 0.24 } else { 0.12 },

@@ -454,6 +454,7 @@ struct HostState {
     held_key: core_ime::HeldKey,
     pending_ctrl_shift: bool,
     per_app_enabled: BTreeMap<String, bool>,
+    accent_color: u8,
 }
 
 fn is_ctrl_or_shift_vk(vk: u32) -> bool {

@@ -245,3 +245,21 @@ func isValidEnViMacroKey(_ raw: String) -> Bool {
         s.isASCII && ((s.value >= 48 && s.value <= 57) || (s.value >= 65 && s.value <= 90) || (s.value >= 97 && s.value <= 122))
     }
 }
+
+/// Dải chip chèn nhanh biến động (`{date}`, `{time}`, `{cursor}`) vào nội dung gõ tắt.
+struct MacroTokenChips: View {
+    let onInsert: (String) -> Void
+    private let tokens = ["{date}", "{time}", "{cursor}"]
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(tokens, id: \.self) { tok in
+                Button { onInsert(tok) } label: {
+                    KeycapPill(label: tok)
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+    }
+}
