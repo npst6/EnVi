@@ -64,7 +64,10 @@ pub fn seal_old_file(path: &Path) {
 }
 
 fn has_private(cfg: &EnViRuntimeConfig) -> bool {
-    !(cfg.macros.is_empty() && cfg.bypass_apps.is_empty() && cfg.remote_hosts.is_empty())
+    !(cfg.macros.is_empty()
+        && cfg.bypass_apps.is_empty()
+        && cfg.remote_hosts.is_empty()
+        && cfg.never_accent_words.is_empty())
 }
 
 fn seal(cfg: &EnViRuntimeConfig, protect: Cipher) -> EnViRuntimeConfig {
@@ -77,6 +80,7 @@ fn seal(cfg: &EnViRuntimeConfig, protect: Cipher) -> EnViRuntimeConfig {
         macros: cfg.macros.clone(),
         bypass_apps: cfg.bypass_apps.clone(),
         remote_hosts: cfg.remote_hosts.clone(),
+        never_accent_words: cfg.never_accent_words.clone(),
         ..EnViRuntimeConfig::default()
     };
     let mut plain_bytes = serialize_config(&private, None).into_bytes();
@@ -87,6 +91,7 @@ fn seal(cfg: &EnViRuntimeConfig, protect: Cipher) -> EnViRuntimeConfig {
         out.macros.clear();
         out.bypass_apps.clear();
         out.remote_hosts.clear();
+        out.never_accent_words.clear();
     }
     out
 }
@@ -107,6 +112,7 @@ fn unseal(mut cfg: EnViRuntimeConfig, unprotect: Cipher) -> EnViRuntimeConfig {
     for (mine, theirs) in [
         (&mut cfg.bypass_apps, private.bypass_apps),
         (&mut cfg.remote_hosts, private.remote_hosts),
+        (&mut cfg.never_accent_words, private.never_accent_words),
     ] {
         for item in theirs {
             if !mine.contains(&item) {

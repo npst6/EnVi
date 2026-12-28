@@ -258,7 +258,7 @@ public:
             return;
         } else if (key.check(FcitxKey_Escape)) {
             if (!preedit_.empty()) {
-                resp = daemon_.query("ESC");
+                resp = daemon_.query("ESCAPE");
             } else {
                 daemon_.query("RESET");
                 return;
@@ -283,6 +283,26 @@ public:
             preedit.append(preedit_, fcitx::TextFormatFlag::Underline);
             ic->inputPanel().setClientPreedit(preedit);
             ic->updatePreedit();
+            keyEvent.filterAndAccept();
+        } else if (resp.rfind("COMMIT_CURSOR|", 0) == 0) {
+            std::string body = resp.substr(14);
+            size_t sep = body.find('|');
+            int left = 0;
+            std::string text;
+            if (sep != std::string::npos) {
+                left = std::atoi(body.substr(0, sep).c_str());
+                text = DaemonPipe::unescapeIpc(body.substr(sep + 1));
+            }
+            preedit_.clear();
+            ic->inputPanel().reset();
+            ic->updatePreedit();
+            if (!text.empty()) {
+                ic->commitString(text);
+            }
+            for (int i = 0; i < left && i < 64; ++i) {
+                ic->forwardKey(fcitx::Key(FcitxKey_Left), false);
+                ic->forwardKey(fcitx::Key(FcitxKey_Left), true);
+            }
             keyEvent.filterAndAccept();
         } else if (resp.rfind("COMMIT|", 0) == 0) {
             preedit_.clear();
