@@ -377,6 +377,27 @@ fn act(action: Action) {
         Action::ToUnicode => to_tray(TRAY_TO_UNICODE),
         Action::ToVni => to_tray(TRAY_TO_VNI),
         Action::SaveTyping => to_tray(TRAY_SAVE_TYPING),
+        Action::ResetDefaults => {
+            change(|cfg| {
+                let keep_macros = std::mem::take(&mut cfg.macros);
+                let keep_bypass = std::mem::take(&mut cfg.bypass_apps);
+                let keep_hosts = std::mem::take(&mut cfg.remote_hosts);
+                let keep_never = std::mem::take(&mut cfg.never_accent_words);
+                let keep_sealed = std::mem::take(&mut cfg.sealed);
+                *cfg = EnViRuntimeConfig {
+                    macros: keep_macros,
+                    bypass_apps: keep_bypass,
+                    remote_hosts: keep_hosts,
+                    never_accent_words: keep_never,
+                    sealed: keep_sealed,
+                    ..EnViRuntimeConfig::default()
+                };
+            });
+            toast(tr(
+                "Đã khôi phục cài đặt mặc định",
+                "Restored default settings",
+            ));
+        }
     }
 }
 

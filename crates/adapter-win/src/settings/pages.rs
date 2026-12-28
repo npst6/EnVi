@@ -440,12 +440,23 @@ fn system(view: &View, lang: Lang) -> Vec<Block> {
         ),
         group(
             None,
-            vec![setting(
-                lang,
-                text("Chuyển mã chữ", "Convert Text"),
-                None,
-                Control::Buttons(&[Action::ToTcvn3, Action::ToUnicode, Action::ToVni]),
-            )],
+            vec![
+                setting(
+                    lang,
+                    text("Chuyển mã chữ", "Convert Text"),
+                    None,
+                    Control::Buttons(&[Action::ToTcvn3, Action::ToUnicode, Action::ToVni]),
+                ),
+                setting(
+                    lang,
+                    text("Đặt lại cài đặt gõ", "Reset Typing Settings"),
+                    Some(text(
+                        "Giữ nguyên từ gõ tắt và danh sách ứng dụng của bạn",
+                        "Keeps your shortcuts and app list intact",
+                    )),
+                    Control::Buttons(&[Action::ResetDefaults]),
+                ),
+            ],
         ),
     ]
 }

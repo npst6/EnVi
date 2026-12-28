@@ -101,6 +101,12 @@ fn flip_vietnamese(st: &mut HostState) {
     }
     sound_the_switch(st.vietnamese_enabled);
     post_tray_sync(st.hwnd);
+    if !st.hwnd.is_null() {
+        // SAFETY: `st.hwnd` là cửa sổ khay của EnVi; PostMessageW bất đồng bộ 0 µs trên hook.
+        unsafe {
+            let _ = PostMessageW(st.hwnd, WM_COMMAND, IDM_HUD_FLASH, 0);
+        }
+    }
 }
 
 static KB_HOOK: AtomicUsize = AtomicUsize::new(0);

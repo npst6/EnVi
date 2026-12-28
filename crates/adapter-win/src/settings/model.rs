@@ -365,10 +365,11 @@ pub enum Action {
     ToUnicode,
     ToVni,
     SaveTyping,
+    ResetDefaults,
 }
 
 impl Action {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::ImportMacros,
         Self::ExportMacros,
         Self::DeleteMacro,
@@ -382,6 +383,7 @@ impl Action {
         Self::ToUnicode,
         Self::ToVni,
         Self::SaveTyping,
+        Self::ResetDefaults,
     ];
 
     pub const fn id(self) -> u16 {
@@ -406,6 +408,7 @@ impl Action {
             Self::ToUnicode => text("TCVN3 → Uni", "TCVN3 → Uni"),
             Self::ToVni => text("Uni → VNI", "Uni → VNI"),
             Self::SaveTyping => text("Lưu đoạn vừa gõ", "Save last typing"),
+            Self::ResetDefaults => text("Khôi phục mặc định", "Reset Defaults"),
         }
     }
 

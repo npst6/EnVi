@@ -244,6 +244,18 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                         }
                     }
                 }
+                IDM_HUD_FLASH => {
+                    let (enabled, accent) = HOST.with(|cell| {
+                        cell.try_borrow()
+                            .ok()
+                            .and_then(|g| g.as_ref().map(|st| (st.vietnamese_enabled, st.accent_color)))
+                            .unwrap_or((true, 0))
+                    });
+                    let appearance = win_config_path()
+                        .map(|p| win32_secret::load(&p).appearance)
+                        .unwrap_or_default();
+                    settings::hud::flash(enabled, accent, appearance);
+                }
                 IDM_EXIT => {
                     let _ = DestroyWindow(hwnd);
                 }
