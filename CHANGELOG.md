@@ -2,6 +2,21 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.71](https://github.com/npst6/EnVi/releases/tag/v1.0.71) — 2026-12-28
+
+- Phát hành EnVi v1.0.71 (sửa các lỗi High/Medium/Low từ rà soát 2026-12-28) (`001a033`)
+- Sửa thêm 9 mục Low từ báo cáo rà soát (Windows, macOS, kiểm thử P99 và mutate-core) (`274a477`)
+- Sửa lỗi Low (#130, #131, #98, #122, #124): chốt HotkeyRevertRaw sau ô mật khẩu, tính {cursor} theo bảng mã VNI, hỗ trợ UTF-16/= trên macOS, chừa Ctrl+Option+Z và chống rớt trạng thái khay V/E (`3f52de1`)
+- Sửa lỗi Medium CI, bảo mật & tài liệu (#27, #29, #36, #40, #52/#87): chặn tự gộp github-actions, kiểm khớp tag Cargo.toml, lọc path install-* và đồng bộ AUTOPILOT.md (`d187f87`)
+- Sửa lỗi Medium macOS & Mobile (#68, #60/#84, #89): chốt chữ trong EnViIMK, nhãn VoiceOver macOS, onUpdateSelection và KEYCODE_DEL trên Android (`3af95c9`)
+- Sửa lỗi Medium Linux (#35, #56/#61/#64, #65, #38/#67): bảo vệ sealed khi thiếu secret.key, gửi lại TZ/FOCUS khi dựng daemon, sửa unescape IPC và tên envi.so (`f6f7fea`)
+- Sửa lỗi Medium Windows (#73, #82): đồng bộ đường dẫn config.json Portable cho Cài đặt và nhả INSTANCE_MUTEX trước khi chạy quyền quản trị (`1461534`)
+- Sửa lỗi Medium lõi IME (#77, #80, #76, #78, #42): chống panic RTF UTF-8, chặn dấu nhảy qua dấu gạch nối, bung macro trước dấu chấm và giữ thứ tự chuỗi >64 ký tự (`fade623`)
+- Chốt mục High chính sách (#1, #2, #7, #11): đồng bộ AGENTS.md luật 9 và thêm environment: release bảo vệ khóa ký (`5e6cacb`)
+- Sửa lỗi High CI & Release (#5, #6, #8, #9): đẩy --atomic, đủ 2 DMG macOS, chặn nuốt lỗi -Exe và typecheck Swift trong verify.sh (`2dbabe3`)
+- Sửa lỗi High macOS & Mobile (#4/#18, #12-#15, #25): tôn trọng autoUpdate trên macOS, sửa V/E hoa, ô mật khẩu, Enter và composing trên Android/iOS (`f54e7bc`)
+- Sửa lỗi High Linux (#16, #17, #24): chặn vòng tự cập nhật .deb, thêm -L cho curl và chốt preedit trong do_reset (`a1fd167`)
+
 ## [v1.0.70](https://github.com/npst6/EnVi/releases/tag/v1.0.70) — 2026-12-28
 
 - Phát hành EnVi v1.0.70 (khắc phục tổng kiểm toán đa nền tảng: lõi IME, {cursor}, tùy chọn tắt tự cập nhật, Linux IPC/IBus/fcitx5, Windows/TSF, macOS IMK, Android/iOS và thứ tự ký SignPath) (`4ffb4d8`)
@@ -115,9 +130,6 @@
 
 - Bịt nốt kẽ hở phím tắt đa nền tảng và bổ sung bộ kiểm thử 120 trường hợp xấu (v1.0.52) (`fc42886`)
 - Bịt nốt kẽ hở phím tắt đa nền tảng (Win/macOS/Linux) (#68) (`39203c3`)
-
-## [v1.0.51](https://github.com/npst6/EnVi/releases/tag/v1.0.51) — 2026-12-27
-
 - Sửa lỗi copy 2 chiều điều khiển từ xa và lệch chữ khi xóa đi viết lại trên Win/macOS/Linux (v1.0.51) (`a050642`)
 - Sửa copy 2 chiều điều khiển từ xa và lỗi xóa đi viết lại trên Win/macOS/Linux (#67) (`fb2afda`)
 - Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (v1.0.50) (`b5af7cb`)
@@ -128,5 +140,3 @@
 - Nâng cấp UI/UX Bảng điều khiển nhanh Windows 11, điều hướng phím và siết bảo mật ARM64 updater (#63) (`b067582`)
 - Thay menu chuột phải Windows bằng Bảng điều khiển nhanh Windows 11 và cài đặt 0-click 3 HĐH (v1.0.48) (`affaaa4`)
 - Sửa lệch khóa install-windows.ps1 và tự động hóa cài đặt 0-click trên cả 3 HĐH (`2cd9d97`)
-- Sửa CurPageChanged chỉ tự bấm Install khi mở tay (giữ exit 0 cho /VERYSILENT) (v1.0.47) (`397a06d`)
-- Sửa lỗi EnVi-Setup.exe bị che nút Cài đặt và tự bấm Install 1-click (v1.0.46) (`aa6ed30`)

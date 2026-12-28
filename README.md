@@ -4,7 +4,7 @@
 
 # EnVi
 
-**Một bộ gõ tiếng Việt duy nhất cho macOS, Windows & Linux — nhẹ dưới 1 MB, lõi gõ 100% Offline, gõ song ngữ Anh–Việt & điều khiển từ xa không đụng phím.**
+**Một bộ gõ tiếng Việt duy nhất cho macOS, Windows & Linux — nhẹ dưới 1 MB, 100% Offline, gõ song ngữ Anh–Việt & điều khiển từ xa không đụng phím.**
 
 [![CI](https://github.com/npst6/EnVi/actions/workflows/ci.yml/badge.svg)](https://github.com/npst6/EnVi/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/npst6/EnVi?display_name=tag&color=007AFF)](https://github.com/npst6/EnVi/releases/latest)
@@ -49,7 +49,7 @@
 - **Gõ nhanh & biểu cảm khi chat**: giữ nguyên dấu khi kéo dài chữ cảm xúc (`đẹpppp`, `ngonnnn`), tự đổi móc thông minh `ông`/`ôc` + `w` → `ưng`/`ưc` (`công`+`w`→`cưng`), gõ nhanh phụ âm, viết hoa đầu câu, gõ tắt (Macro) cả khi ở tiếng Anh.
 - **Hoàn tác 1 chạm & Đa bảng mã**: tùy chọn bấm **`ESC`** trả từ đang gõ về phím gốc ASCII; chọn trực tiếp bảng mã **Unicode**, **TCVN3 (ABC)**, **VNI Windows** và chuyển mã nhanh Clipboard.
 - **Điều khiển từ xa 2 chiều không đụng phím**: tự nhận diện và nhường sạch (`PassThrough`) trên **Chrome Remote Desktop, RustDesk, AnyDesk, TeamViewer, RDP, noVNC, Parsec** — không cản `Ctrl+C/V` hay `Cmd+C/V`.
-- **Riêng tư & Bảo mật tuyệt đối**: **lõi gõ 100% Offline** (0 telemetry, 0 gửi phím bấm), tự tắt ở ô mật khẩu và tự nhường phím khi vào game (LoL, Valorant, CS2, Genshin…), mã hóa cấu hình riêng tư (DPAPI/AES-GCM), cập nhật ký **Ed25519** + **GitHub Build Provenance (SLSA)** kiểm tra mỗi 6 giờ (tắt hoàn toàn bằng `autoUpdate: false`), Windows tự cập nhật tàng hình bằng `.zip` (0 nháy bảng).
+- **Riêng tư & Bảo mật tuyệt đối**: **100% Offline** (0 telemetry), tự tắt ở ô mật khẩu và tự nhường phím khi vào game (LoL, Valorant, CS2, Genshin…), mã hóa cấu hình riêng tư (DPAPI/AES-GCM), mọi bản cập nhật xác thực chữ ký **Ed25519** + **GitHub Build Provenance (SLSA)**, Windows tự cập nhật tàng hình bằng `.zip` (0 nháy bảng).
 - **Giao diện đồng bộ 3 hệ điều hành**: Cài đặt v5 kiểu Apple System Settings (**728 × 500**) thanh bên trái cố định, Sáng/Tối tự động, song ngữ Việt/Anh, từ điển rời `envi.dict` (**182.193 từ Anh + 3.327 cặp Việt**, chỉ **284 KB**).
 
 ---
@@ -103,11 +103,11 @@ python3 scripts/autopilot.py --fix          # Tự chữa lành + 14 lá chắn 
 
 ## Bản phát hành gần đây
 
+- [`v1.0.71`](https://github.com/npst6/EnVi/releases/tag/v1.0.71) (2026-12-28)
 - [`v1.0.70`](https://github.com/npst6/EnVi/releases/tag/v1.0.70) (2026-12-28)
 - [`v1.0.69`](https://github.com/npst6/EnVi/releases/tag/v1.0.69) (2026-12-28)
 - [`v1.0.68`](https://github.com/npst6/EnVi/releases/tag/v1.0.68) (2026-12-27)
 - [`v1.0.67`](https://github.com/npst6/EnVi/releases/tag/v1.0.67) (2026-12-27)
-- [`v1.0.66`](https://github.com/npst6/EnVi/releases/tag/v1.0.66) (2026-12-27)
 
 ---
 
