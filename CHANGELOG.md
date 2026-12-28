@@ -2,6 +2,14 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.74](https://github.com/npst6/EnVi/releases/tag/v1.0.74) — 2026-12-28
+
+- Phát hành EnVi v1.0.74 (nâng cấp UI/UX 3 HĐH: viên trượt động, Windows 11 Acrylic, Keycap pills, Toast HUD, 1 chạm bỏ qua app, khay V theo 5 màu nhấn) (`0257b93`)
+- ci: bump actions/attest-build-provenance from 2.4.0 to 4.2.2 (#103) (`7fca899`)
+- ci: bump dependabot/fetch-metadata from 2 to 3 (#102) (`e14c9d3`)
+- Nâng cấp thẩm mỹ đợt 2: viên trượt động thanh phân đoạn, Windows 11 Acrylic menu nhanh, khay V theo 5 màu nhấn, sửa nhanh gõ tắt và dải tóm tắt trang Thông tin (`2d2828a`)
+- Nâng cấp UI/UX 3 HĐH: đồng bộ nhãn, Keycap pills, Toast HUD nổi, nút 1 chạm bỏ qua app và kiểm hợp lệ/tìm nhanh gõ tắt (`a148b42`)
+
 ## [v1.0.73](https://github.com/npst6/EnVi/releases/tag/v1.0.73) — 2026-12-28
 
 - Phát hành EnVi v1.0.73 (vá nóng đơ bàn phím điều khiển từ xa trên WH_KEYBOARD_LL + DPAPI neverAccentWords + Linux IBus/fcitx5) (`116798c`)
@@ -126,9 +134,6 @@
 - Thiết kế lại Cài đặt v2: cửa sổ gọn 584x468, 5 Tab ngang viên thuốc, chữ sắc nét và thẻ nổi khối (#73) (`adc9b4b`)
 - Nâng cấp UI kết hợp tinh hoa gọn 1 màn hình & nổi khối Win11 Fluent + Apple HIG (#72) (`462ddc3`)
 - Nối verify_update_trusted (xoay khóa kép) đồng bộ cả 3 hệ điều hành và hiện phiên bản cập nhật trên Windows (#71) (`bb73634`)
-
-## [v1.0.54](https://github.com/npst6/EnVi/releases/tag/v1.0.54) — 2026-12-27
-
 - Sửa tự cập nhật nền trên macOS/Windows/Linux (0% rate limit api.github.com và không bị launchd giết) (v1.0.54) (`10f6e80`)
 - Sửa tự cập nhật đa nền tảng: bỏ api.github.com rate limit và chặn launchd giết trình cài macOS (#70) (`a4d9a62`)
 - Dùng OpenSSL 3 của Homebrew khi ký lại SHA256SUMS.sig trên runner macOS (`46462be`)
@@ -137,7 +142,3 @@
 - Theo dõi trực tiếp phím modifier trong WH_KEYBOARD_LL chống race SendInput (#69) (`c94d976`)
 - Bịt nốt kẽ hở phím tắt đa nền tảng và bổ sung bộ kiểm thử 120 trường hợp xấu (v1.0.52) (`fc42886`)
 - Bịt nốt kẽ hở phím tắt đa nền tảng (Win/macOS/Linux) (#68) (`39203c3`)
-- Sửa lỗi copy 2 chiều điều khiển từ xa và lệch chữ khi xóa đi viết lại trên Win/macOS/Linux (v1.0.51) (`a050642`)
-- Sửa copy 2 chiều điều khiển từ xa và lỗi xóa đi viết lại trên Win/macOS/Linux (#67) (`fb2afda`)
-- Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (v1.0.50) (`b5af7cb`)
-- Tối ưu UI/UX chuẩn Apple 3 HĐH: nút Cập nhật trang Thông tin, tự ghim khay ngoài và siết bảo mật RAM/symlink (#66) (`a89a1c5`)
