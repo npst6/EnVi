@@ -395,43 +395,56 @@ impl Builder<'_> {
     }
 
     fn hero(&mut self, title: &str, sub: &str, toggle: Toggle) {
-        let card = self.card(64.0);
-        self.out.rows.push(card);
+        let card = self.card(112.0);
+        let top = Rect::new(card.x, card.y, card.w, 64.0);
+        let bottom = Rect::new(card.x, card.y + 64.0, card.w, 48.0);
+        self.out.rows.push(top);
         self.push(
-            card,
+            top,
             toggle.id(),
             Kind::RowBack {
                 first: true,
-                last: true,
+                last: false,
                 selected: false,
             },
         );
         self.push(
-            card.middle(card.x + PAD, 38.0, 38.0),
+            top.middle(top.x + PAD, 38.0, 38.0),
             0,
             Kind::Tile {
                 page: Page::Typing,
                 glyph: 21,
             },
         );
-        let switch = card.middle(card.right() - PAD - 44.0, 44.0, 24.0);
-        let x = card.x + PAD + 38.0 + 12.0;
+        let switch = top.middle(top.right() - PAD - 44.0, 44.0, 24.0);
+        let x = top.x + PAD + 38.0 + 12.0;
         let w = switch.x - PAD - x;
         self.text(
-            Rect::new(x, card.y + 13.0, w, 20.0),
+            Rect::new(x, top.y + 13.0, w, 20.0),
             title,
             Font::Brand,
             Tone::Main,
             Align::Left,
         );
         self.text(
-            Rect::new(x, card.y + 34.0, w, 17.0),
+            Rect::new(x, top.y + 34.0, w, 17.0),
             sub,
             Font::Small,
             Tone::Muted,
             Align::Left,
         );
-        self.switch(card, switch, title, toggle);
+        self.switch(top, switch, title, toggle);
+        // Dải gõ thử trực tiếp ngay trong thẻ đầu trang (đồng bộ 100% với macOS & Linux).
+        self.push(
+            Rect::new(card.x + PAD, bottom.y, card.w - 2.0 * PAD, 1.0),
+            0,
+            Kind::Divider,
+        );
+        let field_rect = bottom.middle(card.x + PAD, card.w - 2.0 * PAD, FIELD_H);
+        self.push(field_rect, Field::Sandbox.id(), Kind::Field);
+        let inner = field_rect.middle(field_rect.x + 8.0, field_rect.w - 16.0, 18.0);
+        let name = Field::Sandbox.hint().get(self.lang).to_owned();
+        self.widget(Field::Sandbox.id(), inner, name).field = Some(Field::Sandbox);
     }
 
     fn switch(&mut self, row: Rect, rect: Rect, title: &str, toggle: Toggle) {

@@ -244,6 +244,18 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                         }
                     }
                 }
+                IDM_HUD_FLASH => {
+                    let (enabled, accent) = HOST.with(|cell| {
+                        cell.try_borrow()
+                            .ok()
+                            .and_then(|g| g.as_ref().map(|st| (st.vietnamese_enabled, st.accent_color)))
+                            .unwrap_or((true, 0))
+                    });
+                    let appearance = win_config_path()
+                        .map(|p| win32_secret::load(&p).appearance)
+                        .unwrap_or_default();
+                    settings::hud::flash(enabled, accent, appearance);
+                }
                 IDM_EXIT => {
                     let _ = DestroyWindow(hwnd);
                 }
@@ -313,7 +325,7 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
 }
 
 unsafe fn show_context_menu(hwnd: *mut c_void) {
-    let (enabled, method, hk, active_app, active_app_bypassed) = HOST.with(|cell| {
+    let (enabled, method, hk, active_app, active_app_bypassed, charset_badge) = HOST.with(|cell| {
         cell.try_borrow()
             .ok()
             .and_then(|guard| {
@@ -327,6 +339,11 @@ unsafe fn show_context_menu(hwnd: *mut c_void) {
                                 | "shellexperiencehost.exe"
                                 | "searchhost.exe"
                         );
+                    let badge = match s.current_cfg.output_charset {
+                        ime_protocol::OutputCharset::Tcvn3 => "TCVN3",
+                        ime_protocol::OutputCharset::VniWindows => "VNI",
+                        ime_protocol::OutputCharset::Unicode => "",
+                    };
                     (
                         s.vietnamese_enabled,
                         s.method,
@@ -337,10 +354,11 @@ unsafe fn show_context_menu(hwnd: *mut c_void) {
                             String::new()
                         },
                         s.last_fg_bypassed,
+                        badge,
                     )
                 })
             })
-            .unwrap_or((true, InputMethod::Telex, ToggleHotkey::CtrlShift, String::new(), false))
+            .unwrap_or((true, InputMethod::Telex, ToggleHotkey::CtrlShift, String::new(), false, ""))
     });
     let appearance = win_config_path()
         .map(|p| win32_secret::load(&p).appearance)
@@ -356,6 +374,7 @@ unsafe fn show_context_menu(hwnd: *mut c_void) {
         is_admin: settings::is_admin(),
         active_app,
         active_app_bypassed,
+        charset_badge,
         appearance,
         cmd_toggle: IDM_TOGGLE,
         cmd_telex: IDM_TELEX,

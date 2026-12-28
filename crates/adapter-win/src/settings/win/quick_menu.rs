@@ -54,6 +54,7 @@ pub struct QuickMenuModel {
     pub is_admin: bool,
     pub active_app: String,
     pub active_app_bypassed: bool,
+    pub charset_badge: &'static str,
     pub appearance: Appearance,
     pub cmd_toggle: usize,
     pub cmd_telex: usize,
@@ -547,25 +548,40 @@ fn paint_popup(dc: Handle, dirty: &RECT, st: &PopupState) {
                     tr("Tiếng Anh", "English")
                 };
                 c.text(
-                    Rect::new(item.rect.x + 46.0, item.rect.y + 7.0, 138.0, 18.0),
+                    Rect::new(item.rect.x + 46.0, item.rect.y + 7.0, 100.0, 18.0),
                     status,
                     Font::Strong,
                     text_card,
                     Align::Left,
                 );
-                // Vẽ phím tắt dạng huy hiệu phím bấm (Keycap pills) tinh tế ngay dưới tiêu đề.
+                if !st.model.charset_badge.is_empty() {
+                    let badge = Rect::new(item.rect.x + 126.0, item.rect.y + 8.0, 46.0, 15.0);
+                    let a = if dark { 0.24 } else { 0.16 };
+                    c.round(
+                        badge,
+                        7.5,
+                        Shade {
+                            color: Rgb(0xFF_9F0A),
+                            alpha: a,
+                        },
+                    );
+                    c.text(
+                        badge,
+                        st.model.charset_badge,
+                        Font::Small,
+                        Rgb(0xE6_7700),
+                        Align::Center,
+                    );
+                }
                 let mut kx = item.rect.x + 46.0;
                 let ky = item.rect.y + 25.0;
-                let cap_bg = if dark {
-                    Shade {
-                        color: Rgb::WHITE,
-                        alpha: 0.10,
-                    }
-                } else {
-                    Shade {
-                        color: Rgb::BLACK,
-                        alpha: 0.055,
-                    }
+                let cap_bg = Shade {
+                    color: if dark { Rgb::WHITE } else { Rgb::BLACK },
+                    alpha: if dark { 0.10 } else { 0.055 },
+                };
+                let cap_sh = Shade {
+                    color: Rgb::BLACK,
+                    alpha: if dark { 0.25 } else { 0.10 },
                 };
                 for part in st
                     .model
@@ -582,10 +598,7 @@ fn paint_popup(dc: Handle, dirty: &RECT, st: &PopupState) {
                             ..kr
                         },
                         4.0,
-                        Shade {
-                            color: Rgb::BLACK,
-                            alpha: if dark { 0.25 } else { 0.10 },
-                        },
+                        cap_sh,
                     );
                     c.round(kr, 4.0, cap_bg);
                     c.outline(kr, 4.0, 0.8, p.line);

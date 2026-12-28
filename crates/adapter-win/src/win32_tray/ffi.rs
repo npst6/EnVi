@@ -67,6 +67,8 @@ const IDM_SAVE_TYPING: usize = 1026;
 const IDM_SYNC_TRAY: usize = 1027;
 /// Bật/tắt bỏ qua ứng dụng đang đứng trước ngay từ Menu nhanh ở khay hệ thống.
 const IDM_TOGGLE_BYPASS_APP: usize = 1028;
+/// Hiện huy hiệu nổi `V`/`E` thoáng qua 0,7 giây ngoài luồng `WH_KEYBOARD_LL`.
+const IDM_HUD_FLASH: usize = 1029;
 const SW_SHOWNORMAL: i32 = 1;
 const CF_UNICODETEXT: u32 = 13;
 const GMEM_MOVEABLE: u32 = 0x0002;

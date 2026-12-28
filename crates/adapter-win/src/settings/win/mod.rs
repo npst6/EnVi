@@ -8,6 +8,7 @@ mod apps;
 mod canvas;
 mod children;
 mod ffi;
+pub mod hud;
 mod paint;
 pub mod quick_menu;
 mod state;
