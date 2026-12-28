@@ -15,7 +15,6 @@
 
 ## 2. Hành động Tự chữa lành vừa thực hiện
 
-- Tự đồng bộ phiên bản `v1.0.75` & URL trên 22 manifest đa nền tảng
 - Đã chuẩn hóa định dạng Rust (`cargo fmt --all`)
 - Đã đồng bộ `README.md` & `docs/legal/CITATION.cff`
 - Đã sinh tự động `CHANGELOG.md` từ Git tags
