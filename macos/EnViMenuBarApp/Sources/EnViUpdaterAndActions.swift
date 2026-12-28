@@ -125,36 +125,51 @@ extension EnViMenuBarAppDelegate {
 
             // Kiểm tra trực tiếp SHA256SUMS.txt + SHA256SUMS.sig (0% dính rate limit api.github.com):
             // chỉ mời cập nhật khi đã có DMG macOS và chữ ký Ed25519 64 byte.
-            var hasDmg = false
+            // Nếu `latest` vừa đẩy chưa kịp gắn DMG macOS, tự lùi kiểm tối đa 3 bản patch trước đó (> currentVer)
+            // để người dùng Mac không bao giờ bị kẹt mãi ở bản cũ khi phát hành liên tiếp.
+            var resolvedInstallTag: String? = nil
             if self.isNewerVersion(tagName, than: currentVer) {
-                let base = "https://github.com/npst6/EnVi/releases/download/\(tagName)"
-                if let sumsData = self.download("\(base)/SHA256SUMS.txt"),
-                   let sigData = self.download("\(base)/SHA256SUMS.sig"),
-                   sigData.count == 64,
-                   let sumsText = String(data: sumsData, encoding: .utf8),
-                   sumsText.contains(Self.macDmgName) {
-                    hasDmg = true
+                var candidates: [String] = [tagName]
+                let nums = tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV ")).split(separator: ".").compactMap { Int($0) }
+                if nums.count == 3 {
+                    for delta in 1...3 where nums[2] >= delta {
+                        let fallback = "v\(nums[0]).\(nums[1]).\(nums[2] - delta)"
+                        if self.isNewerVersion(fallback, than: currentVer) {
+                            candidates.append(fallback)
+                        }
+                    }
+                }
+                for cand in candidates {
+                    let base = "https://github.com/npst6/EnVi/releases/download/\(cand)"
+                    if let sumsData = self.download("\(base)/SHA256SUMS.txt"),
+                       let sigData = self.download("\(base)/SHA256SUMS.sig"),
+                       sigData.count == 64,
+                       let sumsText = String(data: sumsData, encoding: .utf8),
+                       sumsText.contains(Self.macDmgName) {
+                        resolvedInstallTag = cand
+                        break
+                    }
                 }
             }
 
             DispatchQueue.main.async {
                 self.isCheckingUpdates = false
-                if hasDmg && self.isNewerVersion(tagName, than: currentVer) {
-                    if self.pendingUpdateTag != tagName {
+                if let targetTag = resolvedInstallTag, self.isNewerVersion(targetTag, than: currentVer) {
+                    if self.pendingUpdateTag != targetTag {
                         self.autoRetryAfter = .distantPast
                     }
-                    self.pendingUpdateTag = tagName
+                    self.pendingUpdateTag = targetTag
                     self.rebuildMenu()
                     self.schedulePendingIdleUpdateTimer()
                     if silent {
                         self.reportUpdate(
-                            EnViL10n.t(curLang, vi: "Có bản mới \(tagName), sẽ tự cài khi máy rảnh", en: "\(tagName) will install when the Mac is idle"),
+                            EnViL10n.t(curLang, vi: "Có bản mới \(targetTag), sẽ tự cài khi máy rảnh", en: "\(targetTag) will install when the Mac is idle"),
                             isBusy: false,
                             color: .systemBlue
                         )
                     } else {
                         // User explicitly asked: install immediately (one click).
-                        self.runAutoUpdateInstaller(tagName: tagName)
+                        self.runAutoUpdateInstaller(tagName: targetTag)
                     }
                 } else if !silent {
                     self.reportUpdate(
