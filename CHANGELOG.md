@@ -2,6 +2,22 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.83](https://github.com/npst6/EnVi/releases/tag/v1.0.83) — 2026-12-28
+
+- Phát hành EnVi v1.0.83 (phát hành đa runner song song và sửa đóng gói Android APK) (`2c38cf4`)
+- Chia release.yml ra nhiều runner song song (2 macOS, 2 Windows E2E, tách Android độc lập) và sửa src/main/kotlin cho Android APK (`857070c`)
+- docs: tự động cập nhật README, phiên bản và thông tin dự án [skip ci] (`ffd0e99`)
+
+## [v1.0.82](https://github.com/npst6/EnVi/releases/tag/v1.0.82) — 2026-12-28
+
+- Phát hành EnVi v1.0.82 (vá lỗi c\\ nh\\ khi Mac điều khiển Windows, vá 4 lỗi remote Windows, từ điển Việt-Anh mới và tự cập nhật 30 phút) (`c54f69d`)
+- Sửa lỗi c\\ nh\\ khi máy Mac điều khiển Windows (tăng maxNodes=600, lọc leafRoles và đối chiếu remoteHosts) (`8df6530`)
+- Sửa 4 lỗi chữ khi điều khiển từ xa trên Windows (LLKHF_INJECTED, app native remote, VK_PACKET Unicode, hết hạn key_is_down 200ms) (`5c7df5a`)
+- Nâng cấp toàn bộ từ điển Việt–Anh: +383 thuật ngữ Anh/AI/Dev/ngân hàng VN, +356 cụm từ Việt (+61% vn_pairs), giảm 7x dương tính giả Bloom filter và vá đồng bộ sidecar envi.dict (`a70f3a7`)
+- Thêm biểu tượng mipmap/ic_launcher cho Android APK (`300ee17`)
+- Rút chu kỳ tự cập nhật ngầm xuống 30 phút (3 HĐH) và kích kiểm tra khi bấm icon khay Windows (`9f19e9f`)
+- docs: tự động cập nhật README, phiên bản và thông tin dự án [skip ci] (`e4acbb1`)
+
 ## [v1.0.81](https://github.com/npst6/EnVi/releases/tag/v1.0.81) — 2026-12-28
 
 - Phát hành EnVi v1.0.81 (xác nhận xanh 4 nền tảng Windows, Linux, macOS và Android APK) (`0babad2`)
@@ -126,14 +142,8 @@
 
 - Phát hành EnVi v1.0.64: ép tự cập nhật nhanh 5 giây trên cả 3 hệ và tối ưu kiến trúc 0-allocation (`e33d27d`)
 - Ép tự cập nhật nhanh sau 5 giây ngơi tay trên cả 3 hệ (Windows, macOS, Linux) (#93) (`10858f8`)
-
-## [v1.0.63](https://github.com/npst6/EnVi/releases/tag/v1.0.63) — 2026-12-27
-
 - Phát hành EnVi v1.0.63: đồng bộ 100% UI, UX, bảo mật và tính năng trên Windows, macOS và Linux (`67e16c4`)
 - Đồng bộ 100% Linux (x86_64 + ARM64) với Windows & macOS (#92) (`b68dfc4`)
-
-## [v1.0.62](https://github.com/npst6/EnVi/releases/tag/v1.0.62) — 2026-12-27
-
 - Phát hành EnVi v1.0.62: menu gọn, tự nhường game VN, fix 5 lỗi tầng sâu, nhúng envi.dict 182k từ & ARM64 (`7e9a6ab`)
 - Hồ sơ tương thích game & app VN, Scoop manifest, SLSA Attestation và README v5 (#91) (`bb17672`)
 - Dọn gọn menu khay hệ thống Windows và thanh menu macOS: bỏ các nút chuyển mã & đổi chữ ít dùng (#90) (`a77d881`)
@@ -142,7 +152,3 @@
 - Phát hành EnVi v1.0.60 (Sửa lỗi bấm các tab Sidebar trên macOS & Linux, đồng bộ tiêu đề cửa sổ) (`9fdf14b`)
 - Sửa lỗi bấm vùng trống các tab Sidebar không ăn click trên macOS (.contentShape) và giữ sáng tab trên Linux (#88) (`4297d6b`)
 - Phát hành EnVi v1.0.59 (Cài đặt v5 Apple/Raycast 3 hệ, Smart Transient Clipboard Remote, Gõ tắt động {date}/{time}, từ điển rời envi.dict 182k từ và PKGBUILD/Winget) (`2aa6181`)
-- Bổ sung Gõ tắt động {date}/{time}/{datetime} đồng bộ 3 hệ và tự nạp từ điển mở rộng envi.dict trên macOS (#87) (`04ffda5`)
-- Tự động đóng gói từ điển mở rộng envi.dict (182k từ, 284 KB) vào Release kèm Arch PKGBUILD và Winget manifest (#86) (`b7f06f0`)
-- Hỗ trợ Smart Transient Clipboard cho chế độ Gõ trực tiếp trong Remote Desktop (macOS & Windows) (#85) (`c4003c4`)
-- Phát hành EnVi v1.0.58 (Cài đặt v5 Apple/Raycast đồng bộ 3 hệ, mượt 120fps macOS, lazy-load Linux, ghim SHA release.yml, stress-fuzz 31k ca) (`40e63c2`)

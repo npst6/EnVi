@@ -1,21 +1,21 @@
-# EnVi Autopilot — Báo cáo Tự động hóa & Đề xuất Nâng cấp (`v1.0.81`)
+# EnVi Autopilot — Báo cáo Tự động hóa & Đề xuất Nâng cấp (`v1.0.84`)
 
-*Tự động sinh ngày 2026-12-28 bởi `scripts/autopilot.py` (tuân thủ `docs/guides/AUTOPILOT.md`).*
+*Tự động sinh ngày 2026-12-29 bởi `scripts/autopilot.py` (tuân thủ `docs/guides/AUTOPILOT.md`).*
 
 ## 1. Chỉ số Sức khỏe Hệ thống
 
 | Chỉ số | Giá trị đo thực tế | Ngưỡng chuẩn |
 |---|---|---|
-| Phiên bản hiện tại | `v1.0.81` | Đồng bộ 16 manifest |
+| Phiên bản hiện tại | `v1.0.84` | Đồng bộ 16 manifest |
 | Lá chắn tình huống xấu (Adversarial Shields) | **14/14 PASS** | 14/14 (100%) |
-| Số bài học chống tái diễn (`docs/guides/LESSONS.md`) | `173` bài học | Tăng dần, 0 tái diễn |
+| Số bài học chống tái diễn (`docs/guides/LESSONS.md`) | `175` bài học | Tăng dần, 0 tái diễn |
 | Số tệp nguồn Rust (`crates/`) | `112` tệp | 0 `unwrap`/`panic` |
 | Dung lượng từ điển nhị phân (`en + vn`) | `73.1 KiB` | ≤ 300 KiB |
 | Dung lượng lõi WebAssembly (`docs/envi_wasm.wasm`) | `226.4 KiB` | ≤ 450 KiB |
 
 ## 2. Hành động Tự chữa lành vừa thực hiện
 
-- Tự dọn 3 mục rác (`__pycache__` / `.DS_Store`)
+- Tự đồng bộ phiên bản `v1.0.84` & URL trên 22 manifest đa nền tảng
 - Đã chuẩn hóa định dạng Rust (`cargo fmt --all`)
 - Đã đồng bộ `README.md` & `docs/legal/CITATION.cff`
 - Đã sinh tự động `CHANGELOG.md` từ Git tags
