@@ -425,14 +425,16 @@ pub enum Field {
     MacroValue,
     Host,
     NeverWord,
+    Sandbox,
 }
 
 impl Field {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::MacroKey,
         Self::MacroValue,
         Self::Host,
         Self::NeverWord,
+        Self::Sandbox,
     ];
 
     pub const fn id(self) -> u16 {
@@ -451,6 +453,10 @@ impl Field {
                 "Computer name (e.g. OFFICE-PC)",
             ),
             Self::NeverWord => text("Từ giữ nguyên (vd: EnVi)", "Keep literal (e.g. EnVi)"),
+            Self::Sandbox => text(
+                "Gõ vào đây để thử (vd: vieetj → việt)…",
+                "Type here to test (e.g. vieetj → việt)…",
+            ),
         }
     }
 }

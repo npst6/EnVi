@@ -14,6 +14,7 @@ fn sample_model(update_tag: &str, is_admin: bool) -> QuickMenuModel {
         is_admin,
         active_app: "Code.exe".to_owned(),
         active_app_bypassed: false,
+        charset_badge: "",
         appearance: Appearance::System,
         cmd_toggle: 1,
         cmd_telex: 2,

@@ -169,6 +169,7 @@ pub fn enter() {
         Some(Field::Host) => act(Action::AddHost),
         Some(Field::NeverWord) => act(Action::AddNeverWord),
         Some(Field::MacroKey | Field::MacroValue) => act(Action::AddMacro),
+        Some(Field::Sandbox) => {}
         None => run(id),
     }
 }
