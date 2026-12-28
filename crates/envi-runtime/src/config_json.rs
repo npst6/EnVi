@@ -153,11 +153,10 @@ pub fn parse_config_json(raw: &str) -> EnViRuntimeConfig {
     // Luôn nạp danh sách gõ tắt kể cả khi đang tắt, để lưu cài đặt không làm mất từ của người dùng.
     out.macros = parse_json_string_map(raw, "macros");
     out.bypass_apps = parse_json_string_array(raw, "bypassApps");
-    let hosts = parse_json_string_array(raw, "remoteHosts");
-    out.remote_hosts = if hosts.is_empty() {
-        parse_json_string_array(raw, "knownRemoteHosts")
+    out.remote_hosts = if find_json_value(raw, "remoteHosts").is_some() {
+        parse_json_string_array(raw, "remoteHosts")
     } else {
-        hosts
+        parse_json_string_array(raw, "knownRemoteHosts")
     };
     out.never_accent_words = parse_json_string_array(raw, "neverAccentWords");
     if let Some(v) = parse_json_int(raw, "accentColor") {
@@ -431,7 +430,9 @@ pub fn save_config_atomic(path: &Path, cfg: &EnViRuntimeConfig) -> std::io::Resu
             if let Ok(mut bf) = create_private_new_file(&bak_tmp) {
                 if bf.write_all(prev.as_bytes()).is_ok() && bf.sync_all().is_ok() {
                     drop(bf);
-                    let _ = std::fs::rename(&bak_tmp, &bak);
+                    if std::fs::rename(&bak_tmp, &bak).is_err() {
+                        let _ = std::fs::remove_file(&bak_tmp);
+                    }
                 } else {
                     drop(bf);
                     let _ = std::fs::remove_file(&bak_tmp);

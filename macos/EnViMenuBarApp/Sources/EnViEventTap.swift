@@ -514,14 +514,18 @@ extension EnViMenuBarAppDelegate {
             let useRemoteClipboard = snap.remoteMode == 1
                 && (snap.isRemoteBrowser || snap.isNativeRemote)
                 && text.unicodeScalars.contains { $0.value > 0x7F }
+            let code = event.getIntegerValueField(.keyboardEventKeycode)
+            let isTrailingNav = (code == 36 || code == 48 || code == 76)
             if useRemoteClipboard {
-                // Gửi Backspace ngay trong tap (0 usleep), còn dán Clipboard tạm chạy bất đồng bộ trên Main Thread.
+                // Gửi Backspace ngay trong tap (0 usleep), còn dán Clipboard tạm + Enter/Tab/Left chạy tuần tự trên Main Thread.
                 if res.backspaces > 0 {
                     injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: "", isLowPower: snap.isLowPower, clearingSuggestion: clearing)
                 }
+                let trailingKey: CGKeyCode? = isTrailingNav ? CGKeyCode(code) : nil
                 DispatchQueue.main.async { [weak self] in
-                    self?.commitRemoteTextViaTransientClipboard(text)
+                    self?.commitRemoteTextViaTransientClipboard(text, trailingKey: trailingKey, cursorLeft: cursorLeft)
                 }
+                return nil
             } else {
                 injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: text, isLowPower: snap.isLowPower, clearingSuggestion: clearing)
                 if cursorLeft > 0, let src = eventSource {
@@ -538,8 +542,7 @@ extension EnViMenuBarAppDelegate {
             }
             // Enter / Tab không nằm trong chữ chèn lại: nuốt đi thì tin nhắn không gửi (24/12).
             // Chữ đã vào hàng bằng tapPostEvent nên phím thật đến sau, đúng thứ tự.
-            let code = event.getIntegerValueField(.keyboardEventKeycode)
-            if code == 36 || code == 48 || code == 76 {
+            if isTrailingNav {
                 return Unmanaged.passUnretained(event)
             }
             return nil

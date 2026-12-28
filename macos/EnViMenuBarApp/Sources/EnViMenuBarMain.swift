@@ -92,6 +92,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     /// Lưu tạm toàn bộ định dạng Clipboard gốc (chữ, ảnh, file, RTF/HTML) khi dán sang Remote Desktop.
     var remoteClipBackup: [[NSPasteboard.PasteboardType: Data]]?
     var remoteClipGen: UInt64 = 0
+    var remotePasteQueue: [(text: String, trailingKey: CGKeyCode?, cursorLeft: Int)] = []
+    var remotePasteBusy = false
     var remoteClipExpectedChange: Int = -1
     /// Thời điểm (uptime ns) nhận phím cuối cùng trên `tapThread` để ngủ timer giữ ấm sau 60 giây idle.
     var lastKeyUptimeNs: UInt64 = 0

@@ -211,9 +211,13 @@ pub fn url_is_remote_desktop(raw_url: &str) -> bool {
         .or_else(|| trimmed.strip_prefix("http://"))
     {
         rest
-    } else if trimmed.contains("://") {
-        return false;
     } else {
+        // Chỉ từ chối scheme lạ (vd `javascript://`) khi `://` nằm TRƯỚC dấu `/`, `?`, `#`;
+        // cho phép URL không scheme có `https://` trong query (`remotedesktop.google.com/access?next=https://x`).
+        let head = trimmed.split(['/', '?', '#']).next().unwrap_or("");
+        if head.contains("://") {
+            return false;
+        }
         trimmed
     };
     let authority = after_scheme
@@ -228,6 +232,7 @@ pub fn url_is_remote_desktop(raw_url: &str) -> bool {
         .split(':')
         .next()
         .unwrap_or("")
+        .trim_end_matches('.')
         .to_ascii_lowercase();
     if host_only.is_empty() || !host_only.contains('.') {
         return false;
@@ -428,16 +433,23 @@ pub fn parse_macro_import_bytes(raw: &[u8]) -> BTreeMap<String, String> {
     parse_macro_import_str(&decoded)
 }
 
-/// Phân tích chuỗi gõ tắt nhiều dòng (`:` hoặc `=`), bỏ qua dòng chú thích `#` và `;`.
+/// Phân tích chuỗi gõ tắt nhiều dòng (`:` hoặc `=`), tách tại dấu phân cách xuất hiện SỚM NHẤT
+/// (tránh cắt nhầm `:` trong URL/giờ như `web = https://envi.vn`), loại khóa chứa khoảng trắng
+/// và bỏ qua dòng chú thích `#` hoặc `;`.
 #[must_use]
 pub fn parse_macro_import_str(text: &str) -> BTreeMap<String, String> {
     text.trim_start_matches('\u{feff}')
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with(';'))
-        .filter_map(|line| line.split_once(':').or_else(|| line.split_once('=')))
+        .filter_map(|line| {
+            let idx = line.find([':', '='])?;
+            Some((&line[..idx], &line[idx + 1..]))
+        })
         .map(|(key, value)| (key.trim(), value.trim()))
-        .filter(|(key, value)| !key.is_empty() && !value.is_empty())
+        .filter(|(key, value)| {
+            !key.is_empty() && !value.is_empty() && !key.chars().any(char::is_whitespace)
+        })
         .map(|(key, value)| (key.to_owned(), value.to_owned()))
         .collect()
 }

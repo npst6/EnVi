@@ -708,7 +708,8 @@ fn start_update_install(quiet: bool) {
                             .current_dir(&dir)
                             .spawn()
                         {
-                            // Tệp đã thay xong, lần mở sau dùng bản mới; giữ bản cũ chạy tiếp.
+                            // Tệp đã thay xong, lần mở sau dùng bản mới; nhả khóa cập nhật để không bị kẹt.
+                            UPDATE_BUSY.store(0, Ordering::Relaxed);
                             write_update_log(&format!("LỖI mở lại sau cập nhật {tag}: {e}"));
                             return;
                         }

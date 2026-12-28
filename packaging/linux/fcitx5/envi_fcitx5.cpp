@@ -146,15 +146,29 @@ public:
         }
         if (pid_ > 0) {
             kill(pid_, SIGTERM);
+            for (int i = 0; i < 5; ++i) {
+                if (waitpid(pid_, nullptr, WNOHANG) != 0) break;
+                usleep(10000);
+            }
             waitpid(pid_, nullptr, WNOHANG);
             pid_ = -1;
         }
     }
 
+    void setLastFocus(const std::string &cmd) { last_focus_ = cmd; }
+    bool wasRespawned() {
+        bool r = respawned_;
+        respawned_ = false;
+        return r;
+    }
+    const std::string &lastFocus() const { return last_focus_; }
+
 private:
     pid_t pid_ = -1;
     FILE *in_fp_ = nullptr;
     FILE *out_fp_ = nullptr;
+    bool respawned_ = false;
+    std::string last_focus_;
 };
 
 class EnViEngine final : public fcitx::InputMethodEngineV2 {
@@ -189,7 +203,9 @@ public:
         bool isPassword = ic->capabilityFlags().test(fcitx::CapabilityFlag::Password);
         std::string app = ic->program().empty() ? "fcitx5" : ic->program();
         bool isRemote = isRemoteProgram(app);
-        daemon_.query("FOCUS " + app + (isPassword ? " 1 " : " 0 ") + (isRemote ? "1" : "0"));
+        std::string focusCmd = "FOCUS " + app + (isPassword ? " 1 " : " 0 ") + (isRemote ? "1" : "0");
+        daemon_.setLastFocus(focusCmd);
+        daemon_.query(focusCmd);
     }
 
     void deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) override {
@@ -240,8 +256,14 @@ public:
                 daemon_.query("RESET");
             }
             return;
-        } else if (key.check(FcitxKey_Escape)
-                   || key.check(FcitxKey_Delete) || key.check(FcitxKey_Left) || key.check(FcitxKey_Right)
+        } else if (key.check(FcitxKey_Escape)) {
+            if (!preedit_.empty()) {
+                resp = daemon_.query("ESC");
+            } else {
+                daemon_.query("RESET");
+                return;
+            }
+        } else if (key.check(FcitxKey_Delete) || key.check(FcitxKey_Left) || key.check(FcitxKey_Right)
                    || key.check(FcitxKey_Up) || key.check(FcitxKey_Down) || key.check(FcitxKey_Home)
                    || key.check(FcitxKey_End)) {
             flushPreedit(ic);

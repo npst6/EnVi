@@ -502,7 +502,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                 | WinDirective::YieldToApp { .. }
                 | WinDirective::TsfUpdateComposition { .. } => false,
                 WinDirective::ClipboardPaste(plan) => {
-                    send_remote_transient_clipboard(fg, 0, &plan.text).is_ok()
+                    send_remote_transient_clipboard(fg, 0, &plan.text, None, 0).is_ok()
                 }
                 WinDirective::HandledNoOp => true,
                 WinDirective::LegacySendInput {
@@ -523,8 +523,12 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                         && st.current_cfg.remote_policy
                             == ime_protocol::RemoteCommitPolicy::LocalSafeCommit
                         && !text.is_ascii();
+                    let trailing_vk = (kb.vk_code == u32::from(VK_RETURN)
+                        || kb.vk_code == u32::from(VK_TAB))
+                        .then_some(kb.vk_code as u16);
+                    let left = st.session.engine_mut().take_cursor_left();
                     let send_res = if is_remote_direct {
-                        send_remote_transient_clipboard(fg, backspaces, &text)
+                        send_remote_transient_clipboard(fg, backspaces, &text, trailing_vk, left)
                     } else {
                         send_backspaces_and_unicode(fg, backspaces, &text, fix_ac)
                     };
@@ -533,15 +537,14 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                             if fix_ac {
                                 crate::win32_focus::clear_web_selection(fg as usize);
                             }
-                            // Enter / Tab không nằm trong chữ chèn lại: gửi lại sau chữ.
-                            if kb.vk_code == u32::from(VK_RETURN)
-                                || kb.vk_code == u32::from(VK_TAB)
-                            {
-                                send_key_tap(kb.vk_code as u16);
-                            }
-                            let left = st.session.engine_mut().take_cursor_left();
-                            for _ in 0..left {
-                                send_key_tap(VK_LEFT);
+                            if !is_remote_direct {
+                                // Enter / Tab không nằm trong chữ chèn lại: gửi lại sau chữ.
+                                if let Some(vk) = trailing_vk {
+                                    send_key_tap(vk);
+                                }
+                                for _ in 0..left {
+                                    send_key_tap(VK_LEFT);
+                                }
                             }
                             true
                         }
@@ -559,17 +562,24 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                         && st.current_cfg.remote_policy
                             == ime_protocol::RemoteCommitPolicy::LocalSafeCommit
                         && !text.is_ascii();
+                    let trailing_vk = (kb.vk_code == u32::from(VK_RETURN)
+                        || kb.vk_code == u32::from(VK_TAB))
+                        .then_some(kb.vk_code as u16);
+                    let left = st.session.engine_mut().take_cursor_left();
                     let send_res = if is_remote_direct {
-                        send_remote_transient_clipboard(fg, 0, &text)
+                        send_remote_transient_clipboard(fg, 0, &text, trailing_vk, left)
                     } else {
                         send_backspaces_and_unicode(fg, 0, &text, false)
                     };
                     match send_res {
                         Ok(()) => {
-                            if kb.vk_code == u32::from(VK_RETURN)
-                                || kb.vk_code == u32::from(VK_TAB)
-                            {
-                                send_key_tap(kb.vk_code as u16);
+                            if !is_remote_direct {
+                                if let Some(vk) = trailing_vk {
+                                    send_key_tap(vk);
+                                }
+                                for _ in 0..left {
+                                    send_key_tap(VK_LEFT);
+                                }
                             }
                             true
                         }
@@ -595,11 +605,30 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
 }
 
 /// Bấm phím tắt ngay sau khi đổi app (chưa gõ chữ nào): lấy trạng thái của app đang đứng trước
-/// rồi mới đảo, nếu không sẽ ghi nhầm sang app cũ.
+/// (kể cả cờ `last_fg_remote` và `last_fg_bypassed`) rồi mới đảo, tránh nuốt/nhường nhầm phím tắt.
 fn adopt_foreground_app(st: &mut HostState) {
     // SAFETY: GetForegroundWindow không nhận con trỏ; HWND rỗng được xử lý ở hàm đọc tên.
-    let proc_name = foreground_process_name(unsafe { GetForegroundWindow() });
-    crate::win32_focus::watch_page(is_browser_process(&proc_name));
+    let fg = unsafe { GetForegroundWindow() };
+    let proc_name = foreground_process_name(fg);
+    let is_browser = is_browser_process(&proc_name);
+    crate::win32_focus::watch_page(is_browser);
+    st.last_fg_hwnd = fg as usize as u64;
+    st.last_fg_is_browser = is_browser;
+    st.last_fg_bypassed = envi_runtime::is_auto_bypass_game(&proc_name)
+        || st
+            .bypass_apps
+            .iter()
+            .any(|b| b.eq_ignore_ascii_case(&proc_name));
+    st.last_fg_remote = if crate::is_remote_win_process(&proc_name) {
+        true
+    } else if is_browser {
+        let title = foreground_window_title(fg);
+        envi_runtime::title_is_remote_session(&title)
+            || envi_runtime::title_matches_remote_host(&title, &st.remote_hosts)
+            || crate::win32_focus::page_is_remote(fg as usize).unwrap_or(false)
+    } else {
+        false
+    };
     if !proc_name.is_empty() && proc_name != st.last_proc_name {
         st.vietnamese_enabled = envi_runtime::vietnamese_for_app(
             st.per_app_enabled.get(&proc_name).copied(),

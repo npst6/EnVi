@@ -114,6 +114,9 @@ def main() -> int:
         ("scripts/release.py", "git status --porcelain", "release.py checks clean working tree before bumping version"),
         ("packaging/linux/ev_settings_gtk.py", ".envi .side button:checked", "Linux GTK sidebar highlights active ToggleButton row"),
         ("packaging/android/EnViSetupActivity.kt", "Intent.ACTION_VIEW", "Android SetupActivity opens Releases page via Intent without requiring INTERNET permission"),
+        ("crates/adapter-win/src/win32_tray/clipboard.rs", "struct RemotePasteItem", "Windows remote direct paste queues trailing Enter/Tab/Left after Ctrl+V and retries OpenClipboard"),
+        ("macos/EnViMenuBarApp/Sources/EnViKeyInjector.swift", "0x3B", "macOS remote direct paste uses physical Control chord (0x3B) and serial paste queue"),
+        ("crates/adapter-linux/src/bin/ev-ime-daemon.rs", "last_tz_offset", "Linux daemon preserves TZ offset across RELOAD"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

@@ -221,9 +221,10 @@ impl EnViEngine {
             self.history.clear();
             self.push_snapshot();
             self.retyped = (!self.reverted_raw).then(String::new);
+            let encoded = self.encode_output(&self.rendered);
             return ImeAction::UpdatePreedit {
-                cursor_chars: self.rendered.chars().count(),
-                text: self.rendered.clone(),
+                cursor_chars: encoded.chars().count(),
+                text: encoded,
                 epoch: event.epoch,
             };
         }
@@ -239,11 +240,14 @@ impl EnViEngine {
         }
 
         match focus.commit_mode {
-            CommitMode::Composition => ImeAction::UpdatePreedit {
-                cursor_chars: self.rendered.chars().count(),
-                text: self.rendered.clone(),
-                epoch: event.epoch,
-            },
+            CommitMode::Composition => {
+                let encoded = self.encode_output(&self.rendered);
+                ImeAction::UpdatePreedit {
+                    cursor_chars: encoded.chars().count(),
+                    text: encoded,
+                    epoch: event.epoch,
+                }
+            }
             // In SafeCommit, buffered characters have NOT been sent to the remote PC yet,
             // so popping a buffered char MUST swallow Backspace locally (`NoOp`) instead of
             // deleting the previous committed word on the remote screen!

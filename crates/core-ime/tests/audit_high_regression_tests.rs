@@ -394,4 +394,50 @@ fn vni_windows_backspace_deletes_full_two_char_accented_vowel() {
         screen, "vi",
         "#75: xóa `ệ` (eä) trong VNI Windows phải xóa đủ 2 ký tự, còn `vi`"
     );
+
+    // #4 (đợt mới): Chế độ Composition với VNI Windows khi bấm Backspace phải phát chuỗi đã encode (`vieä`),
+    // tuyệt đối không phát Unicode thô (`việ`).
+    let mut comp = EnViEngine::new(LayoutConfig {
+        output_charset: ime_protocol::OutputCharset::VniWindows,
+        ..LayoutConfig::default()
+    });
+    let comp_focus = FocusContext {
+        focus_epoch: 1,
+        commit_mode: CommitMode::Composition,
+        ..FocusContext::default()
+    };
+    let mut cseq = 1u64;
+    for ch in "vieetj".chars() {
+        let ev = InputEvent {
+            epoch: EpochToken::new(1, cseq),
+            timestamp_ms: cseq * 10,
+            rtt_ms: 1,
+            scan_code: 0,
+            virtual_key: 0,
+            key: KeyCode::Char(ch),
+            modifiers: KeyModifiers::default(),
+            is_synthetic: false,
+        };
+        cseq += 1;
+        let _ = comp.process_event(&comp_focus, &ev);
+    }
+    let bs = InputEvent {
+        epoch: EpochToken::new(1, cseq),
+        timestamp_ms: cseq * 10,
+        rtt_ms: 1,
+        scan_code: 0,
+        virtual_key: 0,
+        key: KeyCode::Backspace,
+        modifiers: KeyModifiers::default(),
+        is_synthetic: false,
+    };
+    assert_eq!(
+        comp.process_event(&comp_focus, &bs),
+        ImeAction::UpdatePreedit {
+            text: "vieât".to_owned(),
+            cursor_chars: 5,
+            epoch: bs.epoch,
+        },
+        "xóa bước dấu `j` phải vẫn là chuỗi mã hóa VNI Windows (không ra Unicode thô)"
+    );
 }

@@ -394,4 +394,37 @@ fn parse_macro_import_bytes_supports_utf16le_utf16be_and_legacy_comments() {
     let mut utf8 = vec![0xEFu8, 0xBBu8, 0xBFu8];
     utf8.extend_from_slice(sample.as_bytes());
     assert_eq!(parse_macro_import_bytes(&utf8), parsed_le);
+
+    // #5: `=` đứng trước `:` trong URL/giờ phải tách ở `=`, không cắt giữa `https://`
+    let url_macros =
+        parse_macro_import_str("web = https://envi.vn\ngio = Lúc 12:30\nbad key = nope\n");
+    assert_eq!(
+        url_macros.get("web").map(String::as_str),
+        Some("https://envi.vn")
+    );
+    assert_eq!(url_macros.get("gio").map(String::as_str), Some("Lúc 12:30"));
+    assert!(!url_macros.contains_key("bad key"));
+}
+
+#[test]
+fn remote_hosts_empty_does_not_resurrect_known_remote_hosts_and_url_handles_fqdn_dot() {
+    // #6: Khi người dùng xóa hết remoteHosts (`[]`), lưu lại không được giữ zombie `knownRemoteHosts`.
+    let legacy = r#"{"knownRemoteHosts": ["B660M"]}"#;
+    let mut cfg = parse_config_json(legacy);
+    assert_eq!(cfg.remote_hosts, vec!["B660M".to_owned()]);
+    cfg.remote_hosts.clear();
+    let saved = serialize_config(&cfg, Some(legacy));
+    let reloaded = parse_config_json(&saved);
+    assert!(reloaded.remote_hosts.is_empty());
+
+    // #7: `url_is_remote_desktop` hỗ trợ dấu chấm cuối FQDN & URL không scheme có `://` trong query.
+    assert!(url_is_remote_desktop(
+        "https://remotedesktop.google.com./access"
+    ));
+    assert!(url_is_remote_desktop(
+        "remotedesktop.google.com/access?next=https://x"
+    ));
+    assert!(!url_is_remote_desktop(
+        "javascript://remotedesktop.google.com/"
+    ));
 }
