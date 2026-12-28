@@ -156,6 +156,16 @@ def matches_toggle_hotkey(hotkey: str, key_ascii: str, ctrl: bool, alt: bool, sh
     return False
 _REMOTE_CACHE_TS = 0.0
 _REMOTE_CACHE_VAL: tuple[str, bool] = ("ibus", False)
+_WHICH_FN_CACHE: tuple[object, dict[str, str | None]] = (None, {})
+def _which_tool(name: str) -> str | None:
+    global _WHICH_FN_CACHE
+    fn = shutil.which
+    if _WHICH_FN_CACHE[0] is not fn:
+        _WHICH_FN_CACHE = (fn, {})
+    cache = _WHICH_FN_CACHE[1]
+    if name not in cache:
+        cache[name] = fn(name)
+    return cache[name]
 def window_class(tool: str, output: str) -> str:
     """Tên lớp cửa sổ, cùng dạng với `bypassApps` do Cài đặt ghi (xem ev_settings_data.app_token)."""
     name = ""
@@ -182,7 +192,7 @@ def detect_linux_remote_session() -> tuple[str, bool]:
     token, probe = "ibus", ""
     try:
         # Hỏi trình quản lý cửa sổ trước: trên Wayland, xprop chỉ thấy app chạy qua XWayland.
-        if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        if _which_tool("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
             res = subprocess.run(
                 ["hyprctl", "activewindow"],
                 capture_output=True,
@@ -191,7 +201,7 @@ def detect_linux_remote_session() -> tuple[str, bool]:
             )
             if res.returncode == 0:
                 token, probe = window_class("hyprctl", res.stdout), res.stdout
-        elif shutil.which("swaymsg") and os.environ.get("SWAYSOCK"):
+        elif _which_tool("swaymsg") and os.environ.get("SWAYSOCK"):
             res = subprocess.run(
                 ["swaymsg", "-t", "get_tree"],
                 capture_output=True,
@@ -211,7 +221,7 @@ def detect_linux_remote_session() -> tuple[str, bool]:
                 app_id = node.get("app_id") or (node.get("window_properties") or {}).get("class")
                 token = window_class("sway", str(app_id or ""))
                 probe = " ".join(str(node.get(k) or "") for k in ("name", "app_id", "window_properties"))
-        elif shutil.which("kdotool") and os.environ.get("WAYLAND_DISPLAY"):
+        elif _which_tool("kdotool") and os.environ.get("WAYLAND_DISPLAY"):
             # Trên KDE Wayland, DISPLAY (XWayland) vẫn tồn tại nên phải ưu tiên kdotool trước xprop.
             cls_res = subprocess.run(
                 ["kdotool", "getactivewindow", "getwindowclassname"],
@@ -229,7 +239,7 @@ def detect_linux_remote_session() -> tuple[str, bool]:
                 token = window_class("kdotool", cls_res.stdout)
             if name_res.returncode == 0:
                 probe = f"{cls_res.stdout} {name_res.stdout}"
-        elif shutil.which("xprop") and os.environ.get("DISPLAY"):
+        elif _which_tool("xprop") and os.environ.get("DISPLAY"):
             root = subprocess.run(
                 ["xprop", "-root", "_NET_ACTIVE_WINDOW"],
                 capture_output=True,
@@ -247,7 +257,7 @@ def detect_linux_remote_session() -> tuple[str, bool]:
                     )
                     if info.returncode == 0:
                         token, probe = window_class("xprop", info.stdout), info.stdout
-        elif shutil.which("kdotool"):
+        elif _which_tool("kdotool"):
             res = subprocess.run(
                 ["kdotool", "getactivewindow", "getwindowname"],
                 capture_output=True,

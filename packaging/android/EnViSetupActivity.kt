@@ -3,7 +3,6 @@
 package io.github.npst6.ev
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -12,17 +11,13 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.concurrent.thread
 
 /**
- * 1-Tap Android Onboarding & Auto-Update Activity for EnVi Keyboard.
+ * 1-Tap Android Onboarding Activity for EnVi Keyboard (0 network permissions).
  *
  * Android OS security requires the user to confirm enabling a third-party IME once;
  * this activity guides the user in 2 taps directly into system settings & input picker,
- * and checks GitHub Releases for newer EnVi versions automatically.
+ * and opens the official Releases page in the system browser when requested.
  */
 class EnViSetupActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,8 +51,15 @@ class EnViSetupActivity : Activity() {
             }
         }
         val btnUpdate = Button(this).apply {
-            text = "Kiểm tra cập nhật (Auto-Update)"
-            setOnClickListener { checkForUpdates(silent = false) }
+            text = "Mở trang bản mới (GitHub Releases)"
+            setOnClickListener {
+                startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/npst6/EnVi/releases/latest")
+                    )
+                )
+            }
         }
 
         root.addView(title)
@@ -66,49 +68,5 @@ class EnViSetupActivity : Activity() {
         root.addView(btnSelect)
         root.addView(btnUpdate)
         setContentView(root)
-
-        // Automatic background update check on launch (read-only GitHub Releases API, zero telemetry)
-        checkForUpdates(silent = true)
-    }
-
-    private fun checkForUpdates(silent: Boolean) {
-        thread {
-            try {
-                val conn = URL("https://api.github.com/repos/npst6/EnVi/releases/latest")
-                    .openConnection() as HttpURLConnection
-                conn.connectTimeout = 6000
-                conn.readTimeout = 6000
-                conn.setRequestProperty("User-Agent", "EnVi-Android-Updater")
-                val body = conn.inputStream.bufferedReader().readText()
-                val tag = JSONObject(body).optString("tag_name", "")
-                val current = "v" + packageManager.getPackageInfo(packageName, 0).versionName
-                if (tag.isNotEmpty() && tag != current) {
-                    runOnUiThread {
-                        AlertDialog.Builder(this)
-                            .setTitle("Đã có EnVi $tag")
-                            .setMessage("Phiên bản hiện tại: $current. Tải và cài bản mới ngay?")
-                            .setPositiveButton("Cập nhật ngay") { _, _ ->
-                                startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/npst6/EnVi/releases/latest")
-                                    )
-                                )
-                            }
-                            .setNegativeButton("Để sau", null)
-                            .show()
-                    }
-                } else if (!silent) {
-                    runOnUiThread {
-                        AlertDialog.Builder(this)
-                            .setTitle("EnVi đang ở bản mới nhất")
-                            .setMessage("Phiên bản hiện tại: $current")
-                            .setPositiveButton("OK", null)
-                            .show()
-                    }
-                }
-            } catch (_: Exception) {
-            }
-        }
     }
 }

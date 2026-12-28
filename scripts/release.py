@@ -125,6 +125,18 @@ def main() -> int:
     else:
         print("==> Local Ed25519 signing key verified (CI Secret also supported).")
 
+    # Đảm bảo cây làm việc sạch và đang đứng trên nhánh main trước khi nâng phiên bản
+    dirty = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=ROOT, text=True, capture_output=True, check=True
+    ).stdout.strip()
+    if dirty:
+        sys.exit("Cây làm việc đang có thay đổi chưa commit (`git status --porcelain`). Hãy commit/stash trước khi phát hành.")
+    branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, text=True, capture_output=True, check=True
+    ).stdout.strip()
+    if branch != "main":
+        sys.exit(f"Chỉ cho phép phát hành từ nhánh `main` (hiện tại: `{branch}`).")
+
     # 1. Cập nhật phiên bản nguồn gốc trong Cargo.toml
     cargo.write_text(
         re.sub(r'^(version\s*=\s*")\d+\.\d+\.\d+(")', rf"\g<1>{new_ver}\g<2>", txt, count=1, flags=re.M),

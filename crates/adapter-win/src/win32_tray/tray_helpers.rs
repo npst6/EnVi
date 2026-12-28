@@ -217,6 +217,10 @@ fn spawn_keep_warm() {
             });
             let seq = ['v', 'i', 'e', 'e', 't', 'j', ' '];
             loop {
+                if !crate::win_os::should_run_background_maintenance(idle_ms()) {
+                    std::thread::sleep(std::time::Duration::from_secs(15));
+                    continue;
+                }
                 std::thread::sleep(std::time::Duration::from_secs(3));
                 for (idx, ch) in seq.iter().copied().enumerate() {
                     let _ = warm.handle_key(&WinKeyEvent {
@@ -609,6 +613,10 @@ fn spawn_rival_watch() {
             lower_background_thread_priority();
             let mut recent: Vec<std::time::Instant> = Vec::new();
             loop {
+                if !crate::win_os::should_run_background_maintenance(idle_ms()) {
+                    std::thread::sleep(std::time::Duration::from_secs(15));
+                    continue;
+                }
                 recent.retain(|at| at.elapsed() < WINDOW);
                 // Bộ gõ kia tự mở lại thì thôi sau 3 lần, không giằng co cả ngày.
                 if QUIT_RIVALS.load(Ordering::Relaxed) && recent.len() < 3 {

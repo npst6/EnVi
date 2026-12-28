@@ -2,36 +2,71 @@
 // Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
 // Xử lý dán Clipboard tạm ẩn khỏi Win+V/Cloud cho chế độ Điều khiển từ xa `Gõ trực tiếp`.
 
+struct RemotePasteItem {
+    text: String,
+    trailing_vk: Option<u16>,
+    cursor_left: usize,
+}
+
 /// Đẩy từ có dấu sang cửa sổ Remote Desktop (Chrome Remote Desktop / RustDesk / AnyDesk / TeamViewer)
 /// khi máy bị điều khiển không có bộ gõ và người dùng chọn `Gõ trực tiếp`:
-/// gửi Backspace ngay trên hook (0ms), rồi ghi Clipboard ẩn khỏi Win+V + gửi Ctrl+V + khôi phục đa định dạng ở luồng nền.
+/// gửi Backspace ngay trên hook (0ms), rồi ghi Clipboard ẩn khỏi Win+V + gửi Ctrl+V + Enter/Tab/Left
+/// + khôi phục đa định dạng tuần tự ở luồng nền (thử lại `OpenClipboard` tối đa 5 lần nếu tạm bận).
 fn send_remote_transient_clipboard(
     fg: *mut c_void,
     backspaces: usize,
     text: &str,
+    trailing_vk: Option<u16>,
+    cursor_left: usize,
 ) -> Result<(), u32> {
     if backspaces > 0 {
         send_backspaces_and_unicode(fg, backspaces, "", false)?;
     }
-    static CLIP_TX: std::sync::OnceLock<std::sync::mpsc::Sender<String>> =
+    static CLIP_TX: std::sync::OnceLock<std::sync::mpsc::Sender<RemotePasteItem>> =
         std::sync::OnceLock::new();
     let tx = CLIP_TX.get_or_init(|| {
-        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        let (tx, rx) = std::sync::mpsc::channel::<RemotePasteItem>();
         let _ = std::thread::Builder::new()
             .name("envi-remote-clip".to_owned())
             .spawn(move || {
-                while let Ok(mut payload) = rx.recv() {
-                    // Gộp nhanh các chữ tới liền trong hàng đợi (FIFO) để không dán đè nhau khi gõ nhanh.
-                    while let Ok(next) = rx.try_recv() {
-                        payload.push_str(&next);
+                let mut pending: std::collections::VecDeque<RemotePasteItem> =
+                    std::collections::VecDeque::new();
+                loop {
+                    let mut item = match pending.pop_front() {
+                        Some(it) => it,
+                        None => match rx.recv() {
+                            Ok(it) => it,
+                            Err(_) => break,
+                        },
+                    };
+                    // Gộp nhanh các chữ thuần liên tiếp; dừng gộp nếu có Enter/Tab hoặc `{cursor}` để giữ đúng thứ tự.
+                    while item.trailing_vk.is_none() && item.cursor_left == 0 {
+                        match rx.try_recv() {
+                            Ok(next) if next.trailing_vk.is_none() && next.cursor_left == 0 => {
+                                item.text.push_str(&next.text);
+                            }
+                            Ok(next) => {
+                                pending.push_back(next);
+                                break;
+                            }
+                            Err(_) => break,
+                        }
                     }
                     let owner = TRAY_HWND_G.load(Ordering::Acquire) as *mut c_void;
-                    // SAFETY: Mở Clipboard gắn chủ sở hữu `owner` (HWND khay EnVi) đúng chuẩn MSDN
-                    // để `EmptyClipboard()` + `SetClipboardData()` không thất bại.
-                    let (prev_formats, expected_seq) = unsafe {
-                        if OpenClipboard(owner) == 0 {
-                            continue;
+                    // SAFETY: Mở Clipboard gắn chủ sở hữu `owner` (HWND khay EnVi) đúng chuẩn MSDN,
+                    // thử lại tối đa 5 lần (cách 5ms) nếu ứng dụng khác vừa khóa Clipboard thoáng qua.
+                    let mut opened = false;
+                    for _ in 0..5 {
+                        if unsafe { OpenClipboard(owner) } != 0 {
+                            opened = true;
+                            break;
                         }
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    if !opened {
+                        continue;
+                    }
+                    let (prev_formats, expected_seq) = unsafe {
                         let mut saved: Vec<(u32, Vec<u8>)> = Vec::new();
                         let mut total_bytes = 0usize;
                         let mut fmt = EnumClipboardFormats(0);
@@ -60,12 +95,21 @@ fn send_remote_transient_clipboard(
                             }
                             fmt = EnumClipboardFormats(fmt);
                         }
-                        let _ = write_transient_unicode_clipboard(&payload);
+                        let _ = write_transient_unicode_clipboard(&item.text);
                         let _ = CloseClipboard();
                         (saved, GetClipboardSequenceNumber())
                     };
                     std::thread::sleep(std::time::Duration::from_millis(25));
                     send_ctrl_v_paste();
+                    if item.trailing_vk.is_some() || item.cursor_left > 0 {
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                        if let Some(vk) = item.trailing_vk {
+                            send_key_tap(vk);
+                        }
+                        for _ in 0..item.cursor_left {
+                            send_key_tap(VK_LEFT);
+                        }
+                    }
                     std::thread::sleep(std::time::Duration::from_millis(120));
                     // Chỉ khôi phục nếu người dùng chưa tự Copy nội dung mới trong lúc chờ (đồng bộ với macOS).
                     if !prev_formats.is_empty()
@@ -102,7 +146,11 @@ fn send_remote_transient_clipboard(
             });
         tx
     });
-    let _ = tx.send(text.to_owned());
+    let _ = tx.send(RemotePasteItem {
+        text: text.to_owned(),
+        trailing_vk,
+        cursor_left,
+    });
     Ok(())
 }
 

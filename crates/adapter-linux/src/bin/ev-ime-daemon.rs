@@ -200,6 +200,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
     let mut bypass_apps = loaded.bypass_apps;
     let mut active_app_bypassed = false;
     let mut last_focus: Option<(String, bool, bool)> = None;
+    let mut last_tz_offset: Option<i32> = None;
     let mut init_cfg = loaded.cfg;
     init_cfg.macros_only = !vietnamese_enabled && macro_in_english;
     let mut session = LinuxSession::new(
@@ -249,6 +250,12 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
                 .engine_mut()
                 .set_never_accent_words(&reloaded.never_accent_words);
             apply_linux_macros(&mut session, &reloaded.macros);
+            if let Some(secs) = last_tz_offset {
+                session
+                    .engine_mut()
+                    .dictionary_mut()
+                    .set_tz_offset_secs(secs);
+            }
             if let Some((ref app, pw, remote)) = last_focus {
                 active_app_bypassed = envi_runtime::is_auto_bypass_game(app)
                     || bypass_apps.iter().any(|b| b.eq_ignore_ascii_case(app));
@@ -279,6 +286,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
         }
         if let Some(secs_s) = trimmed.strip_prefix("TZ ") {
             if let Ok(secs) = secs_s.trim().parse::<i32>() {
+                last_tz_offset = Some(secs);
                 session
                     .engine_mut()
                     .dictionary_mut()

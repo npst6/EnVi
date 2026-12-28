@@ -92,6 +92,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     /// Lưu tạm toàn bộ định dạng Clipboard gốc (chữ, ảnh, file, RTF/HTML) khi dán sang Remote Desktop.
     var remoteClipBackup: [[NSPasteboard.PasteboardType: Data]]?
     var remoteClipGen: UInt64 = 0
+    var remotePasteQueue: [(text: String, trailingKey: CGKeyCode?, cursorLeft: Int)] = []
+    var remotePasteBusy = false
     var remoteClipExpectedChange: Int = -1
     /// Thời điểm (uptime ns) nhận phím cuối cùng trên `tapThread` để ngủ timer giữ ấm sau 60 giây idle.
     var lastKeyUptimeNs: UInt64 = 0
@@ -268,11 +270,11 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             self.checkForUpdates(silent: true)
         }
         autoUpdateTimer?.invalidate()
-        let updTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+        let updTimer = Timer.scheduledTimer(withTimeInterval: 21_600, repeats: true) { [weak self] _ in
             guard let self = self, self.config.autoUpdate else { return }
             self.checkForUpdates(silent: true)
         }
-        updTimer.tolerance = 30
+        updTimer.tolerance = 300
         autoUpdateTimer = updTimer
         // Reclaim one-time AppKit/CoreText startup scratch pages back to macOS after launch settles
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {

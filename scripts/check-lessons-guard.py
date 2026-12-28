@@ -107,6 +107,16 @@ def main() -> int:
         ("macos/EnViMenuBarApp/Sources/EnViMenuBarMain.swift", "NSSystemTimeZoneDidChange", "macOS refreshes Rust timezone offset on system timezone/DST changes"),
         ("macos/EnViMenuBarApp/Sources/EnViEventTap.swift", "!yieldsToRemote && !snap.isBypassApp", "macOS global utility hotkeys yield to remote sessions and bypass apps"),
         ("macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift", 'EnViL10n.t(config.uiLanguage, vi: " ✓ đã lưu"', "macOS Save Last Typing menu bar feedback follows selected UI language"),
+        ("crates/adapter-win/src/win32_tray/hook_helpers.rs", "st.last_fg_bypassed", "Windows global utility shortcuts yield to remote sessions and bypass apps"),
+        ("macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift", "kTISPropertyInputSourceCategory", "macOS yields to non-Latin/CJK system input methods as well as built-in Vietnamese"),
+        ("packaging/linux/fcitx5/envi_fcitx5.cpp", "poll(&pfd, 1, 600)", "fcitx5 daemon pipe enforces 600ms poll timeout so hung daemon never freezes typing"),
+        ("packaging/android/jni/envi_jni.c", "JNI_OnLoad", "Android JNI caches TapAction jclass and ctor jmethodID once in JNI_OnLoad"),
+        ("scripts/release.py", "git status --porcelain", "release.py checks clean working tree before bumping version"),
+        ("packaging/linux/ev_settings_gtk.py", ".envi .side button:checked", "Linux GTK sidebar highlights active ToggleButton row"),
+        ("packaging/android/EnViSetupActivity.kt", "Intent.ACTION_VIEW", "Android SetupActivity opens Releases page via Intent without requiring INTERNET permission"),
+        ("crates/adapter-win/src/win32_tray/clipboard.rs", "struct RemotePasteItem", "Windows remote direct paste queues trailing Enter/Tab/Left after Ctrl+V and retries OpenClipboard"),
+        ("macos/EnViMenuBarApp/Sources/EnViKeyInjector.swift", "0x3B", "macOS remote direct paste uses physical Control chord (0x3B) and serial paste queue"),
+        ("crates/adapter-linux/src/bin/ev-ime-daemon.rs", "last_tz_offset", "Linux daemon preserves TZ offset across RELOAD"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

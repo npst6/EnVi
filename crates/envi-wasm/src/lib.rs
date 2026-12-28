@@ -62,19 +62,18 @@ pub extern "C" fn envi_wasm_reset(method: u8, modern_tone: u8) {
         let Ok(mut st) = cell.try_borrow_mut() else {
             return;
         };
-        st.engine.set_config(LayoutConfig {
-            method: match method {
-                1 => InputMethod::Vni,
-                2 => InputMethod::Viqr,
-                _ => InputMethod::Telex,
-            },
-            tone_placement: if modern_tone == 0 {
-                TonePlacement::Classic
-            } else {
-                TonePlacement::Modern
-            },
-            ..LayoutConfig::default()
-        });
+        let mut cfg = st.engine.config().clone();
+        cfg.method = match method {
+            1 => InputMethod::Vni,
+            2 => InputMethod::Viqr,
+            _ => InputMethod::Telex,
+        };
+        cfg.tone_placement = if modern_tone == 0 {
+            TonePlacement::Classic
+        } else {
+            TonePlacement::Modern
+        };
+        st.engine.set_config(cfg);
         st.engine.reset_word();
         st.committed.clear();
         st.out_buf.clear();

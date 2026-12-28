@@ -28,7 +28,7 @@ REPO = "npst6/EnVi"
 ARCHIVE_NAME = "EnVi-linux-x86_64.tar.gz"
 TAG_RE = re.compile(r"^v([0-9]+)\.([0-9]+)\.([0-9]+)$")
 CHECK_DELAY_S = 5.0
-CHECK_INTERVAL_S = 300.0
+CHECK_INTERVAL_S = 21600.0
 IDLE_THRESHOLD_S = 5.0
 RETRY_BACKOFF_S = 120.0
 

@@ -468,8 +468,18 @@ impl EnViEngine {
                     return self.handle_revert_raw(focus, event);
                 }
                 let had_word = !self.rendered.is_empty();
+                let safe_out = if had_word && focus.commit_mode == CommitMode::SafeCommit {
+                    Some(self.encode_output(&self.rendered))
+                } else {
+                    None
+                };
                 self.reset_word();
-                if had_word && focus.commit_mode == CommitMode::Composition {
+                if let Some(text) = safe_out {
+                    ImeAction::SafeCommitText {
+                        text,
+                        epoch: event.epoch,
+                    }
+                } else if had_word && focus.commit_mode == CommitMode::Composition {
                     ImeAction::ResetWord {
                         reason: ResetReason::WordBoundary,
                         epoch: event.epoch,
@@ -480,8 +490,18 @@ impl EnViEngine {
             }
             KeyCode::Navigation | KeyCode::Other => {
                 let had_word = !self.rendered.is_empty();
+                let safe_out = if had_word && focus.commit_mode == CommitMode::SafeCommit {
+                    Some(self.encode_output(&self.rendered))
+                } else {
+                    None
+                };
                 self.reset_word();
-                if had_word && focus.commit_mode == CommitMode::Composition {
+                if let Some(text) = safe_out {
+                    ImeAction::SafeCommitText {
+                        text,
+                        epoch: event.epoch,
+                    }
+                } else if had_word && focus.commit_mode == CommitMode::Composition {
                     ImeAction::ResetWord {
                         reason: ResetReason::WordBoundary,
                         epoch: event.epoch,
@@ -509,7 +529,7 @@ impl EnViEngine {
 
     fn handle_char(&mut self, focus: &FocusContext, event: &InputEvent, ch: char) -> ImeAction {
         let is_viqr_mod = self.config.method == InputMethod::Viqr
-            && matches!(ch, '\'' | '^' | '(' | '+' | '.' | '?' | '~' | '`');
+            && matches!(ch, '\'' | '^' | '(' | '+' | '.' | '?' | '~' | '`' | '\\');
         let is_telex_bracket =
             self.config.method == InputMethod::Telex && matches!(ch, '[' | ']' | '{' | '}');
         // Only treat `.` `/` `:` `_` `@` `-` as URL/code connectors while the word is still pure ASCII
@@ -521,6 +541,26 @@ impl EnViEngine {
 
         if !ch.is_ascii_alphanumeric() && !is_viqr_mod && !is_telex_bracket && !is_ascii_connector {
             return self.handle_boundary(focus, event);
+        }
+
+        // VIQR phím thoát `\`: `\` chờ ký tự kế tiếp không chạy smart_restore; `sao\?` -> `sao?`, `ddi\.` -> `đi.`.
+        if self.config.method == InputMethod::Viqr {
+            if self.rendered.ends_with('\\') && is_viqr_mod {
+                let prev = self.rendered.clone();
+                self.raw_ascii.push(ch);
+                self.rendered.pop();
+                self.rendered.push(ch);
+                self.reverted_raw = true;
+                self.push_snapshot();
+                return self.emit_delta(focus, event, &prev);
+            }
+            if ch == '\\' {
+                let prev = self.rendered.clone();
+                self.raw_ascii.push('\\');
+                self.rendered.push('\\');
+                self.push_snapshot();
+                return self.emit_delta(focus, event, &prev);
+            }
         }
 
         if self.raw_ascii.chars().count() >= MAX_WORD_CHARS {

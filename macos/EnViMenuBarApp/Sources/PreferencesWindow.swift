@@ -124,10 +124,10 @@ final class SettingsModel: ObservableObject {
         for rawLine in text.split(whereSeparator: \.isNewline) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty, !line.hasPrefix("#"), !line.hasPrefix(";") else { continue }
-            guard let sep = line.firstIndex(of: ":") ?? line.firstIndex(of: "=") else { continue }
+            guard let sep = line.firstIndex(where: { $0 == ":" || $0 == "=" }) else { continue }
             let key = line[..<sep].trimmingCharacters(in: .whitespaces)
             let value = line[line.index(after: sep)...].trimmingCharacters(in: .whitespaces)
-            if !key.isEmpty && !value.isEmpty { result[key] = value }
+            if !key.isEmpty && !value.isEmpty && !key.contains(where: \.isWhitespace) { result[key] = value }
         }
         return result
     }

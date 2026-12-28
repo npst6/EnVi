@@ -206,14 +206,24 @@ extension EnViMenuBarAppDelegate {
         return snap
     }
 
-    /// Kiểm tra bộ gõ tiếng Việt có sẵn của macOS (`com.apple.inputmethod.VietnameseIM*`) có đang bật không
-    /// để EnVi tự động nhường (`PassThrough` 0 µs), tránh xung đột ngay trên máy.
+    /// Kiểm tra bộ gõ hệ thống của macOS (Tiếng Việt / Trung / Nhật / Hàn — `kTISTypeKeyboardInputMode`)
+    /// có đang bật không để EnVi tự động nhường (`PassThrough` 0 µs), tránh xung đột nhưng vẫn hỗ trợ
+    /// mọi layout phím Latin (`kTISTypeKeyboardLayout`: ABC, US, AZERTY, QWERTZ...).
     func refreshMacInputSourceState() {
         var builtinVn = false
-        if let src = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
-           let ptr = TISGetInputSourceProperty(src, kTISPropertyInputSourceID) {
-            let sid = Unmanaged<CFString>.fromOpaque(ptr).takeUnretainedValue() as String
-            builtinVn = sid.localizedCaseInsensitiveContains("Vietnamese")
+        if let src = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() {
+            let sid: String = TISGetInputSourceProperty(src, kTISPropertyInputSourceID).map {
+                Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String
+            } ?? ""
+            let cat: String = TISGetInputSourceProperty(src, kTISPropertyInputSourceCategory).map {
+                Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String
+            } ?? ""
+            let srcType: String = TISGetInputSourceProperty(src, kTISPropertyInputSourceType).map {
+                Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String
+            } ?? ""
+            let isInputMode = (cat == (kTISCategoryKeyboardInputSource as String))
+                && (srcType == (kTISTypeKeyboardInputMode as String))
+            builtinVn = sid.localizedCaseInsensitiveContains("Vietnamese") || isInputMode
         }
         if isMacBuiltinVnCached != builtinVn {
             isMacBuiltinVnCached = builtinVn

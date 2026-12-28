@@ -508,12 +508,12 @@ def parse_macros(text: str) -> dict[str, str]:
         line = raw_line.strip()
         if not line or line.startswith("#") or line.startswith(";"):
             continue
-        sep = ":" if ":" in line else ("=" if "=" in line else "")
-        if not sep:
+        sep_pos = [pos for pos in (line.find(":"), line.find("=")) if pos >= 0]
+        if not sep_pos:
             continue
-        key, _, value = line.partition(sep)
-        key, value = key.strip(), value.strip()
-        if key and value:
+        idx = min(sep_pos)
+        key, value = line[:idx].strip(), line[idx + 1 :].strip()
+        if key and value and not any(ch.isspace() for ch in key):
             result[key] = value
     return result
 
@@ -558,6 +558,13 @@ def convert_clipboard_charset(mode: int, daemon_bin: str = "ev-ime-daemon", env:
 
     try:
         if is_wayland:
+            # Ưu tiên text/plain để dán được vào mọi ứng dụng (trình duyệt, VS Code, terminal, LibreOffice)
+            # thay vì chỉ ghi text/rtf làm ứng dụng văn bản thuần dán ra rỗng.
+            raw_txt = subprocess.run(["wl-paste", "--no-newline"], capture_output=True, timeout=3, check=False).stdout
+            out_txt = _convert("--convert-text", raw_txt) if raw_txt else None
+            if out_txt is not None:
+                subprocess.run(["wl-copy"], input=out_txt, timeout=3, check=False)
+                return True
             types_out = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=2, check=False).stdout.splitlines()
             rtf_mime = next((t for t in types_out if t in ("text/rtf", "application/rtf")), None)
             if rtf_mime:
@@ -566,11 +573,6 @@ def convert_clipboard_charset(mode: int, daemon_bin: str = "ev-ime-daemon", env:
                 if out_rtf is not None:
                     subprocess.run(["wl-copy", "--type", rtf_mime], input=out_rtf, timeout=3, check=False)
                     return True
-            raw_txt = subprocess.run(["wl-paste", "--no-newline"], capture_output=True, timeout=3, check=False).stdout
-            out_txt = _convert("--convert-text", raw_txt) if raw_txt else None
-            if out_txt is not None:
-                subprocess.run(["wl-copy"], input=out_txt, timeout=3, check=False)
-                return True
             return False
         targets = subprocess.run(["xclip", "-o", "-selection", "clipboard", "-t", "TARGETS"], capture_output=True, text=True, timeout=2, check=False).stdout.splitlines()
         rtf_mime = next((t for t in targets if t in ("text/rtf", "application/rtf")), None)

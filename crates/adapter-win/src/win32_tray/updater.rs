@@ -468,7 +468,7 @@ fn spawn_update_checker() {
                 if crate::win_os::should_trim_working_set(idle_ms()) {
                     settings::trim_working_set();
                 }
-                std::thread::sleep(std::time::Duration::from_secs(300));
+                std::thread::sleep(std::time::Duration::from_secs(21_600));
             }
         });
 }
@@ -708,7 +708,8 @@ fn start_update_install(quiet: bool) {
                             .current_dir(&dir)
                             .spawn()
                         {
-                            // Tệp đã thay xong, lần mở sau dùng bản mới; giữ bản cũ chạy tiếp.
+                            // Tệp đã thay xong, lần mở sau dùng bản mới; nhả khóa cập nhật để không bị kẹt.
+                            UPDATE_BUSY.store(0, Ordering::Relaxed);
                             write_update_log(&format!("LỖI mở lại sau cập nhật {tag}: {e}"));
                             return;
                         }

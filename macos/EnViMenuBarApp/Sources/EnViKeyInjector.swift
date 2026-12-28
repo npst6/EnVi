@@ -105,8 +105,45 @@ extension EnViMenuBarAppDelegate {
 
     /// Dán từ có dấu sang cửa sổ Remote Desktop (Chrome Remote Desktop / RustDesk / AnyDesk / TeamViewer)
     /// khi máy bị điều khiển không có bộ gõ và người dùng bật chế độ `Gõ trực tiếp`:
-    /// lưu tạm Clipboard gốc (đa định dạng), gắn cờ ẩn khỏi lịch sử (`TransientType`), gửi Ctrl+V, rồi khôi phục.
-    func commitRemoteTextViaTransientClipboard(_ text: String) {
+    /// xếp hàng tuần tự (FIFO), lưu tạm Clipboard gốc (trần 4/8 MiB), gửi tổ hợp phím vật lý `kVK_Control (0x3B)` + `V`,
+    /// sau đó gửi tiếp Enter/Tab/`{cursor}` theo đúng thứ tự, rồi khôi phục Clipboard.
+    func commitRemoteTextViaTransientClipboard(_ text: String, trailingKey: CGKeyCode? = nil, cursorLeft: Int = 0) {
+        if trailingKey == nil, cursorLeft == 0, let last = remotePasteQueue.last,
+           last.trailingKey == nil, last.cursorLeft == 0 {
+            remotePasteQueue[remotePasteQueue.count - 1].text += text
+        } else {
+            remotePasteQueue.append((text: text, trailingKey: trailingKey, cursorLeft: cursorLeft))
+        }
+        if !remotePasteBusy {
+            drainRemotePasteQueue()
+        }
+    }
+
+    private func drainRemotePasteQueue() {
+        guard !remotePasteQueue.isEmpty else {
+            remotePasteBusy = false
+            let gen = remoteClipGen
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+                guard let self = self, self.remoteClipGen == gen, !self.remotePasteBusy else { return }
+                let backup = self.remoteClipBackup
+                self.remoteClipBackup = nil
+                guard NSPasteboard.general.changeCount == self.remoteClipExpectedChange else { return }
+                NSPasteboard.general.clearContents()
+                if let backup, !backup.isEmpty {
+                    let items: [NSPasteboardItem] = backup.map { dict in
+                        let it = NSPasteboardItem()
+                        for (t, d) in dict {
+                            it.setData(d, forType: t)
+                        }
+                        return it
+                    }
+                    NSPasteboard.general.writeObjects(items)
+                }
+            }
+            return
+        }
+        remotePasteBusy = true
+        let item = remotePasteQueue.removeFirst()
         let pb = NSPasteboard.general
         if remoteClipBackup == nil {
             // Bảo toàn định dạng gốc (ảnh, file, RTF/HTML, chữ) với trần 4 MiB/kiểu & 8 MiB tổng
@@ -115,11 +152,11 @@ extension EnViMenuBarAppDelegate {
             let maxTotalBytes = 8 * 1024 * 1024
             var totalBytes = 0
             var snapshot: [[NSPasteboard.PasteboardType: Data]] = []
-            for item in (pb.pasteboardItems ?? []) {
+            for pbItem in (pb.pasteboardItems ?? []) {
                 var map: [NSPasteboard.PasteboardType: Data] = [:]
-                for t in item.types {
+                for t in pbItem.types {
                     guard totalBytes < maxTotalBytes else { break }
-                    if let d = item.data(forType: t), d.count <= maxItemBytes, totalBytes + d.count <= maxTotalBytes {
+                    if let d = pbItem.data(forType: t), d.count <= maxItemBytes, totalBytes + d.count <= maxTotalBytes {
                         map[t] = d
                         totalBytes += d.count
                     }
@@ -129,42 +166,48 @@ extension EnViMenuBarAppDelegate {
             remoteClipBackup = snapshot
         }
         remoteClipGen &+= 1
-        let gen = remoteClipGen
         pb.clearContents()
         pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
-        pb.setString(text, forType: .string)
+        pb.setString(item.text, forType: .string)
         remoteClipExpectedChange = pb.changeCount
 
         let src = self.eventSource ?? CGEventSource(stateID: .privateState)
-        // Gửi Control+V (kVK_ANSI_V = 0x09) để dán vào máy Windows/Linux đang bị điều khiển.
-        let pasteDelay: TimeInterval = 0.025
-        DispatchQueue.main.asyncAfter(deadline: .now() + pasteDelay) {
-            if let down = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: true),
-               let up = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: false) {
-                down.flags = .maskControl
-                up.flags = .maskControl
-                down.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
-                up.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
-                down.post(tap: .cgAnnotatedSessionEventTap)
-                up.post(tap: .cgAnnotatedSessionEventTap)
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
-            guard let self = self, self.remoteClipGen == gen else { return }
-            let backup = self.remoteClipBackup
-            self.remoteClipBackup = nil
-            // Chỉ khôi phục nếu người dùng chưa tự Copy nội dung mới trong lúc chờ.
-            guard NSPasteboard.general.changeCount == self.remoteClipExpectedChange else { return }
-            NSPasteboard.general.clearContents()
-            if let backup, !backup.isEmpty {
-                let items: [NSPasteboardItem] = backup.map { dict in
-                    let it = NSPasteboardItem()
-                    for (t, d) in dict {
-                        it.setData(d, forType: t)
-                    }
-                    return it
+        // Gửi phím vật lý Control (0x3B) + V (0x09) để Chrome Remote Desktop / HID chuyển tiếp chính xác.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) { [weak self] in
+            if let ctrlDn = CGEvent(keyboardEventSource: src, virtualKey: 0x3B, keyDown: true),
+               let vDn = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: true),
+               let vUp = CGEvent(keyboardEventSource: src, virtualKey: 0x09, keyDown: false),
+               let ctrlUp = CGEvent(keyboardEventSource: src, virtualKey: 0x3B, keyDown: false) {
+                ctrlDn.flags = .maskControl
+                vDn.flags = .maskControl
+                vUp.flags = .maskControl
+                for ev in [ctrlDn, vDn, vUp, ctrlUp] {
+                    ev.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+                    ev.post(tap: .cgAnnotatedSessionEventTap)
                 }
-                NSPasteboard.general.writeObjects(items)
+            }
+            let followDelay: TimeInterval = (item.trailingKey != nil || item.cursorLeft > 0) ? 0.025 : 0.015
+            DispatchQueue.main.asyncAfter(deadline: .now() + followDelay) { [weak self] in
+                if let tk = item.trailingKey,
+                   let dn = CGEvent(keyboardEventSource: src, virtualKey: tk, keyDown: true),
+                   let up = CGEvent(keyboardEventSource: src, virtualKey: tk, keyDown: false) {
+                    dn.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+                    up.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+                    dn.post(tap: .cgAnnotatedSessionEventTap)
+                    up.post(tap: .cgAnnotatedSessionEventTap)
+                }
+                if item.cursorLeft > 0 {
+                    for _ in 0..<min(item.cursorLeft, 64) {
+                        if let dn = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: true),
+                           let up = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: false) {
+                            dn.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+                            up.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+                            dn.post(tap: .cgAnnotatedSessionEventTap)
+                            up.post(tap: .cgAnnotatedSessionEventTap)
+                        }
+                    }
+                }
+                self?.drainRemotePasteQueue()
             }
         }
     }

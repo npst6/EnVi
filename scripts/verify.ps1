@@ -41,6 +41,7 @@ switch ($Only) {
         Run-Step "cargo fmt --check" { cargo fmt --all -- --check }
         Run-Step "check-layout.py" { & $py scripts/check-layout.py }
         Run-Step "check-lessons-guard.py" { & $py scripts/check-lessons-guard.py }
+        Run-Step "autopilot --audit-only" { & $py scripts/autopilot.py --audit-only }
         Run-Step "cargo clippy --workspace -D warnings" { cargo clippy --workspace --all-targets --quiet -- -D warnings }
         Run-Step "cargo test --workspace" { cargo test --workspace --quiet }
     }
