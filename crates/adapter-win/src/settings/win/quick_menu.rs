@@ -52,6 +52,8 @@ pub struct QuickMenuModel {
     pub update_tag: String,
     pub update_busy: bool,
     pub is_admin: bool,
+    pub active_app: String,
+    pub active_app_bypassed: bool,
     pub appearance: Appearance,
     pub cmd_toggle: usize,
     pub cmd_telex: usize,
@@ -59,6 +61,7 @@ pub struct QuickMenuModel {
     pub cmd_viqr: usize,
     pub cmd_update: usize,
     pub cmd_elevate: usize,
+    pub cmd_toggle_bypass_app: usize,
     pub cmd_settings: usize,
     pub cmd_exit: usize,
 }
@@ -76,6 +79,7 @@ enum HitKind {
     Toggle,
     Method(InputMethod),
     Update,
+    BypassApp,
     Row(&'static str),
     FooterSettings,
     FooterExit,
@@ -141,6 +145,16 @@ fn build_layout(m: &QuickMenuModel) -> (Vec<HitItem>, Vec<f32>, f32) {
             kind: HitKind::Update,
         });
         y += 38.0;
+    }
+
+    if !m.active_app.is_empty() {
+        items.push(HitItem {
+            rect: Rect::new(PAD, y, inner_w, 27.0),
+            cmd: m.cmd_toggle_bypass_app,
+            close_after: false,
+            kind: HitKind::BypassApp,
+        });
+        y += 31.0;
     }
 
     if !m.is_admin {
@@ -265,7 +279,7 @@ pub fn show(model: QuickMenuModel) {
         if hwnd.is_null() {
             return;
         }
-        system::dress_window(hwnd, dark);
+        system::dress_popup(hwnd, dark);
 
         POPUP.with(|cell| {
             *cell.borrow_mut() = Some(PopupState {
@@ -295,6 +309,7 @@ unsafe fn trigger_item(hwnd: Handle, idx: usize) {
         match item.kind {
             HitKind::Toggle => st.model.enabled = !st.model.enabled,
             HitKind::Method(m) => st.model.method = m,
+            HitKind::BypassApp => st.model.active_app_bypassed = !st.model.active_app_bypassed,
             _ => {}
         }
         Some((st.model.tray_hwnd, item.cmd, item.close_after))
@@ -322,7 +337,7 @@ unsafe fn popup_proc_inner(hwnd: Handle, msg: u32, w: usize, l: isize) -> isize 
                     .as_ref()
                     .is_some_and(|s| system::is_dark(s.model.appearance))
             });
-            system::dress_window(hwnd, dark);
+            system::dress_popup(hwnd, dark);
             let _ = InvalidateRect(hwnd, ptr::null(), 0);
             0
         }
@@ -538,22 +553,54 @@ fn paint_popup(dc: Handle, dirty: &RECT, st: &PopupState) {
                     text_card,
                     Align::Left,
                 );
-                let sub = if st.model.is_admin {
-                    format!("{} · Admin", st.model.hotkey_label)
+                // Vẽ phím tắt dạng huy hiệu phím bấm (Keycap pills) tinh tế ngay dưới tiêu đề.
+                let mut kx = item.rect.x + 46.0;
+                let ky = item.rect.y + 25.0;
+                let cap_bg = if dark {
+                    Shade {
+                        color: Rgb::WHITE,
+                        alpha: 0.10,
+                    }
                 } else {
-                    st.model.hotkey_label.clone()
+                    Shade {
+                        color: Rgb::BLACK,
+                        alpha: 0.055,
+                    }
                 };
-                c.text(
-                    Rect::new(item.rect.x + 46.0, item.rect.y + 24.0, 140.0, 15.0),
-                    &sub,
-                    Font::Small,
-                    if st.model.is_admin {
-                        admin_green
-                    } else {
-                        text_card_muted
-                    },
-                    Align::Left,
-                );
+                for part in st
+                    .model
+                    .hotkey_label
+                    .split('+')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    let kw = (part.len() as f32 * 5.6 + 10.0).clamp(20.0, 56.0);
+                    let kr = Rect::new(kx, ky, kw, 14.0);
+                    c.round(
+                        Rect {
+                            y: kr.y + 0.8,
+                            ..kr
+                        },
+                        4.0,
+                        Shade {
+                            color: Rgb::BLACK,
+                            alpha: if dark { 0.25 } else { 0.10 },
+                        },
+                    );
+                    c.round(kr, 4.0, cap_bg);
+                    c.outline(kr, 4.0, 0.8, p.line);
+                    c.text(kr, part, Font::Small, text_card_muted, Align::Center);
+                    kx += kw + 4.0;
+                }
+                if st.model.is_admin {
+                    c.text(
+                        Rect::new(kx + 2.0, ky, 46.0, 14.0),
+                        "Admin",
+                        Font::Small,
+                        admin_green,
+                        Align::Left,
+                    );
+                }
                 let sw = Rect::new(item.rect.right() - 48.0, item.rect.y + 12.0, 38.0, 22.0);
                 c.round(
                     sw,
@@ -643,6 +690,42 @@ fn paint_popup(dc: Handle, dirty: &RECT, st: &PopupState) {
                     )
                 };
                 c.text(item.rect, &txt, Font::Strong, Rgb::WHITE, Align::Center);
+            }
+            HitKind::BypassApp => {
+                if hovered {
+                    c.round(item.rect, 7.0, p.hover);
+                }
+                let dot_color = if st.model.active_app_bypassed {
+                    Rgb(0xFF_9F0A)
+                } else {
+                    admin_green
+                };
+                c.round(
+                    Rect::new(item.rect.x + 10.0, item.rect.y + 10.0, 7.0, 7.0),
+                    3.5,
+                    solid(dot_color),
+                );
+                let lbl = if st.model.active_app_bypassed {
+                    format!("{} {}", tr("Đang bỏ qua", "Skipping"), st.model.active_app)
+                } else {
+                    format!("{} {}", tr("Bỏ qua", "Skip"), st.model.active_app)
+                };
+                c.text(
+                    Rect::new(
+                        item.rect.x + 23.0,
+                        item.rect.y,
+                        item.rect.w - 28.0,
+                        item.rect.h,
+                    ),
+                    &lbl,
+                    Font::Body,
+                    if st.model.active_app_bypassed {
+                        text_main
+                    } else {
+                        text_muted
+                    },
+                    Align::Left,
+                );
             }
             HitKind::Row(label) => {
                 if hovered {

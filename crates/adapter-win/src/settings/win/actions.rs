@@ -185,8 +185,27 @@ pub fn delete_focused() -> bool {
 }
 
 fn select(index: usize) {
-    let changed = with(|st| st.view.selected_macro.replace(index) != Some(index));
-    if changed == Some(true) {
+    let was_same = with(|st| st.view.selected_macro.replace(index) == Some(index));
+    if was_same == Some(true) {
+        // Bấm lần hai vào hàng gõ tắt đang chọn -> nạp ngược vào ô nhập để sửa trực tiếp.
+        if let Some((k, v)) = with(|st| {
+            st.view
+                .cfg
+                .macros
+                .iter()
+                .nth(index)
+                .map(|(k, v)| (k.clone(), v.clone()))
+        })
+        .flatten()
+        {
+            state::set_field(Field::MacroKey, &k);
+            state::set_field(Field::MacroValue, &v);
+            toast(tr(
+                "Đã nạp vào ô nhập để sửa — đổi xong bấm Thêm",
+                "Loaded for editing — click Add to save",
+            ));
+        }
+    } else {
         state::relayout();
     }
 }
@@ -374,11 +393,11 @@ fn add_macro() {
             "Nhập đủ từ tắt và nội dung",
             "Enter both the shortcut and its text",
         ));
-    } else if key.contains(char::is_whitespace) {
-        // Phím cách là lúc bung chữ, nên từ tắt có dấu cách không bao giờ chạy.
+    } else if !envi_runtime::is_valid_macro_key(&key) {
+        // Lõi IME kích hoạt gõ tắt theo phím ASCII không dấu (1–32 ký tự chữ/số).
         toast(tr(
-            "Từ tắt không được có dấu cách",
-            "A shortcut cannot contain spaces",
+            "Từ tắt chỉ gồm chữ cái/số không dấu (tối đa 32 ký tự)",
+            "Shortcut must be ASCII letters or digits only (max 32 chars)",
         ));
     } else {
         change(|cfg| {

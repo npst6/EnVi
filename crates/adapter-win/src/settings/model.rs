@@ -37,7 +37,7 @@ impl Page {
     pub const fn title(self) -> Text {
         match self {
             Self::Typing => text("Gõ phím", "Typing"),
-            Self::Macros => text("Gõ tắt", "Macros"),
+            Self::Macros => text("Gõ tắt", "Shortcuts"),
             Self::Apps => text("Ứng dụng", "Apps"),
             Self::System => text("Hệ thống", "System"),
             Self::About => text("Thông tin", "About"),

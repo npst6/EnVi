@@ -433,6 +433,13 @@ pub fn parse_macro_import_bytes(raw: &[u8]) -> BTreeMap<String, String> {
     parse_macro_import_str(&decoded)
 }
 
+/// Kiểm tra khóa gõ tắt hợp lệ để kích hoạt được bởi lõi IME (1–32 ký tự chữ/số ASCII không dấu).
+#[must_use]
+pub fn is_valid_macro_key(key: &str) -> bool {
+    let k = key.trim();
+    !k.is_empty() && k.len() <= 32 && k.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
 /// Phân tích chuỗi gõ tắt nhiều dòng (`:` hoặc `=`), tách tại dấu phân cách xuất hiện SỚM NHẤT
 /// (tránh cắt nhầm `:` trong URL/giờ như `web = https://envi.vn`), loại khóa chứa khoảng trắng
 /// và bỏ qua dòng chú thích `#` hoặc `;`.

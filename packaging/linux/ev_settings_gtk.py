@@ -452,7 +452,12 @@ class SettingsWindow:
             listing.show_all()
         def add() -> None:
             key, value = entry_key.get_text().strip(), entry_value.get_text().strip()
-            if key and value and self.apply(lambda: data.add_macros(self.store, {key: value})):
+            if not key or not value:
+                return
+            if len(key) > 32 or not key.isascii() or not key.isalnum():
+                self.message(self.t(data.TEXT["macro_bad_key"]))
+                return
+            if self.apply(lambda: data.add_macros(self.store, {key: value})):
                 entry_key.set_text("")
                 entry_value.set_text("")
                 entry_key.grab_focus()
@@ -631,7 +636,7 @@ class SettingsWindow:
         head.pack_start(Gtk.Image.new_from_pixbuf(self._app_icon(96)), False, False, 0)
         for text, style in (
             ("EnVi", "title"),
-            (f"v{data.VERSION}", "pill"),
+            (f"v{data.VERSION} · Rust < 1 MB · 182k · 0 telemetry · Ed25519", "pill"),
             (self.t(data.TEXT["privacy"]), "second"),
         ):
             line = label(text, style, wrap=False)

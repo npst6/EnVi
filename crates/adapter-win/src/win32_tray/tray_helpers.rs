@@ -66,12 +66,25 @@ fn fill_tip(tip: &mut [u16; 128], text: &str) {
     }
 }
 
-/// Draw a crisp 32x32 32-bit BGRA System Tray icon (Scarlet Red `V` or Apple Blue `E`)
-/// using pure Win32 GDI `CreateBitmap` + `CreateIconIndirect` (zero external dependencies).
+/// Vẽ biểu tượng khay 32×32 sắc nét theo màu nhấn đã chọn (0=Đỏ truyền thống, 1=Tím, 2=Lục, 3=Cam, 4=Hồng cho `V`; Xanh lam cho `E`).
 fn create_letter_tray_icon(is_v: bool) -> *mut c_void {
+    create_letter_tray_icon_colored(is_v, 0)
+}
+
+fn create_letter_tray_icon_colored(is_v: bool, accent: u8) -> *mut c_void {
     const S: usize = 32;
     let mut pixels = [0u32; S * S];
-    let (r, g, b): (u32, u32, u32) = if is_v { (235, 56, 51) } else { (32, 126, 245) };
+    let (r, g, b): (u32, u32, u32) = if is_v {
+        match accent {
+            1 => (124, 111, 255), // Tím chàm
+            2 => (48, 209, 88),   // Lục ngọc
+            3 => (255, 159, 10),  // Cam ấm
+            4 => (255, 55, 95),   // Hồng san hô
+            _ => (235, 56, 51),   // Đỏ EnVi truyền thống
+        }
+    } else {
+        (32, 126, 245)
+    };
     let fg: u32 = (0xFF << 24) | (r << 16) | (g << 8) | b;
 
     let mut set_px = |x: i32, y: i32| {

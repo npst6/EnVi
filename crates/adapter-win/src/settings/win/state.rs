@@ -19,7 +19,7 @@ use super::ffi::*;
 use super::paint::{self, Look};
 use super::system;
 use crate::settings::layout::{self, Font, Kind, Layout, Rect, WINDOW_H, WINDOW_W};
-use crate::settings::model::{Field, Page, Toggle};
+use crate::settings::model::{Choice, Field, Page, Toggle};
 use crate::settings::pages::View;
 use crate::settings::palette::palette;
 use crate::settings::text;
@@ -36,6 +36,13 @@ const WM_SETFONT: u32 = 0x0030;
 #[derive(Debug)]
 struct Slide {
     toggle: Toggle,
+    from: f32,
+    start: u32,
+}
+
+#[derive(Debug)]
+struct SegSlide {
+    choice: Choice,
     from: f32,
     start: u32,
 }
@@ -71,6 +78,7 @@ pub struct State {
     shown_at: Option<u32>,
     frame_at: u32,
     slides: Vec<Slide>,
+    seg_slides: Vec<SegSlide>,
     children: Vec<Child>,
     fonts: Rc<Fonts>,
     logo: Logo,
@@ -114,6 +122,7 @@ pub fn start(hwnd: Handle, cfg: EnViRuntimeConfig, scale: f32) {
         shown_at: None,
         frame_at: 0,
         slides: Vec::new(),
+        seg_slides: Vec::new(),
         children: Vec::new(),
         fonts: Rc::new(Fonts::new(scale)),
         logo: Logo::load(),
@@ -178,6 +187,18 @@ impl State {
                 });
             }
         }
+        for choice in [Choice::Method, Choice::Appearance] {
+            let (old, new) = (choice.get(&self.view.cfg), choice.get(&cfg));
+            if old != new && self.motion {
+                let from = self.seg_pos(choice, now).unwrap_or(old as f32);
+                self.seg_slides.retain(|s| s.choice != choice);
+                self.seg_slides.push(SegSlide {
+                    choice,
+                    from,
+                    start: now,
+                });
+            }
+        }
         self.view.cfg = cfg;
         if self
             .view
@@ -192,6 +213,13 @@ impl State {
         let slide = self.slides.iter().find(|s| s.toggle == toggle)?;
         let t = (now.wrapping_sub(slide.start) as f32 / SLIDE_MS).min(1.0);
         let to = f32::from(u8::from(toggle.get(&self.view.cfg)));
+        Some(slide.from + (to - slide.from) * (1.0 - (1.0 - t).powi(3)))
+    }
+
+    fn seg_pos(&self, choice: Choice, now: u32) -> Option<f32> {
+        let slide = self.seg_slides.iter().find(|s| s.choice == choice)?;
+        let t = (now.wrapping_sub(slide.start) as f32 / SLIDE_MS).min(1.0);
+        let to = choice.get(&self.view.cfg) as f32;
         Some(slide.from + (to - slide.from) * (1.0 - (1.0 - t).powi(3)))
     }
 
@@ -450,6 +478,10 @@ fn draw(st: &State) -> Option<()> {
         .into_iter()
         .filter_map(|t| Some((t, st.knob(t, now)?)))
         .collect();
+    let seg_slides: Vec<_> = [Choice::Method, Choice::Appearance]
+        .into_iter()
+        .filter_map(|c| Some((c, st.seg_pos(c, now)?)))
+        .collect();
     let field_focused = Field::ALL.iter().any(|f| f.id() == st.focus);
     let ring = st.active && (st.keyboard || field_focused);
     let look = Look {
@@ -462,6 +494,7 @@ fn draw(st: &State) -> Option<()> {
         shown: st.shown(now),
         toast: st.toast.as_deref(),
         knobs: &knobs,
+        seg_slides: &seg_slides,
         logo: &st.logo,
         icons: &st.icons,
         cfg: &st.view.cfg,
@@ -504,7 +537,10 @@ pub fn copy(to: Handle, x: i32, y: i32, rect: &RECT) {
 /// Bật đồng hồ nếu còn thứ đang chuyển động.
 pub fn keep_moving() {
     let busy = with(|st| {
-        let busy = st.scroll != st.target || st.shown_at.is_some() || !st.slides.is_empty();
+        let busy = st.scroll != st.target
+            || st.shown_at.is_some()
+            || !st.slides.is_empty()
+            || !st.seg_slides.is_empty();
         if busy && st.frame_at == 0 {
             st.frame_at = system::ticks().max(1);
             return Some(st.hwnd);
@@ -537,7 +573,12 @@ pub fn frame() {
         }
         st.slides
             .retain(|s| (now.wrapping_sub(s.start) as f32) < SLIDE_MS);
-        let idle = st.scroll == st.target && st.shown_at.is_none() && st.slides.is_empty();
+        st.seg_slides
+            .retain(|s| (now.wrapping_sub(s.start) as f32) < SLIDE_MS);
+        let idle = st.scroll == st.target
+            && st.shown_at.is_none()
+            && st.slides.is_empty()
+            && st.seg_slides.is_empty();
         if idle {
             st.frame_at = 0;
         }
@@ -640,6 +681,17 @@ pub fn read_field(field: Field) -> String {
         let mut buffer = vec![0u16; len as usize];
         let _ = GetWindowTextW(hwnd, buffer.as_mut_ptr(), len);
         narrow(&buffer).trim().to_owned()
+    }
+}
+
+/// Ghi sẵn văn bản vào một ô nhập (dùng khi bấm đúp hàng gõ tắt để sửa nhanh).
+pub fn set_field(field: Field, text: &str) {
+    if let Some(hwnd) = child(field.id()) {
+        let w = wide(text);
+        // SAFETY: `hwnd` là Edit control của cửa sổ này; `w` kết thúc bằng 0.
+        unsafe {
+            let _ = SetWindowTextW(hwnd, w.as_ptr());
+        }
     }
 }
 

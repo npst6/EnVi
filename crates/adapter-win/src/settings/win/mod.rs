@@ -19,6 +19,7 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+pub use actions::reload;
 pub use ffi::trim_working_set;
 use ffi::*;
 use state::with;
