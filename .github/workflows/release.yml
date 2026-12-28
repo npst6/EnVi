@@ -14,7 +14,7 @@ permissions:
 jobs:
   build-macos:
     name: macOS EnVi.app & DMG
-    runs-on: macos-14
+    runs-on: macos-15
     environment: release
     timeout-minutes: 30
     # Máy Mac cục bộ qua release.py đã dựng, tải lên và ký DMG; không để nghẽn runner macOS miễn phí làm đỏ giả Release.

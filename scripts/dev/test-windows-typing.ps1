@@ -106,7 +106,7 @@ function Type-Keys([string]$Keys, [int]$Gap = 30) {
         if ($c -eq '<') { Tap 0x08 } elseif ($c -eq ' ') { Tap 0x20 } else { Tap ([int][char]::ToUpperInvariant($c)) }
         Start-Sleep -Milliseconds $Gap
     }
-    Start-Sleep -Milliseconds 250
+    Start-Sleep -Milliseconds $(if ($Gap -eq 0) { 600 } else { 250 })
 }
 function Read-Target { [regex]::Match([Win]::Title($script:Target), 'THU\[(.*)\]').Groups[1].Value }
 function Typed([string]$Keys, [int]$Gap = 30) {

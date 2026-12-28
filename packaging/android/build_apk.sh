@@ -43,7 +43,15 @@ echo "==> Linking libadapter_mobile.so (JNI + Rust staticlib)..."
     -llog -lm \
     -o "$JNI_OUT/libadapter_mobile.so"
 
-# 4. Đóng gói APK bằng Gradle (ưu tiên ký release khi có secret keystore, không thì xuất debug ký sẵn để sideload).
+# 4. Đóng gói APK bằng Gradle (ưu tiên JDK 17/21 có sẵn trên ubuntu-latest vì Gradle 8.11 chưa hỗ trợ JDK 25).
+if [ -n "${JAVA_HOME_17_X64:-}" ] && [ -d "$JAVA_HOME_17_X64" ]; then
+    export JAVA_HOME="$JAVA_HOME_17_X64"
+    export PATH="$JAVA_HOME/bin:$PATH"
+elif [ -n "${JAVA_HOME_21_X64:-}" ] && [ -d "$JAVA_HOME_21_X64" ]; then
+    export JAVA_HOME="$JAVA_HOME_21_X64"
+    export PATH="$JAVA_HOME/bin:$PATH"
+fi
+
 KEYSTORE_TMP=""
 cleanup() {
     rm -rf "$ANDROID_DIR/jniLibs" "$ANDROID_DIR/build" "$ANDROID_DIR/.gradle"
