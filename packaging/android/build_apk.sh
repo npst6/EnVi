@@ -43,13 +43,27 @@ echo "==> Linking libadapter_mobile.so (JNI + Rust staticlib)..."
     -llog -lm \
     -o "$JNI_OUT/libadapter_mobile.so"
 
-# 4. Đóng gói APK bằng Gradle (dọn thư mục tạm sau khi xuất).
-trap 'rm -rf "$ANDROID_DIR/jniLibs" "$ANDROID_DIR/build" "$ANDROID_DIR/.gradle"' EXIT
-echo "==> Assembling APK via Gradle..."
-(cd "$ANDROID_DIR" && gradle --no-daemon assembleDebug)
+# 4. Đóng gói APK bằng Gradle (ưu tiên ký release khi có secret keystore, không thì xuất debug ký sẵn để sideload).
+KEYSTORE_TMP=""
+cleanup() {
+    rm -rf "$ANDROID_DIR/jniLibs" "$ANDROID_DIR/build" "$ANDROID_DIR/.gradle"
+    [ -n "$KEYSTORE_TMP" ] && rm -f "$KEYSTORE_TMP" || true
+}
+trap cleanup EXIT
 
-APK_SRC="$ANDROID_DIR/build/outputs/apk/debug/android-debug.apk"
-if [ ! -f "$APK_SRC" ]; then
+if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ]; then
+    echo "==> Assembling signed release APK via Gradle..."
+    KEYSTORE_TMP="$(mktemp)"
+    printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_TMP"
+    (cd "$ANDROID_DIR" && gradle --no-daemon assembleRelease \
+        "-Pandroid.injected.signing.store.file=$KEYSTORE_TMP" \
+        "-Pandroid.injected.signing.store.password=$ANDROID_KEYSTORE_PASSWORD" \
+        "-Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS" \
+        "-Pandroid.injected.signing.key.password=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}")
+    APK_SRC="$(find "$ANDROID_DIR/build/outputs/apk/release" -name '*.apk' | head -n 1)"
+else
+    echo "==> Assembling debug APK via Gradle (no keystore secret configured)..."
+    (cd "$ANDROID_DIR" && gradle --no-daemon assembleDebug)
     APK_SRC="$(find "$ANDROID_DIR/build/outputs/apk/debug" -name '*.apk' | head -n 1)"
 fi
 cp "$APK_SRC" "$DIST_DIR/EnVi-android-arm64.apk"
