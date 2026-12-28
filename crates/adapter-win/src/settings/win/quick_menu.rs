@@ -11,11 +11,11 @@ use std::ptr;
 use envi_runtime::Appearance;
 use ime_protocol::InputMethod;
 
-use super::canvas::{solid, Buffer, Canvas, Fonts, Logo};
+use super::canvas::Logo;
 use super::ffi::*;
+use super::quick_menu_paint::paint_popup;
 use super::system;
-use crate::settings::layout::{Align, Font, Rect};
-use crate::settings::palette::{palette, Rgb, Shade};
+use crate::settings::layout::Rect;
 use crate::settings::tr;
 
 const CLASS: &str = "EnViQuickPopupClass";
@@ -40,8 +40,8 @@ const WS_EX_TOPMOST: u32 = 0x0000_0008;
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 const SPI_GETWORKAREA: u32 = 0x0030;
 
-const POPUP_W: f32 = 272.0;
-const PAD: f32 = 12.0;
+pub(super) const POPUP_W: f32 = 272.0;
+pub(super) const PAD: f32 = 12.0;
 
 #[derive(Clone)]
 pub struct QuickMenuModel {
@@ -68,15 +68,15 @@ pub struct QuickMenuModel {
 }
 
 #[derive(Clone, Copy)]
-struct HitItem {
-    rect: Rect,
+pub(super) struct HitItem {
+    pub(super) rect: Rect,
     cmd: usize,
     close_after: bool,
-    kind: HitKind,
+    pub(super) kind: HitKind,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum HitKind {
+pub(super) enum HitKind {
     Toggle,
     Method(InputMethod),
     Update,
@@ -86,17 +86,17 @@ enum HitKind {
     FooterExit,
 }
 
-struct PopupState {
+pub(super) struct PopupState {
     hwnd: Handle,
-    model: QuickMenuModel,
-    items: Vec<HitItem>,
-    dividers: Vec<f32>,
-    height: f32,
-    hover: Option<usize>,
-    focused: Option<usize>,
+    pub(super) model: QuickMenuModel,
+    pub(super) items: Vec<HitItem>,
+    pub(super) dividers: Vec<f32>,
+    pub(super) height: f32,
+    pub(super) hover: Option<usize>,
+    pub(super) focused: Option<usize>,
     tracking_leave: bool,
-    scale: f32,
-    logo: Logo,
+    pub(super) scale: f32,
+    pub(super) logo: Logo,
 }
 
 thread_local! {
@@ -492,306 +492,6 @@ unsafe fn popup_proc_inner(hwnd: Handle, msg: u32, w: usize, l: isize) -> isize 
         }
         _ => DefWindowProcW(hwnd, msg, w, l),
     }
-}
-
-fn paint_popup(dc: Handle, dirty: &RECT, st: &PopupState) {
-    let px_w = (POPUP_W * st.scale).round() as i32;
-    let px_h = (st.height * st.scale).round() as i32;
-    let Some(buf) = Buffer::new(px_w, px_h) else {
-        return;
-    };
-    let fonts = Fonts::new(st.scale);
-    let c = Canvas {
-        buffer: &buf,
-        fonts: &fonts,
-        scale: st.scale,
-        scrolled: 0,
-    };
-    let dark = system::is_dark(st.model.appearance);
-    let p = palette(dark);
-    let text_main = p.text.over(p.window);
-    let text_muted = p.muted.over(p.window);
-    let text_card = p.text.over(p.card);
-    let text_card_muted = p.muted.over(p.card);
-    let seg_active = if dark { Rgb(0x48_484A) } else { Rgb::WHITE };
-    let admin_green = if dark { Rgb(0x30_D158) } else { Rgb(0x24_8A3D) };
-    let inner_w = POPUP_W - PAD * 2.0;
-
-    let full = Rect::new(0.0, 0.0, POPUP_W, st.height);
-    c.round(full, 10.0, solid(p.window));
-    c.outline(full, 10.0, 1.0, p.line);
-
-    let seg_track = Rect::new(PAD, PAD + 54.0, inner_w, 32.0);
-    c.round(seg_track, 8.0, p.button);
-
-    for &div_y in &st.dividers {
-        c.round(Rect::new(PAD, div_y, inner_w, 1.0), 0.5, p.line);
-    }
-
-    for (idx, item) in st.items.iter().enumerate() {
-        let hovered = st.hover == Some(idx);
-        let focused = st.focused == Some(idx);
-        match item.kind {
-            HitKind::Toggle => {
-                c.round(item.rect, 10.0, solid(p.card));
-                c.outline(item.rect, 10.0, 1.0, p.line);
-                if hovered {
-                    c.round(item.rect, 10.0, p.hover);
-                }
-                c.logo(
-                    Rect::new(item.rect.x + 10.0, item.rect.y + 9.0, 28.0, 28.0),
-                    &st.logo,
-                );
-                let status = if st.model.enabled {
-                    tr("Tiếng Việt", "Vietnamese")
-                } else {
-                    tr("Tiếng Anh", "English")
-                };
-                c.text(
-                    Rect::new(item.rect.x + 46.0, item.rect.y + 7.0, 100.0, 18.0),
-                    status,
-                    Font::Strong,
-                    text_card,
-                    Align::Left,
-                );
-                if !st.model.charset_badge.is_empty() {
-                    let badge = Rect::new(item.rect.x + 126.0, item.rect.y + 8.0, 46.0, 15.0);
-                    let a = if dark { 0.24 } else { 0.16 };
-                    c.round(
-                        badge,
-                        7.5,
-                        Shade {
-                            color: Rgb(0xFF_9F0A),
-                            alpha: a,
-                        },
-                    );
-                    c.text(
-                        badge,
-                        st.model.charset_badge,
-                        Font::Small,
-                        Rgb(0xE6_7700),
-                        Align::Center,
-                    );
-                }
-                let mut kx = item.rect.x + 46.0;
-                let ky = item.rect.y + 25.0;
-                let cap_bg = Shade {
-                    color: if dark { Rgb::WHITE } else { Rgb::BLACK },
-                    alpha: if dark { 0.10 } else { 0.055 },
-                };
-                let cap_sh = Shade {
-                    color: Rgb::BLACK,
-                    alpha: if dark { 0.25 } else { 0.10 },
-                };
-                for part in st
-                    .model
-                    .hotkey_label
-                    .split('+')
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                {
-                    let kw = (part.len() as f32 * 5.6 + 10.0).clamp(20.0, 56.0);
-                    let kr = Rect::new(kx, ky, kw, 14.0);
-                    c.round(
-                        Rect {
-                            y: kr.y + 0.8,
-                            ..kr
-                        },
-                        4.0,
-                        cap_sh,
-                    );
-                    c.round(kr, 4.0, cap_bg);
-                    c.outline(kr, 4.0, 0.8, p.line);
-                    c.text(kr, part, Font::Small, text_card_muted, Align::Center);
-                    kx += kw + 4.0;
-                }
-                if st.model.is_admin {
-                    c.text(
-                        Rect::new(kx + 2.0, ky, 46.0, 14.0),
-                        "Admin",
-                        Font::Small,
-                        admin_green,
-                        Align::Left,
-                    );
-                }
-                let sw = Rect::new(item.rect.right() - 48.0, item.rect.y + 12.0, 38.0, 22.0);
-                c.round(
-                    sw,
-                    11.0,
-                    if st.model.enabled {
-                        solid(p.accent)
-                    } else {
-                        p.switch_off
-                    },
-                );
-                let knob = Rect::new(
-                    if st.model.enabled {
-                        sw.x + 18.0
-                    } else {
-                        sw.x + 2.0
-                    },
-                    sw.y + 2.0,
-                    18.0,
-                    18.0,
-                );
-                c.round(
-                    Rect {
-                        y: knob.y + 0.9,
-                        ..knob
-                    },
-                    9.0,
-                    Shade {
-                        color: Rgb::BLACK,
-                        alpha: if dark { 0.30 } else { 0.16 },
-                    },
-                );
-                c.round(knob, 9.0, solid(Rgb::WHITE));
-            }
-            HitKind::Method(m) => {
-                let active = st.model.method == m;
-                if active {
-                    c.round(
-                        Rect {
-                            y: item.rect.y + 0.8,
-                            ..item.rect
-                        },
-                        6.0,
-                        Shade {
-                            color: Rgb::BLACK,
-                            alpha: if dark { 0.24 } else { 0.12 },
-                        },
-                    );
-                    c.round(item.rect, 6.0, solid(seg_active));
-                    c.outline(item.rect, 6.0, 1.0, p.line);
-                } else if hovered {
-                    c.round(item.rect, 6.0, p.hover);
-                }
-                let lbl = match m {
-                    InputMethod::Vni => "VNI",
-                    InputMethod::Viqr => "VIQR",
-                    _ => "Telex",
-                };
-                c.text(
-                    item.rect,
-                    lbl,
-                    if active { Font::Strong } else { Font::Body },
-                    if active { text_main } else { text_muted },
-                    Align::Center,
-                );
-            }
-            HitKind::Update => {
-                let bg = if hovered {
-                    Shade {
-                        color: p.accent,
-                        alpha: 0.88,
-                    }
-                } else {
-                    solid(p.accent)
-                };
-                c.round(item.rect, 8.0, bg);
-                let txt = if st.model.update_busy {
-                    format!(
-                        "{} {}…",
-                        tr("Đang cập nhật", "Updating"),
-                        st.model.update_tag
-                    )
-                } else {
-                    format!(
-                        "⬆ {} {}",
-                        tr("Cập nhật lên", "Update to"),
-                        st.model.update_tag
-                    )
-                };
-                c.text(item.rect, &txt, Font::Strong, Rgb::WHITE, Align::Center);
-            }
-            HitKind::BypassApp => {
-                if hovered {
-                    c.round(item.rect, 7.0, p.hover);
-                }
-                let dot_color = if st.model.active_app_bypassed {
-                    Rgb(0xFF_9F0A)
-                } else {
-                    admin_green
-                };
-                c.round(
-                    Rect::new(item.rect.x + 10.0, item.rect.y + 10.0, 7.0, 7.0),
-                    3.5,
-                    solid(dot_color),
-                );
-                let lbl = if st.model.active_app_bypassed {
-                    format!("{} {}", tr("Đang bỏ qua", "Skipping"), st.model.active_app)
-                } else {
-                    format!("{} {}", tr("Bỏ qua", "Skip"), st.model.active_app)
-                };
-                c.text(
-                    Rect::new(
-                        item.rect.x + 23.0,
-                        item.rect.y,
-                        item.rect.w - 28.0,
-                        item.rect.h,
-                    ),
-                    &lbl,
-                    Font::Body,
-                    if st.model.active_app_bypassed {
-                        text_main
-                    } else {
-                        text_muted
-                    },
-                    Align::Left,
-                );
-            }
-            HitKind::Row(label) => {
-                if hovered {
-                    c.round(item.rect, 7.0, p.hover);
-                }
-                c.text(
-                    Rect::new(
-                        item.rect.x + 10.0,
-                        item.rect.y,
-                        item.rect.w - 16.0,
-                        item.rect.h,
-                    ),
-                    label,
-                    Font::Body,
-                    text_main,
-                    Align::Left,
-                );
-            }
-            HitKind::FooterSettings => {
-                c.round(item.rect, 8.0, solid(p.card));
-                c.outline(item.rect, 8.0, 1.0, p.line);
-                if hovered {
-                    c.round(item.rect, 8.0, p.hover);
-                }
-                c.text(
-                    item.rect,
-                    tr("Cài đặt EnVi…", "EnVi Settings…"),
-                    Font::Strong,
-                    text_card,
-                    Align::Center,
-                );
-            }
-            HitKind::FooterExit => {
-                c.round(item.rect, 8.0, p.button);
-                if hovered {
-                    c.round(item.rect, 8.0, p.hover);
-                }
-                c.text(
-                    item.rect,
-                    tr("Thoát", "Quit"),
-                    Font::Body,
-                    text_muted,
-                    Align::Center,
-                );
-            }
-        }
-        if focused {
-            c.outline(item.rect, 8.0, 1.5, solid(p.accent));
-        }
-    }
-
-    c.finish();
-    buf.copy(dc, 0, 0, dirty);
 }
 
 #[cfg(test)]

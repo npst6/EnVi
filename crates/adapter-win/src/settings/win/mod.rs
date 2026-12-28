@@ -11,6 +11,7 @@ mod ffi;
 pub mod hud;
 mod paint;
 pub mod quick_menu;
+mod quick_menu_paint;
 mod state;
 mod system;
 

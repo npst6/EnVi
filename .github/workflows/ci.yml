@@ -257,7 +257,7 @@ jobs:
           run_one t6 macos/EnViMenuBarApp/Sources/KeyDeliveryWatch.swift macos/EnViMenuBarApp/Tests/KeyDeliveryWatchTests.swift & PIDS+=($!)
           mkdir -p dist/macos-settings-shots
           run_one_shots() { local bin="$SWIFT_TEST_DIR/$1"; shift; swiftc -parse-as-library "$@" -o "$bin" && "$bin" dist/macos-settings-shots; }
-          run_one_shots t7 macos/EnViMenuBarApp/Sources/PreferencesWindow.swift macos/EnViMenuBarApp/Sources/SettingsComponents.swift macos/EnViMenuBarApp/Sources/SettingsPages.swift macos/EnViMenuBarApp/Tests/SettingsLayoutTests.swift & PIDS+=($!)
+          run_one_shots t7 macos/EnViMenuBarApp/Sources/PreferencesWindow.swift macos/EnViMenuBarApp/Sources/SettingsComponents.swift macos/EnViMenuBarApp/Sources/SettingsPages.swift macos/EnViMenuBarApp/Sources/SettingsPagesTyping.swift macos/EnViMenuBarApp/Tests/SettingsLayoutTests.swift & PIDS+=($!)
           run_one t8 macos/EnViMenuBarApp/Sources/SecretBox.swift macos/EnViMenuBarApp/Sources/EnViConfig.swift macos/EnViMenuBarApp/Tests/EnViConfigTests.swift & PIDS+=($!)
           for p in "${PIDS[@]}"; do wait "$p"; done
       - name: Upload macOS Settings screenshots artifact
