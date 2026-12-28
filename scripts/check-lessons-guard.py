@@ -46,7 +46,7 @@ def main() -> int:
         ("macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift", "config.appInputStates[bundleId] ?? true", "macOS unknown app never inherits English"),
         ("crates/adapter-win/src/win32_tray/hook.rs", "envi_runtime::vietnamese_for_app", "Windows unknown app never inherits English"),
         ("docs/index.html", "envi_wasm.wasm?v=", "Website WASM cache-busting query string"),
-        (".github/workflows/release.yml", "macos-15", "Supported GitHub macOS arm64 runner"),
+        (".github/workflows/release.yml", "macos-14", "Supported GitHub macOS arm64 runner"),
         ("crates/adapter-win/src/win32_tray/updater.rs", "WinHttpQueryHeaders", "Windows updater checks HTTP 200 status"),
         ("macos/EnViMenuBarApp/Sources/SuggestionField.swift", "CGDisplayBounds", "macOS launcher uses Quartz display bounds"),
         (".markdownlint.json", '"MD060": false', "Markdownlint config suppresses compact table spam"),

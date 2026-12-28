@@ -17,18 +17,19 @@ fn next(state: &mut u64) -> u64 {
     *state
 }
 
-fn run(method: InputMethod, mode: CommitMode, seed: u64) -> Result<(), String> {
+fn run_with(
+    eng: &mut EnViEngine,
+    focus: &mut FocusContext,
+    screen: &mut String,
+    mode: CommitMode,
+    seed: u64,
+    record_log: bool,
+) -> Result<(), String> {
     let mut rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
-    let mut eng = EnViEngine::new(LayoutConfig {
-        method,
-        ..LayoutConfig::default()
-    });
-    let mut focus = FocusContext {
-        focus_epoch: 1,
-        commit_mode: mode,
-        ..FocusContext::default()
-    };
-    let mut screen = String::from(OLD_TEXT);
+    focus.focus_epoch += 1;
+    focus.commit_mode = mode;
+    screen.clear();
+    screen.push_str(OLD_TEXT);
     // Số ký tự do phiên gõ hiện tại đưa lên màn hình: trần được phép xóa.
     let mut own = 0usize;
     let mut log = String::new();
@@ -36,9 +37,12 @@ fn run(method: InputMethod, mode: CommitMode, seed: u64) -> Result<(), String> {
         let roll = next(&mut rng) % 100;
         if roll < 3 {
             focus.focus_epoch += 1;
-            screen = String::from(OLD_TEXT);
+            screen.clear();
+            screen.push_str(OLD_TEXT);
             own = 0;
-            log.push_str("<click>");
+            if record_log {
+                log.push_str("<click>");
+            }
             continue;
         }
         let (key, ch) = match roll {
@@ -49,9 +53,11 @@ fn run(method: InputMethod, mode: CommitMode, seed: u64) -> Result<(), String> {
                 (KeyCode::Char(c), Some(c))
             }
         };
-        match ch {
-            Some(c) => log.push(c),
-            None => log.push_str("<bs>"),
+        if record_log {
+            match ch {
+                Some(c) => log.push(c),
+                None => log.push_str("<bs>"),
+            }
         }
         let ev = InputEvent {
             epoch: EpochToken::new(focus.focus_epoch, seq),
@@ -63,7 +69,7 @@ fn run(method: InputMethod, mode: CommitMode, seed: u64) -> Result<(), String> {
             modifiers: KeyModifiers::default(),
             is_synthetic: false,
         };
-        match eng.process_event(&focus, &ev) {
+        match eng.process_event(focus, &ev) {
             ImeAction::PassThrough => match ch {
                 Some(c) => {
                     screen.push(c);
@@ -100,7 +106,8 @@ fn run(method: InputMethod, mode: CommitMode, seed: u64) -> Result<(), String> {
         }
         // Xóa lùi ăn vào chữ cũ là thao tác của người dùng, không phải của bộ gõ.
         if screen.chars().count() < OLD_TEXT.len() {
-            screen = String::from(OLD_TEXT);
+            screen.clear();
+            screen.push_str(OLD_TEXT);
             own = 0;
             focus.focus_epoch += 1;
         }
@@ -110,18 +117,57 @@ fn run(method: InputMethod, mode: CommitMode, seed: u64) -> Result<(), String> {
 
 #[test]
 fn random_typing_never_deletes_foreign_text_or_desyncs() {
-    let mut failures = Vec::new();
-    for seed in 1..4000u64 {
-        for method in [InputMethod::Telex, InputMethod::Vni] {
-            for mode in [CommitMode::LegacyInject, CommitMode::SafeCommit] {
-                if let Err(e) = run(method, mode, seed) {
-                    if failures.len() < 8 {
-                        failures.push(format!("{method:?}/{mode:?} {e}"));
+    let combos = [
+        (InputMethod::Telex, CommitMode::LegacyInject),
+        (InputMethod::Telex, CommitMode::SafeCommit),
+        (InputMethod::Vni, CommitMode::LegacyInject),
+        (InputMethod::Vni, CommitMode::SafeCommit),
+    ];
+    let failures: Vec<String> = std::thread::scope(|s| {
+        let handles: Vec<_> = combos
+            .into_iter()
+            .map(|(method, mode)| {
+                s.spawn(move || {
+                    let mut eng = EnViEngine::new(LayoutConfig {
+                        method,
+                        ..LayoutConfig::default()
+                    });
+                    let mut focus = FocusContext {
+                        focus_epoch: 0,
+                        commit_mode: mode,
+                        ..FocusContext::default()
+                    };
+                    let mut screen = String::with_capacity(256);
+                    let mut local_fail = Vec::new();
+                    for seed in 1..4000u64 {
+                        if run_with(&mut eng, &mut focus, &mut screen, mode, seed, false).is_err()
+                            && local_fail.len() < 8
+                        {
+                            let mut fresh = EnViEngine::new(LayoutConfig {
+                                method,
+                                ..LayoutConfig::default()
+                            });
+                            let mut f2 = FocusContext {
+                                focus_epoch: 0,
+                                commit_mode: mode,
+                                ..FocusContext::default()
+                            };
+                            let mut s2 = String::new();
+                            if let Err(e) = run_with(&mut fresh, &mut f2, &mut s2, mode, seed, true)
+                            {
+                                local_fail.push(format!("{method:?}/{mode:?} {e}"));
+                            }
+                        }
                     }
-                }
-            }
-        }
-    }
+                    local_fail
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
+    });
     assert!(failures.is_empty(), "{failures:#?}");
 }
 

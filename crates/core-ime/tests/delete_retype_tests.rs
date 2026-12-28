@@ -101,7 +101,7 @@ impl Typist {
     fn press(&mut self, ch: char) {
         self.seq += 1;
         let ev = InputEvent {
-            epoch: EpochToken::new(1, self.seq),
+            epoch: EpochToken::new(self.focus.focus_epoch, self.seq),
             timestamp_ms: self.seq * 150,
             rtt_ms: 2,
             scan_code: 0,
@@ -128,6 +128,11 @@ impl Typist {
             }
             _ => {}
         }
+    }
+
+    fn reset(&mut self) {
+        self.focus.focus_epoch += 1;
+        self.screen.clear();
     }
 
     fn type_all(&mut self, keys: &str) {
@@ -180,23 +185,44 @@ fn syllables() -> &'static [String] {
 }
 
 fn build_syllables() -> Vec<String> {
-    let mut all = Vec::new();
-    for onset in ONSETS {
-        for nucleus in NUCLEI {
-            for coda in CODAS {
-                for tone in TONES {
-                    let base: Vec<char> = format!("{onset}{nucleus}{coda}").chars().collect();
-                    let word = typed(&format!("{}{tone} ", keys(&base)));
-                    let word = word.trim_end();
-                    let bare: String = word.chars().map(|c| plain(c).0).collect();
-                    if bare == base.iter().collect::<String>() && is_valid_vietnamese_syllable(word)
-                    {
-                        all.push(word.to_owned());
+    let chunk_size = ONSETS.len().div_ceil(4);
+    let mut all: Vec<String> = std::thread::scope(|s| {
+        let handles: Vec<_> = ONSETS
+            .chunks(chunk_size)
+            .map(|chunk| {
+                s.spawn(move || {
+                    let mut typist = Typist::new();
+                    let mut local = Vec::new();
+                    for onset in chunk {
+                        for nucleus in NUCLEI {
+                            for coda in CODAS {
+                                let base_str = format!("{onset}{nucleus}{coda}");
+                                let base: Vec<char> = base_str.chars().collect();
+                                let base_keys = keys(&base);
+                                for tone in TONES {
+                                    typist.reset();
+                                    typist.type_all(&base_keys);
+                                    typist.type_all(tone);
+                                    typist.press(' ');
+                                    let word = typist.text();
+                                    let word = word.trim_end();
+                                    let bare: String = word.chars().map(|c| plain(c).0).collect();
+                                    if bare == base_str && is_valid_vietnamese_syllable(word) {
+                                        local.push(word.to_owned());
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
-            }
-        }
-    }
+                    local
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
+    });
     all.sort();
     all.dedup();
     all
