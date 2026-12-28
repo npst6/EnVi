@@ -35,8 +35,23 @@ class EnViInputMethodService : InputMethodService() {
     private var shifted: Boolean = false
     private var symbolMode: Boolean = false
     private var vietnameseEnabled: Boolean = true
+    private var isSecureField: Boolean = false
+    private var isRemoteApp: Boolean = false
     private var inputMethod: Int = 0 // 0=Telex, 1=VNI, 2=VIQR
     private val letterButtons = mutableListOf<Button>()
+
+    private fun syncFieldBypass() {
+        if (handle != 0L) {
+            EnViNativeBridge.nativeFieldChanged(handle, isSecureField || isRemoteApp || !vietnameseEnabled)
+        }
+    }
+
+    private fun toggleVietnameseMode() {
+        currentInputConnection?.finishComposingText()
+        vietnameseEnabled = !vietnameseEnabled
+        syncFieldBypass()
+        setInputView(onCreateInputView())
+    }
 
     private fun methodTag(): String = when (inputMethod) {
         1 -> "VNI"
@@ -97,6 +112,7 @@ class EnViInputMethodService : InputMethodService() {
                 orientation = LinearLayout.HORIZONTAL
             }
             for (label in row) {
+                val isModeKey = (label == "V" || label == "E")
                 val btn = Button(this).apply {
                     text = label
                     isAllCaps = false
@@ -107,20 +123,21 @@ class EnViInputMethodService : InputMethodService() {
                     }
                     setOnClickListener {
                         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        onKeyLabelClicked(text.toString())
+                        if (isModeKey) toggleVietnameseMode() else onKeyLabelClicked(text.toString())
                     }
-                    if (label == "V" || label == "E") {
+                    if (isModeKey) {
                         setOnLongClickListener {
+                            currentInputConnection?.finishComposingText()
                             inputMethod = (inputMethod + 1) % 3
                             if (handle != 0L) EnViNativeBridge.nativeFree(handle)
                             handle = EnViNativeBridge.nativeNew(platform = 0, method = inputMethod, modernTone = 1)
-                            EnViNativeBridge.nativeFieldChanged(handle, !vietnameseEnabled)
+                            syncFieldBypass()
                             setInputView(onCreateInputView())
                             true
                         }
                     }
                 }
-                if (label.length == 1 && label[0].isLetter()) {
+                if (!isModeKey && label.length == 1 && label[0].isLetter()) {
                     letterButtons.add(btn)
                 }
                 rowLayout.addView(btn)
@@ -165,7 +182,24 @@ class EnViInputMethodService : InputMethodService() {
             "todesk",
             "sunlogin",
         ).any { pkg.contains(it) }
-        EnViNativeBridge.nativeFieldChanged(handle, isPassword || isRemoteDesktopApp || !vietnameseEnabled)
+        isSecureField = isPassword
+        isRemoteApp = isRemoteDesktopApp
+        syncFieldBypass()
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (candidatesStart != -1 && (newSelStart < candidatesStart || newSelEnd > candidatesEnd)) {
+            currentInputConnection?.finishComposingText()
+            syncFieldBypass()
+        }
     }
 
     private fun onKeyLabelClicked(label: String) {
@@ -180,13 +214,6 @@ class EnViInputMethodService : InputMethodService() {
             }
             "ABC" -> {
                 symbolMode = false
-                setInputView(onCreateInputView())
-            }
-            "V", "E" -> {
-                vietnameseEnabled = !vietnameseEnabled
-                if (handle != 0L) {
-                    EnViNativeBridge.nativeFieldChanged(handle, !vietnameseEnabled)
-                }
                 setInputView(onCreateInputView())
             }
             "⌫" -> handleSoftKey(keyKind = 1, codePoint = 0)
@@ -210,15 +237,21 @@ class EnViInputMethodService : InputMethodService() {
         val act = EnViNativeBridge.nativeOnTap(handle, keyKind, codePoint, System.currentTimeMillis())
         when (act.kind) {
             1 -> {
+                ic.finishComposingText()
                 when (keyKind) {
-                    1 -> ic.deleteSurroundingText(1, 0)
+                    1 -> sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_DEL)
                     2 -> ic.commitText(" ", 1)
-                    3 -> ic.commitText("\n", 1)
+                    3 -> if (!sendDefaultEditorAction(true)) ic.commitText("\n", 1)
                     else -> if (codePoint > 0) ic.commitText(String(Character.toChars(codePoint)), 1)
                 }
             }
             2 -> act.text?.let { ic.setComposingText(it, 1) }
-            3 -> act.text?.let { ic.commitText(it, 1) }
+            3 -> {
+                act.text?.let { ic.commitText(it, 1) }
+                if (keyKind == 3 && !sendDefaultEditorAction(true)) {
+                    ic.commitText("\n", 1)
+                }
+            }
             5 -> ic.finishComposingText()
         }
     }

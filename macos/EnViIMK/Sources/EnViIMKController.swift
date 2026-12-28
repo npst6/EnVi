@@ -117,6 +117,9 @@ final class EnViIMKController: IMKInputController {
         let notFound = NSRange(location: NSNotFound, length: NSNotFound)
         switch res.kind {
         case ENVI_MAC_PASS_THROUGH, ENVI_MAC_YIELD_TO_APP:
+            if !currentMarkedText.isEmpty {
+                commitComposition(sender)
+            }
             return false
         case ENVI_MAC_HANDLED_NO_OP:
             return true
@@ -132,10 +135,19 @@ final class EnViIMKController: IMKInputController {
         case ENVI_MAC_INSERT_TEXT:
             currentMarkedText = ""
             client.insertText(text, replacementRange: notFound)
+            // Cho Enter (36/76) và Tab (48) đi tiếp tới ứng dụng sau khi chốt từ.
+            if event.keyCode == 36 || event.keyCode == 76 || event.keyCode == 48 {
+                return false
+            }
             return true
         case ENVI_MAC_UNMARK_TEXT:
-            currentMarkedText = ""
-            client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: notFound)
+            if !currentMarkedText.isEmpty {
+                let committed = currentMarkedText
+                currentMarkedText = ""
+                client.insertText(committed, replacementRange: notFound)
+            } else {
+                client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: notFound)
+            }
             return false
         default:
             return false

@@ -399,6 +399,8 @@ class Store:
         change(data)
         disk_data = dict(data)
         touched_private = "macros" in data or "bypassApps" in data
+        if unreadable_v1 and touched_private:
+            raise RuntimeError("Thiếu khóa secret.key: từ chối ghi đè khối gõ tắt đã mã hóa")
         if (had_v1 and not unreadable_v1) or touched_private:
             key = _load_or_create_secret_key(self.key_path)
             sealed_val = seal_private(key, macros_of(data), bypass_of(data))

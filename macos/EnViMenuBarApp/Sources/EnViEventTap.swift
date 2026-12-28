@@ -351,7 +351,7 @@ extension EnViMenuBarAppDelegate {
         // - Ctrl+Shift+F5 (96): Open Settings
         // - Ctrl+Shift+F6 (97): Quick-convert Clipboard -> Unicode NFC
         // - Ctrl+Shift+F9 (101): Quick-strip Vietnamese diacritics in Clipboard
-        if isCtrl && isShift && !isOpt && !isCmd {
+        if isCtrl && isShift && !isOpt && !isCmd && !yieldsToRemote && !snap.isBypassApp {
             if keyCode == 96 {
                 DispatchQueue.main.async { [weak self] in self?.openPreferences() }
                 return nil
@@ -383,8 +383,8 @@ extension EnViMenuBarAppDelegate {
             return nil
         }
 
-        // Ctrl+Option+L ("lỗi"): lưu đoạn vừa gõ để tra lỗi bộ gõ.
-        if isCtrl && isOpt && !isCmd && !isShift && keyCode == 37 {
+        // Ctrl+Option+L ("lỗi"): lưu đoạn vừa gõ để tra lỗi bộ gõ (nhường app bỏ qua & phiên từ xa).
+        if isCtrl && isOpt && !isCmd && !isShift && keyCode == 37 && !yieldsToRemote && !snap.isBypassApp {
             DispatchQueue.main.async { [weak self] in self?.saveTypingReport() }
             return nil
         }
@@ -398,8 +398,10 @@ extension EnViMenuBarAppDelegate {
         if (!snap.vietnameseEnabled && !snap.macrosOnly) || snap.isBypassApp || snap.isMacBuiltinVnActive {
             return Unmanaged.passUnretained(event)
         }
-        // Thoát sớm 0 µs cho mọi tổ hợp Cmd+* và Ctrl+* (Cmd+C/V/X/A/Z, Ctrl+C/V, Ctrl+Shift+C/V
-        // trong Terminal/Linux/VS Code, Ctrl+Opt+* không phải hotkey) để không bao giờ cản copy/dán 2 chiều.
+        // Thoát sớm 0 µs cho mọi tổ hợp Cmd+* và Ctrl+* (trừ Ctrl+Option+Z = hoàn tác chữ gốc
+        // gửi xuống lõi Rust) để không bao giờ cản copy/dán 2 chiều.
+        let isRevertRawHotkey = isCtrl && isOpt && !isCmd && !isShift && keyCode == 6
+        if !isRevertRawHotkey {
         if isCmd || isCtrl {
             if snap.isBrowser {
                 let isTabNav = (isCtrl && keyCode == 48)
@@ -413,6 +415,7 @@ extension EnViMenuBarAppDelegate {
             }
             notifyRustFocus(bundleId: snap.activeBundleId, isRemoteBrowser: snap.isRemoteBrowser)
             return Unmanaged.passUnretained(event)
+        }
         }
         // Trang có thể thành phiên từ xa mà không đổi tên tab: đang gõ thì thỉnh thoảng xem lại.
         if snap.isBrowser, Date().timeIntervalSince(lastRemoteCheck) > 2 {

@@ -217,6 +217,55 @@ pub fn extract_release_tag(body: &str) -> String {
     stripped[..end].trim().to_owned()
 }
 
+/// Quyết định có được phép kiểm tra cập nhật nền khi mở Cài đặt hay không.
+pub const fn should_check_update_on_open(auto_update: bool, busy: bool, elapsed_secs: u64) -> bool {
+    auto_update && !busy && elapsed_secs >= 60
+}
+
+/// Chỉ ép trả working set khi người dùng đã rảnh ít nhất 60 giây để tránh page fault lúc đang gõ.
+pub const fn should_trim_working_set(idle_ms: u32) -> bool {
+    idle_ms >= 60_000
+}
+
+/// Lùi nhịp cài đặt tự động khi thất bại liên tiếp (10 phút -> 30 phút -> dừng ở lần thứ 3 cho tới khi đổi bản).
+pub const fn should_attempt_auto_install(fail_count: u32, elapsed_since_fail_secs: u64) -> bool {
+    match fail_count {
+        0 => true,
+        1 => elapsed_since_fail_secs >= 600,
+        2 => elapsed_since_fail_secs >= 1_800,
+        _ => false,
+    }
+}
+
+/// Chọn thư mục giải nén `.zip` an toàn: khi đang chạy quyền quản trị, tuyệt đối không dùng `%TEMP%`
+/// (người dùng thường ghi được -> TOCTOU leo quyền) mà dùng `%ProgramFiles%\EnVi\updates`.
+pub fn select_zip_stage_root(
+    is_admin: bool,
+    program_files: Option<&std::path::Path>,
+    temp_dir: &std::path::Path,
+) -> std::path::PathBuf {
+    if is_admin {
+        if let Some(pf) = program_files {
+            return pf.join("EnVi").join("updates");
+        }
+    }
+    temp_dir.join("EnVi").join("updates")
+}
+
+/// Chọn đường dẫn `config.json` thống nhất cho cả khay hệ thống và cửa sổ Cài đặt:
+/// nếu có `portable.flag` hoặc `config.json` ngay cạnh `EnVi.exe` thì dùng chế độ Portable USB.
+pub fn resolve_config_path(
+    exe_dir: Option<&std::path::Path>,
+    appdata: Option<&std::path::Path>,
+) -> Option<std::path::PathBuf> {
+    if let Some(dir) = exe_dir {
+        if dir.join("portable.flag").is_file() || dir.join("config.json").is_file() {
+            return Some(dir.join("config.json"));
+        }
+    }
+    appdata.map(|a| a.join("EV").join("config.json"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -264,6 +313,39 @@ mod tests {
         );
         assert_eq!(extract_release_tag(r#"{"name":"no tag"}"#), "");
         assert_eq!(extract_release_tag(r#"{"tag_name": 123}"#), "");
+    }
+
+    #[test]
+    fn settings_open_update_and_elevated_zip_stage_guards() {
+        assert!(!super::should_check_update_on_open(false, false, 120));
+        assert!(!super::should_check_update_on_open(true, true, 120));
+        assert!(!super::should_check_update_on_open(true, false, 30));
+        assert!(super::should_check_update_on_open(true, false, 60));
+
+        let pf = std::path::Path::new(r"C:\Program Files");
+        let tmp = std::path::Path::new(r"C:\Users\u\AppData\Local\Temp");
+        assert_eq!(
+            super::select_zip_stage_root(true, Some(pf), tmp),
+            pf.join("EnVi").join("updates")
+        );
+        assert_eq!(
+            super::select_zip_stage_root(false, Some(pf), tmp),
+            tmp.join("EnVi").join("updates")
+        );
+
+        let dir = std::env::temp_dir().join(format!("envi-portable-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let appdata = std::path::Path::new(r"C:\Users\u\AppData\Roaming");
+        assert_eq!(
+            super::resolve_config_path(Some(&dir), Some(appdata)),
+            Some(appdata.join("EV").join("config.json"))
+        );
+        let _ = std::fs::write(dir.join("portable.flag"), b"1");
+        assert_eq!(
+            super::resolve_config_path(Some(&dir), Some(appdata)),
+            Some(dir.join("config.json"))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -329,5 +411,23 @@ mod tests {
             },
             true,
         ));
+    }
+
+    #[test]
+    fn working_set_trim_requires_60s_idle() {
+        assert!(!super::should_trim_working_set(0));
+        assert!(!super::should_trim_working_set(59_999));
+        assert!(super::should_trim_working_set(60_000));
+        assert!(super::should_trim_working_set(300_000));
+    }
+
+    #[test]
+    fn update_install_backoff_caps_and_delays_retries() {
+        assert!(super::should_attempt_auto_install(0, 0));
+        assert!(!super::should_attempt_auto_install(1, 300));
+        assert!(super::should_attempt_auto_install(1, 600));
+        assert!(!super::should_attempt_auto_install(2, 1_799));
+        assert!(super::should_attempt_auto_install(2, 1_800));
+        assert!(!super::should_attempt_auto_install(3, 999_999));
     }
 }

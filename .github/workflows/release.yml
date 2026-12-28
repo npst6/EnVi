@@ -15,6 +15,7 @@ jobs:
   build-macos:
     name: macOS EnVi.app & DMG
     runs-on: macos-15
+    environment: release
     timeout-minutes: 30
     # Máy Mac cục bộ qua release.py đã dựng, tải lên và ký DMG; không để nghẽn runner macOS miễn phí làm đỏ giả Release.
     continue-on-error: true
@@ -79,9 +80,10 @@ jobs:
             gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx SHA256SUMS.txt && break
             sleep 20
           done
-          # Chỉ bỏ qua nếu DMG macOS đã được gắn sẵn (vd từ máy Mac cục bộ).
-          if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'EnVi-macos-arm64\.dmg'; then
-            echo "macOS DMG already attached to $TAG — skipping duplicate upload."
+          # Chỉ bỏ qua nếu CẢ HAI DMG macOS (arm64 và x86_64) đã được gắn sẵn (vd từ máy Mac cục bộ).
+          ASSETS_LIST="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          if printf '%s\n' "$ASSETS_LIST" | grep -qx 'EnVi-macos-arm64\.dmg' && printf '%s\n' "$ASSETS_LIST" | grep -qx 'EnVi-macos-x86_64\.dmg'; then
+            echo "Both macOS DMGs (arm64 + x86_64) already attached to $TAG — skipping duplicate upload."
             exit 0
           fi
           cd dist
@@ -179,6 +181,10 @@ jobs:
           Compress-Archive -Path dist/EnVi-windows-x86/* -DestinationPath dist/EnVi-windows-x86.zip -Force
           Compress-Archive -Path dist/EnVi-windows-arm64/* -DestinationPath dist/EnVi-windows-arm64.zip -Force
           $ver = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_NAME -match '^v' -and $env:GITHUB_REF_NAME -ne "v$ver") {
+            Write-Error "Tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version v$ver"
+            exit 1
+          }
           iscc "/DENVI_VERSION=$ver" packaging/windows/EnVi.iss
       - name: Sign EnVi-Setup.exe via SignPath OSS (optional when secrets configured)
         if: env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORG_ID != ''
@@ -194,7 +200,9 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/dev/test-windows-typing.ps1 -Exe dist/EnVi-windows-x64/EnVi.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/dev/test-windows-typing.ps1 -Setup dist/EnVi-Setup.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: EnVi-windows
@@ -283,6 +291,7 @@ jobs:
     # block Windows/Linux users from getting a fix.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

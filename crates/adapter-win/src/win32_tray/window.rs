@@ -79,6 +79,8 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                             let file = to_wide_null(exe_str);
                             let dir_w = exe.parent().and_then(|p| p.to_str()).map(to_wide_null);
                             let dir_ptr = dir_w.as_ref().map_or(ptr::null(), |v| v.as_ptr());
+                            // Nhả mutex một-bản-chạy trước khi mở bản nâng quyền để bản mới không tự thoát sớm.
+                            release_instance_lock();
                             // SAFETY: All wide strings are NUL-terminated and live across `ShellExecuteW`.
                             let rc = ShellExecuteW(
                                 hwnd,
@@ -470,7 +472,7 @@ pub fn run() {
         let _ = SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
 
-        // Background update check (20s after launch, then every 6h) -> tray balloon, 1-click install
+        // Kiểm tra cập nhật nền mỗi 5 phút khi bật `autoUpdate` và tự cài lúc máy rảnh >= 5 giây.
         TRAY_HWND_G.store(hwnd as usize, Ordering::Relaxed);
         crate::win32_focus::start();
         spawn_keep_warm();

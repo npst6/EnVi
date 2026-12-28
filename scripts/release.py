@@ -145,19 +145,24 @@ def main() -> int:
 
     # 4. On macOS, rebuild & quietly install /Applications/EnVi.app + build local DMG
     #    (so macOS release assets upload immediately even when GitHub's macos-15 queue is congested)
-    staged_dmg: pathlib.Path | None = None
+    staged_dmgs: list[pathlib.Path] = []
     tmp_dmg_dir: pathlib.Path | None = None
     if platform.system() == "Darwin":
-        # Luôn dựng bản Universal (arm64 + x86_64) để máy Mac Intel không bị hỏng khi release.py chạy cục bộ.
+        # Luôn dựng bản Universal (arm64 + x86_64) và đóng gói đủ 2 DMG arm64 + x86_64.
         build_env = os.environ.copy()
         build_env["UNIVERSAL"] = "1"
         run(["./macos/EnViMenuBarApp/build_menubar_app.sh"], env=build_env)
-        run(["./packaging/macos/build_dmg.sh"])
+        for arch in ("arm64", "x86_64"):
+            dmg_env = os.environ.copy()
+            dmg_env["MACOS_ARCH"] = arch
+            run(["./packaging/macos/build_dmg.sh"], env=dmg_env)
         dmgs = sorted((ROOT / "dist").glob("EnVi-macos-*.dmg"))
         if dmgs:
             tmp_dmg_dir = pathlib.Path(tempfile.mkdtemp(prefix="vnkey-dmg-"))
-            staged_dmg = tmp_dmg_dir / dmgs[0].name
-            shutil.copy2(dmgs[0], staged_dmg)
+            for dmg in dmgs:
+                dst_dmg = tmp_dmg_dir / dmg.name
+                shutil.copy2(dmg, dst_dmg)
+                staged_dmgs.append(dst_dmg)
         subprocess.run(["pkill", "-x", "EnVi"], check=False)
         time.sleep(0.4)
         dst = pathlib.Path("/Applications/EnVi.app")
@@ -181,16 +186,17 @@ def main() -> int:
         if p.exists():
             shutil.rmtree(p)
 
-    # 6. Commit, tag & push
+    # 6. Commit, tag & push nguyên tử (--atomic) để tag không bao giờ lên nếu main bị từ chối
     run(["git", "add", "-A"])
     run(["git", "commit", "-m", f"{msg} (v{new_ver})"])
     run(["git", "tag", "-a", f"v{new_ver}", "-m", f"EnVi v{new_ver}"])
-    run(["git", "push", "origin", "main", f"v{new_ver}"])
+    run(["git", "push", "--atomic", "origin", "main", f"v{new_ver}"])
 
-    # 7. Chờ GitHub Release: trên macOS (khi có khóa local) gắn DMG cục bộ; các máy khác đợi CI dựng + ký đủ 3 hệ
+    # 7. Chờ GitHub Release: trên macOS (khi có khóa local) gắn đủ DMG cục bộ; các máy khác đợi CI dựng + ký đủ 3 hệ
     tag = f"v{new_ver}"
-    if staged_dmg and tmp_dmg_dir and local_key_ok:
-        print(f"==> Waiting for GitHub Release {tag} (Windows + Linux) to auto-attach {staged_dmg.name}...")
+    if staged_dmgs and tmp_dmg_dir and local_key_ok:
+        names = ", ".join(p.name for p in staged_dmgs)
+        print(f"==> Waiting for GitHub Release {tag} (Windows + Linux) to auto-attach {names}...")
         try:
             attached = False
             for _ in range(90):
@@ -209,18 +215,20 @@ def main() -> int:
                         [gh, "release", "download", tag, "--repo", "npst6/EnVi", "-p", "SHA256SUMS.txt", "-D", str(tmp_dmg_dir), "--clobber"],
                         check=False,
                     )
+                    dmg_names = {p.name for p in staged_dmgs}
                     lines = [
                         ln for ln in (sums_path.read_text(encoding="utf-8").splitlines() if sums_path.exists() else [])
-                        if not ln.endswith(f" {staged_dmg.name}") and not ln.endswith(f" *{staged_dmg.name}")
+                        if not any(ln.endswith(f" {n}") or ln.endswith(f" *{n}") for n in dmg_names)
                     ]
-                    digest = hashlib.sha256(staged_dmg.read_bytes()).hexdigest()
-                    lines.append(f"{digest}  {staged_dmg.name}")
+                    for dmg in staged_dmgs:
+                        digest = hashlib.sha256(dmg.read_bytes()).hexdigest()
+                        lines.append(f"{digest}  {dmg.name}")
                     sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
                     run(
-                        [gh, "release", "upload", tag, "--repo", "npst6/EnVi", str(staged_dmg), str(sums_path), "--clobber"],
+                        [gh, "release", "upload", tag, "--repo", "npst6/EnVi", *[str(p) for p in staged_dmgs], str(sums_path), "--clobber"],
                         check=True,
                     )
-                    print(f"==> Auto-attached {staged_dmg.name} + SHA256SUMS.txt to {tag}.")
+                    print(f"==> Auto-attached {names} + SHA256SUMS.txt to {tag}.")
                     attached = True
                     break
                 time.sleep(8)

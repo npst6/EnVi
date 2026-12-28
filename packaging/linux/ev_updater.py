@@ -140,17 +140,21 @@ def fetch_signed_release_tag(
     return None
 
 
-def is_user_install_writable(home: pathlib.Path | None = None) -> bool:
-    """Cho phép tự cập nhật ngầm cho cả bản cài `~/.local` lẫn bản cài `.deb` (`/usr/bin`):
-    khi cài từ `.deb`, bản cập nhật sẽ ghi vào `~/.local` và IBus tự ưu tiên `~/.local/share/ibus/component/ev.xml`
-    mà không bao giờ cần `sudo` hay hỏi mật khẩu."""
+def is_user_install_writable(
+    home: pathlib.Path | None = None,
+    module_path: pathlib.Path | None = None,
+) -> bool:
+    """Chỉ tự cập nhật ngầm cho bản cài cục bộ `~/.local`; bản `.deb` cài toàn hệ thống (`/usr/...`)
+    do `apt`/`dpkg` quản lý nên trả `False` để tránh vòng lặp tải lại & `ibus restart` vô hạn."""
+    mp = module_path if module_path is not None else pathlib.Path(__file__).resolve()
+    if mp.as_posix().startswith("/usr/"):
+        return False
     h = home or pathlib.Path.home()
     local_bin = h / ".local" / "bin"
     daemon = local_bin / "ev-ime-daemon"
     engine = local_bin / "ibus-engine-ev"
     if daemon.is_file() and engine.is_file():
         return os.access(local_bin, os.W_OK) and os.access(daemon, os.W_OK) and os.access(engine, os.W_OK)
-    # Bản cài .deb toàn hệ thống: chỉ cần thư mục ~/.local hoặc $HOME ghi được.
     local_dir = h / ".local"
     if local_dir.exists():
         return os.access(local_dir, os.W_OK)
@@ -457,6 +461,8 @@ def self_test() -> None:
         (fake_home / ".local/bin/ev-ime-daemon").write_text("old", encoding="utf-8")
         (fake_home / ".local/bin/ibus-engine-ev").write_text("old", encoding="utf-8")
         assert is_user_install_writable(fake_home)
+        # Bản cài `.deb` trong `/usr/lib/ev-ime` không được tự cập nhật vào `~/.local` để tránh vòng lặp vô hạn.
+        assert not is_user_install_writable(fake_home, module_path=pathlib.Path("/usr/lib/ev-ime/ev_updater.py"))
 
         # Build a valid tar.gz in memory.
         stage = root / "stage" / "EnVi-linux"
@@ -519,15 +525,10 @@ def self_test() -> None:
         assert (fake_home / ".local/bin/ev-ime-daemon").read_text(encoding="utf-8") == "new-daemon"
         assert (fake_home / ".local/bin/ibus-engine-ev").read_text(encoding="utf-8") == "new-engine"
 
-        # Người dùng cài từ `.deb` (/usr/bin) chưa có `~/.local/bin` vẫn tự cập nhật ngầm sang `~/.local` không cần sudo.
+        # Bản cài `.deb` trong `/usr/lib/ev-ime` phải trả False để tránh vòng lặp tự cập nhật vô hạn.
         deb_home = root / "deb_home"
         deb_home.mkdir()
-        assert is_user_install_writable(deb_home)
-        assert perform_update(
-            "v0.2.0", "ev-ime-daemon", home=deb_home,
-            fetcher=payloads.get, verifier=lambda *_a: True, restart_ibus=False, machine="x86_64",
-        )
-        assert (deb_home / ".local/bin/ev-ime-daemon").read_text(encoding="utf-8") == "new-daemon"
+        assert not is_user_install_writable(deb_home, module_path=pathlib.Path("/usr/lib/ev-ime/ev_updater.py"))
 
         # Traversal tar must be rejected.
         bad_tar = root / "bad.tar.gz"

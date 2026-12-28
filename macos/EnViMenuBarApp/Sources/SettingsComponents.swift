@@ -102,9 +102,10 @@ struct SettingToggleRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Toggle("", isOn: $isOn)
+            Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .accessibilityLabel(title)
         }
         .padding(.vertical, note == nil ? 7 : 8)
     }
@@ -183,6 +184,8 @@ struct AccentColorPickerRow: View {
     @Binding var selected: UInt8
     @Environment(\.colorScheme) private var colorScheme
 
+    private static let colorNames = ["Blue", "Indigo", "Green", "Orange", "Pink"]
+
     var body: some View {
         HStack(spacing: 14) {
             ForEach(0..<5, id: \.self) { idx in
@@ -205,6 +208,7 @@ struct AccentColorPickerRow: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Self.colorNames[idx])
             }
         }
         .frame(width: 216, alignment: .trailing)

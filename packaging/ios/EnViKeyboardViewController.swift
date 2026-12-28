@@ -41,14 +41,17 @@ final class EnViKeyboardViewController: UIInputViewController {
         }
     }
 
+    private var isInsertingFromEngine: Bool = false
+    private var lastSecureFlag: UInt8? = nil
+
     override func textWillChange(_ textInput: UITextInput?) {
         super.textWillChange(textInput)
-        syncFieldState()
+        if !isInsertingFromEngine { syncFieldState() }
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
-        syncFieldState()
+        if !isInsertingFromEngine { syncFieldState() }
     }
 
     private func buildQwertyLayout() {
@@ -77,8 +80,10 @@ final class EnViKeyboardViewController: UIInputViewController {
             rowStack.spacing = 5
             rowStack.distribution = .fillProportionally
             for rawTitle in row {
-                let title = (rawTitle == "V") ? (vietnameseEnabled ? "V" : "E") : rawTitle
+                let isModeKey = (rawTitle == "V")
+                let title = isModeKey ? (vietnameseEnabled ? "V" : "E") : rawTitle
                 let btn = UIButton(type: .system)
+                btn.tag = isModeKey ? 9001 : 0
                 btn.setTitle(title, for: .normal)
                 btn.titleLabel?.font = UIFont.systemFont(ofSize: 17, weight: .medium)
                 btn.backgroundColor = .secondarySystemBackground
@@ -89,7 +94,7 @@ final class EnViKeyboardViewController: UIInputViewController {
                 btn.layer.shadowOffset = CGSize(width: 0, height: 1)
                 btn.layer.shadowRadius = 0.5
                 btn.addTarget(self, action: #selector(keyButtonTapped(_:)), for: .touchUpInside)
-                if title.count == 1, title.first?.isLetter == true {
+                if !isModeKey, title.count == 1, title.first?.isLetter == true {
                     letterButtons.append(btn)
                 }
                 rowStack.addArrangedSubview(btn)
@@ -109,6 +114,12 @@ final class EnViKeyboardViewController: UIInputViewController {
     @objc private func keyButtonTapped(_ sender: UIButton) {
         guard let label = sender.currentTitle else { return }
         impactFeedback.impactOccurred()
+        if sender.tag == 9001 {
+            vietnameseEnabled.toggle()
+            syncFieldState(force: true)
+            buildQwertyLayout()
+            return
+        }
         switch label {
         case "⇧":
             shifted.toggle()
@@ -118,12 +129,6 @@ final class EnViKeyboardViewController: UIInputViewController {
             buildQwertyLayout()
         case "ABC":
             symbolMode = false
-            buildQwertyLayout()
-        case "V", "E":
-            vietnameseEnabled.toggle()
-            if let h = handle {
-                _ = envi_mobile_field_changed(h, vietnameseEnabled ? 0 : 1)
-            }
             buildQwertyLayout()
         case "⌫":
             handleKeyTap(keyKind: 1)
@@ -156,6 +161,9 @@ final class EnViKeyboardViewController: UIInputViewController {
             }
         }
 
+        isInsertingFromEngine = true
+        defer { isInsertingFromEngine = false }
+
         switch res.kind {
         case ENVI_MOBILE_PASS_THROUGH:
             if keyKind == 1 {
@@ -174,18 +182,26 @@ final class EnViKeyboardViewController: UIInputViewController {
             if let ptr = res.text_utf8 {
                 textDocumentProxy.insertText(String(cString: ptr))
             }
+            if keyKind == 3 {
+                textDocumentProxy.insertText("\n")
+            }
         case ENVI_MOBILE_COMMIT_TEXT, ENVI_MOBILE_SET_COMPOSING_TEXT:
             if let ptr = res.text_utf8 {
                 textDocumentProxy.insertText(String(cString: ptr))
+            }
+            if keyKind == 3 {
+                textDocumentProxy.insertText("\n")
             }
         default:
             break
         }
     }
 
-    private func syncFieldState() {
+    private func syncFieldState(force: Bool = false) {
         guard let h = handle else { return }
         let isSecure: UInt8 = ((textDocumentProxy.isSecureTextEntry ?? false) || !vietnameseEnabled) ? 1 : 0
+        if !force, lastSecureFlag == isSecure { return }
+        lastSecureFlag = isSecure
         _ = envi_mobile_field_changed(h, isSecure)
     }
 }

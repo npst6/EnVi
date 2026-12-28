@@ -165,7 +165,7 @@ fn performance_p99_under_50us_per_keystroke_over_10k_events() {
     let mut eng = EnViEngine::new(LayoutConfig::default());
     let sample = "tieengs vieetj dduwowngf nguwowif hoaf khoer thuys ";
     let chars: Vec<char> = sample.chars().collect();
-    let start = Instant::now();
+    let mut samples_ns = Vec::with_capacity(10_000);
     for i in 0..10_000u64 {
         let ch = chars[(i as usize) % chars.len()];
         let key = if ch == ' ' {
@@ -173,14 +173,17 @@ fn performance_p99_under_50us_per_keystroke_over_10k_events() {
         } else {
             KeyCode::Char(ch)
         };
+        let t0 = Instant::now();
         let _ = eng.process_event(&focus, &make_event(1, i + 1, key, 2));
+        samples_ns.push(t0.elapsed().as_nanos());
     }
-    let elapsed_us = start.elapsed().as_micros();
-    let avg_us = elapsed_us / 10_000;
-    // Debug builds are slower than release, so enforce generous < 200us in debug (< 5us in release).
+    samples_ns.sort_unstable();
+    let p99_us = samples_ns[9_899] / 1_000;
+    let avg_us = (samples_ns.iter().sum::<u128>() / 10_000) / 1_000;
+    let p99_limit_us = if cfg!(debug_assertions) { 200 } else { 50 };
     assert!(
-        avg_us < 200,
-        "average keystroke latency too high: {avg_us} us"
+        p99_us < p99_limit_us,
+        "p99 keystroke latency too high: p99={p99_us} us (limit {p99_limit_us} us), avg={avg_us} us"
     );
 }
 

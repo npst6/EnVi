@@ -320,46 +320,43 @@ impl EnViEngine {
             return ImeAction::NoOp;
         }
 
-        // 2. Luôn ghi chẩn đoán đã che ký tự (không bao giờ lưu chữ thật người dùng gõ).
+        // 2. Luôn ghi chẩn đoán đã che ký tự; tuyệt đối bỏ qua ô mật khẩu và xóa mã phím vật lý
+        // để tệp `envi-diagnostics.json` không bao giờ tái tạo được nội dung người dùng đã gõ.
         let lag_exceeded = event.rtt_ms > self.config.max_lag_ms;
-        let epoch_mismatch = self.state_epoch != 0
-            && (event.epoch.focus_epoch != self.state_epoch
-                || focus.focus_epoch != self.state_epoch);
+        if !focus.is_secure_input {
+            let epoch_mismatch = self.state_epoch != 0
+                && (event.epoch.focus_epoch != self.state_epoch
+                    || focus.focus_epoch != self.state_epoch);
 
-        self.diagnostics.push(
-            DiagnosticEntry {
-                epoch: event.epoch,
-                scan_code: event.scan_code,
-                virtual_key: event.virtual_key,
-                commit_mode: focus.commit_mode,
-                rtt_ms: event.rtt_ms,
-                conflict: if epoch_mismatch {
-                    ConflictSignal::EpochDrift
-                } else if lag_exceeded {
-                    ConflictSignal::HighLatencyMs(event.rtt_ms)
-                } else {
-                    ConflictSignal::None
-                },
-                redacted_key: '*',
-            },
-            true,
-        );
-
-        // 3. Instant hotkeys (always honored regardless of lag/bypass).
-        match event.key {
-            KeyCode::HotkeyPanicReset => {
-                self.reset_word();
-                self.state_epoch = focus.focus_epoch;
-                self.last_seq = event.epoch.seq;
-                return ImeAction::ResetWord {
-                    reason: ResetReason::PanicHotkey,
+            self.diagnostics.push(
+                DiagnosticEntry {
                     epoch: event.epoch,
-                };
-            }
-            KeyCode::HotkeyRevertRaw => {
-                return self.handle_revert_raw(focus, event);
-            }
-            _ => {}
+                    scan_code: 0,
+                    virtual_key: 0,
+                    commit_mode: focus.commit_mode,
+                    rtt_ms: event.rtt_ms,
+                    conflict: if epoch_mismatch {
+                        ConflictSignal::EpochDrift
+                    } else if lag_exceeded {
+                        ConflictSignal::HighLatencyMs(event.rtt_ms)
+                    } else {
+                        ConflictSignal::None
+                    },
+                    redacted_key: '*',
+                },
+                true,
+            );
+        }
+
+        // 3. Instant Panic Reset (always honored regardless of lag/bypass).
+        if event.key == KeyCode::HotkeyPanicReset {
+            self.reset_word();
+            self.state_epoch = focus.focus_epoch;
+            self.last_seq = event.epoch.seq;
+            return ImeAction::ResetWord {
+                reason: ResetReason::PanicHotkey,
+                epoch: event.epoch,
+            };
         }
 
         // 4. Secure input / PassThrough / bypassed app -> never touch keystrokes.
@@ -387,6 +384,10 @@ impl EnViEngine {
         } else if focus.focus_epoch != self.state_epoch {
             self.reset_word();
             self.state_epoch = focus.focus_epoch;
+        }
+
+        if event.key == KeyCode::HotkeyRevertRaw {
+            return self.handle_revert_raw(focus, event);
         }
 
         // 5b. Chặn sự kiện đến trễ / lệch thứ tự trong cùng một `focus_epoch`.
@@ -511,17 +512,42 @@ impl EnViEngine {
             && matches!(ch, '\'' | '^' | '(' | '+' | '.' | '?' | '~' | '`');
         let is_telex_bracket =
             self.config.method == InputMethod::Telex && matches!(ch, '[' | ']' | '{' | '}');
-        // Only treat `.` `/` `:` `_` `@` `-` as URL/code connectors while the word is still pure ASCII;
-        // once Vietnamese diacritics exist, punctuation ends the Vietnamese word cleanly (`được.`, `việt/anh`, `không:`).
+        // Only treat `.` `/` `:` `_` `@` `-` as URL/code connectors while the word is still pure ASCII
+        // and does not match an exact macro trigger (so `vn.` expands macro `vn` -> `Việt Nam.`).
         let is_ascii_connector = self.rendered.is_ascii()
             && !self.rendered.is_empty()
-            && matches!(ch, '.' | ':' | '/' | '_' | '@' | '-');
+            && matches!(ch, '.' | ':' | '/' | '_' | '@' | '-')
+            && self.dictionary.lookup(&self.raw_ascii).is_none();
 
         if !ch.is_ascii_alphanumeric() && !is_viqr_mod && !is_telex_bracket && !is_ascii_connector {
             return self.handle_boundary(focus, event);
         }
 
         if self.raw_ascii.chars().count() >= MAX_WORD_CHARS {
+            // Ở chế độ Composition/SafeCommit: chốt ngay 64 ký tự đầu kèm ký tự thứ 65 theo đúng thứ tự
+            // để ký tự thứ 65 không nhảy lên trước 64 ký tự đang nằm trong preedit.
+            if matches!(
+                focus.commit_mode,
+                CommitMode::Composition | CommitMode::SafeCommit
+            ) && !self.rendered.is_empty()
+            {
+                let mut out = self.encode_output(&self.rendered);
+                out.push(ch);
+                self.clear_active_word();
+                self.forget_committed();
+                self.reverted_raw = true;
+                return if focus.commit_mode == CommitMode::Composition {
+                    ImeAction::CommitComposition {
+                        text: out,
+                        epoch: event.epoch,
+                    }
+                } else {
+                    ImeAction::SafeCommitText {
+                        text: out,
+                        epoch: event.epoch,
+                    }
+                };
+            }
             // Stay in `reverted_raw` PassThrough until a real word boundary (Space/Enter/Tab)
             // so char 65+ of a long URL/code token NEVER starts a new Vietnamese word mid-token.
             self.reverted_raw = true;
@@ -560,8 +586,22 @@ impl EnViEngine {
         }
         self.raw_ascii.push(ch);
 
+        if is_ascii_connector && !self.reverted_raw {
+            // Chuỗi có ký tự nối (`-`, `:`, `/`, `_`, `@`, `.`) là định danh/URL: khóa nguyên văn ASCII
+            // để phím dấu phía sau không nhảy ngược qua dấu `-`/`:` (`e-sim`, `U-23`).
+            self.rendered.push(ch);
+            self.reverted_raw = true;
+            self.push_snapshot();
+            return self.emit_delta(focus, event, &prev_rendered);
+        }
+
         if self.reverted_raw {
-            if !self.try_apply_double_o_vietnamese_tone(ch) {
+            if ch == '.'
+                && self.raw_ascii.eq_ignore_ascii_case("www.")
+                && self.rendered.eq_ignore_ascii_case("ww")
+            {
+                self.rendered = self.raw_ascii.clone();
+            } else if !self.try_apply_double_o_vietnamese_tone(ch) {
                 self.rendered.push(ch);
             }
         } else {
@@ -612,6 +652,7 @@ impl EnViEngine {
                 // `quick_double` (`banne` vs `bange`) thì phải khôi phục về `raw_ascii` gốc (`banner`).
                 if self.rendered.is_ascii()
                     && self.raw_ascii.len() > self.rendered.len()
+                    && !self.rendered.contains('.')
                     && !crate::en_dict_generated::is_common_english_exception(&self.raw_ascii)
                 {
                     self.raw_ascii = self.rendered.clone();

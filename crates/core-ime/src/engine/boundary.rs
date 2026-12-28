@@ -129,7 +129,16 @@ impl EnViEngine {
             _ => None,
         };
         if cursor_back > 0 {
-            self.pending_cursor_left = cursor_back.saturating_add(usize::from(sep.is_some()));
+            // Tính số bước lùi con trỏ theo đúng số ký tự đầu ra sau khi chuyển bảng mã (VNI Windows có chữ 2 ký tự).
+            let encoded_back = if self.config.output_charset == ime_protocol::OutputCharset::Unicode
+            {
+                cursor_back
+            } else if let Some((idx, _)) = final_text.char_indices().rev().nth(cursor_back - 1) {
+                self.encode_output(&final_text[idx..]).chars().count()
+            } else {
+                cursor_back
+            };
+            self.pending_cursor_left = encoded_back.saturating_add(usize::from(sep.is_some()));
         }
 
         match focus.commit_mode {

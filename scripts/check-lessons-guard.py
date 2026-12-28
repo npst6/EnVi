@@ -96,6 +96,17 @@ def main() -> int:
         ("crates/adapter-win/src/win32_tray/updater.rs", "verify_update_trusted(", "Windows updater supports zero-downtime dual-key rotation"),
         ("crates/adapter-mac/src/ffi.rs", "verify_update_trusted(", "macOS updater supports zero-downtime dual-key rotation"),
         ("crates/adapter-linux/src/bin/ev-ime-daemon.rs", "verify_update_trusted(", "Linux updater supports zero-downtime dual-key rotation"),
+        ("scripts/release.py", '"--atomic"', "release.py pushes main and tag atomically so orphan tags cannot release off-main commits"),
+        ("scripts/release.py", 'MACOS_ARCH', "release.py builds both arm64 and x86_64 macOS DMGs"),
+        (".github/workflows/release.yml", "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }", "release.yml never swallows Windows -Exe E2E failure"),
+        ("scripts/verify.sh", "swiftc -typecheck", "verify.sh typechecks all macOS Swift app sources on Darwin"),
+        (".github/workflows/release.yml", "environment: release", "release.yml gates Ed25519 signing secret behind protected release environment"),
+        ("scripts/mutate-core.sh", "Baseline cargo test -p core-ime FAILED", "mutate-core.sh verifies baseline green before mutating so broken workspace never reports fake 7/7 KILLED"),
+        ("macos/EnViMenuBarApp/Sources/EnViKeyInjector.swift", "maxTotalBytes", "macOS remote transient clipboard caps backup size (4 MiB/item, 8 MiB total)"),
+        ("scripts/install-macos.sh", '"${TMPDIR:-/tmp}/envi-update-', "macOS installer puts lock dir in per-user TMPDIR with stale PID recovery"),
+        ("macos/EnViMenuBarApp/Sources/EnViMenuBarMain.swift", "NSSystemTimeZoneDidChange", "macOS refreshes Rust timezone offset on system timezone/DST changes"),
+        ("macos/EnViMenuBarApp/Sources/EnViEventTap.swift", "!yieldsToRemote && !snap.isBypassApp", "macOS global utility hotkeys yield to remote sessions and bypass apps"),
+        ("macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift", 'EnViL10n.t(config.uiLanguage, vi: " ✓ đã lưu"', "macOS Save Last Typing menu bar feedback follows selected UI language"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

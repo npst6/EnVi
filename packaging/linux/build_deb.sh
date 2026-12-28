@@ -62,9 +62,9 @@ install -m 644 "$ROOT_DIR/packaging/linux/ev.xml" "$PKG_DIR/usr/share/ibus/compo
 install -m 644 "$ROOT_DIR/packaging/linux/ev.desktop" "$PKG_DIR/usr/share/applications/ev.desktop"
 install -m 644 "$ROOT_DIR/packaging/linux/ev.png" "$PKG_DIR/usr/share/icons/hicolor/256x256/apps/ev.png"
 install -m 644 "$ROOT_DIR/packaging/linux/io.github.npst6.EV.metainfo.xml" "$PKG_DIR/usr/share/metainfo/io.github.npst6.EV.metainfo.xml"
-if [ -f "$ROOT_DIR/packaging/linux/fcitx5/build/libenvi.so" ]; then
+if [ -f "$ROOT_DIR/packaging/linux/fcitx5/build/envi.so" ]; then
     mkdir -p "$PKG_DIR/usr/lib/fcitx5" "$PKG_DIR/usr/share/fcitx5/addon" "$PKG_DIR/usr/share/fcitx5/inputmethod"
-    install -m 644 "$ROOT_DIR/packaging/linux/fcitx5/build/libenvi.so" "$PKG_DIR/usr/lib/fcitx5/libenvi.so"
+    install -m 644 "$ROOT_DIR/packaging/linux/fcitx5/build/envi.so" "$PKG_DIR/usr/lib/fcitx5/envi.so"
     install -m 644 "$ROOT_DIR/packaging/linux/fcitx5/envi-addon.conf" "$PKG_DIR/usr/share/fcitx5/addon/envi.conf"
     install -m 644 "$ROOT_DIR/packaging/linux/fcitx5/envi.conf" "$PKG_DIR/usr/share/fcitx5/inputmethod/envi.conf"
 fi

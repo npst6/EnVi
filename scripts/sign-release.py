@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Ký SHA256SUMS của một release bằng khóa giữ ngoài GitHub: python3 scripts/sign-release.py vX.Y.Z
+"""Ký SHA256SUMS của một release bằng khóa Ed25519 cục bộ (`~/.vnkey-signing/update.key`):
+`python3 scripts/sign-release.py vX.Y.Z`
 
-Vì sao: ai chiếm được GitHub thì thay được cả bộ cài lẫn SHA256SUMS. Ký là xác nhận bản CI vừa
-dựng từ đúng commit của máy này; nghi tài khoản GitHub bị chiếm thì ĐỪNG ký.
+Mô hình ký hỗ trợ 2 đường:
+1. Ký cục bộ bằng script này (khóa giữ hoàn toàn ngoài GitHub).
+2. Ký trên CI trong `environment: release` (có bước duyệt tay Required Reviewers trên GitHub).
 """
 
 from __future__ import annotations

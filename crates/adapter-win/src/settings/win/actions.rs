@@ -27,8 +27,11 @@ const TRAY_TOGGLE_ALL: usize = 1025;
 const TRAY_SAVE_TYPING: usize = 1026;
 
 fn config_path() -> Option<PathBuf> {
-    let roaming = std::env::var_os("APPDATA")?;
-    Some(Path::new(&roaming).join("EV").join("config.json"))
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf));
+    let roaming = std::env::var_os("APPDATA").map(PathBuf::from);
+    crate::win_os::resolve_config_path(exe_dir.as_deref(), roaming.as_deref())
 }
 
 pub fn load() -> EnViRuntimeConfig {

@@ -116,8 +116,10 @@ pub fn convert_rtf_charset(rtf: &str, mode: u8) -> String {
                                 j += 4;
                             } else if bytes[j] == b'{' || bytes[j] == b'}' {
                                 break;
+                            } else if let Some(ch) = rtf.get(j..).and_then(|s| s.chars().next()) {
+                                j += ch.len_utf8();
                             } else {
-                                j += 1;
+                                break;
                             }
                             skipped += 1;
                         }

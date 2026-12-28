@@ -17,7 +17,7 @@ while [ $# -gt 0 ]; do
         --fast) FAST_MODE=1; shift ;;
         --cov)  COV_MODE=1; shift ;;
         --only) ONLY_TARGET="${2:-}"; shift 2 ;;
-        *)      shift ;;
+        *)      echo "ERROR: tham số không hợp lệ: $1" >&2; exit 1 ;;
     esac
 done
 
@@ -65,7 +65,7 @@ if [ -n "$ONLY_TARGET" ]; then
             for sp in "${SWIFT_PIDS[@]}"; do wait "$sp"; done
             ;;
         cov)    ./scripts/coverage.sh ;;
-        *)      cargo test --workspace "$ONLY_TARGET" --quiet ;;
+        *)      echo "ERROR: mục --only không hợp lệ: $ONLY_TARGET (hợp lệ: static|core|clippy|linux|win|swift|cov)" >&2; exit 1 ;;
     esac
     ELAPSED="$(python3 -c "import time; print(f'{time.time() - float(${T_START}):.1f}s')")"
     echo "PASS: --only ${ONLY_TARGET} (${ELAPSED})."
@@ -162,6 +162,7 @@ if [ "$(uname)" = "Darwin" ] && [ "$FAST_MODE" = "0" ]; then
         run_swift_suite t6 macos/EnViMenuBarApp/Sources/KeyDeliveryWatch.swift macos/EnViMenuBarApp/Tests/KeyDeliveryWatchTests.swift & SWIFT_PIDS+=($!)
         run_swift_suite t7 macos/EnViMenuBarApp/Sources/PreferencesWindow.swift macos/EnViMenuBarApp/Sources/SettingsComponents.swift macos/EnViMenuBarApp/Sources/SettingsPages.swift macos/EnViMenuBarApp/Tests/SettingsLayoutTests.swift & SWIFT_PIDS+=($!)
         run_swift_suite t8 macos/EnViMenuBarApp/Sources/SecretBox.swift macos/EnViMenuBarApp/Sources/EnViConfig.swift macos/EnViMenuBarApp/Tests/EnViConfigTests.swift & SWIFT_PIDS+=($!)
+        swiftc -typecheck -import-objc-header crates/adapter-mac/include/envi_mac.h macos/EnViMenuBarApp/Sources/*.swift & SWIFT_PIDS+=($!)
         for sp in "${SWIFT_PIDS[@]}"; do wait "$sp"; done
     ) > "$WORK_TMP/swift.log" 2>&1 &
     PID_SWIFT=$!

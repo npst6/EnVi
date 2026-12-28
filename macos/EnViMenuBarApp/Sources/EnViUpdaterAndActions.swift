@@ -189,7 +189,7 @@ extension EnViMenuBarAppDelegate {
     /// Tự ép cập nhật lên bản mới nhất và mở lại im lặng ngay khi người dùng ngơi tay 5 giây
     /// (tránh để người dùng kẹt ở bản cũ tiềm ẩn lỗi). Hỏng tạm thời thì 2 phút sau thử lại.
     func installUpdateWhenIdle() {
-        guard !pendingUpdateTag.isEmpty, Date() >= autoRetryAfter, !isUpdating,
+        guard config.autoUpdate, !pendingUpdateTag.isEmpty, Date() >= autoRetryAfter, !isUpdating,
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > 5,
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) > 5,
               isAppWritable else { return }
@@ -367,7 +367,7 @@ extension EnViMenuBarAppDelegate {
     }
 
     @objc func openPreferences() {
-        if Date().timeIntervalSince(lastUpdateCheckAt) >= 60 {
+        if config.autoUpdate, Date().timeIntervalSince(lastUpdateCheckAt) >= 60 {
             checkForUpdates(silent: true)
         }
         if let existing = self.prefsWindow {
@@ -480,6 +480,9 @@ extension EnViMenuBarAppDelegate {
                 if oldEnabled != st.enabled || oldMethod != st.method || oldLang != st.uiLanguage {
                     self.rebuildMenu()
                 }
+                if oldLang != st.uiLanguage {
+                    self.prefsWindow?.refreshWindowTitle()
+                }
                 if oldMacros != st.macros || oldMacroEnabled != st.macroEnabled {
                     self.loadMacrosIntoEngine()
                 }
@@ -547,8 +550,10 @@ extension EnViMenuBarAppDelegate {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             saved = FileManager.default.createFile(atPath: url.path, contents: Data(body.utf8), attributes: [.posixPermissions: 0o600])
         }
-        // Báo ngay trên thanh menu, không cướp con trỏ.
-        statusItem?.button?.title = saved ? " ✓ đã lưu" : " ✗ chưa có gì"
+        // Báo ngay trên thanh menu theo ngôn ngữ giao diện đã chọn, không cướp con trỏ.
+        statusItem?.button?.title = saved
+            ? EnViL10n.t(config.uiLanguage, vi: " ✓ đã lưu", en: " ✓ saved")
+            : EnViL10n.t(config.uiLanguage, vi: " ✗ chưa có gì", en: " ✗ nothing yet")
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
             self?.statusItem?.button?.title = ""
             self?.updateStatusIcon()

@@ -323,8 +323,11 @@ pub fn is_english_exception_word(raw_ascii: &str, rendered: &str) -> bool {
     ) {
         return true;
     }
-    // `war`/`wax` khi bật `w -> ư` tạo ra `ửa`/`ữa` trùng âm tiết hiếm trong từ điển.
-    if matches!(lower.as_str(), "war" | "wax") {
+    // `war`/`wax`/`wifi`/`wi`/`btw`/`wtf`/`bmw`/`wc`/`pwa` khi bật `w -> ư` tạo ra âm tiết hiếm hoặc hỏng chữ (`ừi`, `BMƯ`, `ƯC`, `btư`, `ừt`).
+    if matches!(
+        lower.as_str(),
+        "war" | "wax" | "wifi" | "wi" | "btw" | "wtf" | "bmw" | "wc" | "pwa"
+    ) {
         return true;
     }
     // Từ camelCase (chữ đầu thường, có chữ hoa ở giữa kèm chữ thường phía sau như `reSet`, `toSet`, `doDon`)

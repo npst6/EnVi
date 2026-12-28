@@ -41,17 +41,17 @@ jobs:
             exit 0
           fi
           DIFF="$(git diff --name-only origin/${{ github.base_ref }}...HEAD || true)"
-          if echo "$DIFF" | grep -qE '^(macos/|crates/(core-ime|envi-runtime|ime-protocol|adapter-mac|adapter-mobile)/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
+          if echo "$DIFF" | grep -qE '^(macos/|packaging/macos/|scripts/install-macos\.sh$|crates/(core-ime|envi-runtime|ime-protocol|adapter-mac|adapter-mobile)/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
             echo "macos=true" >> "$GITHUB_OUTPUT"
           else
             echo "macos=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$DIFF" | grep -qE '^(crates/(core-ime|envi-runtime|ime-protocol|adapter-win)/|packaging/windows/|scripts/dev/(test-windows-typing|capture-windows-settings)\.ps1$|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
+          if echo "$DIFF" | grep -qE '^(crates/(core-ime|envi-runtime|ime-protocol|adapter-win)/|packaging/windows/|scripts/install-windows\.ps1$|scripts/dev/(test-windows-typing|capture-windows-settings)\.ps1$|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
             echo "windows=true" >> "$GITHUB_OUTPUT"
           else
             echo "windows=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$DIFF" | grep -qE '^(crates/(core-ime|envi-runtime|ime-protocol|adapter-linux|adapter-mobile)/|packaging/(linux|android)/|scripts/dev/test-linux-ibus\.sh$|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
+          if echo "$DIFF" | grep -qE '^(crates/(core-ime|envi-runtime|ime-protocol|adapter-linux|adapter-mobile)/|packaging/(linux|android)/|scripts/install-linux\.sh$|scripts/dev/test-linux-ibus\.sh$|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
             echo "linux=true" >> "$GITHUB_OUTPUT"
           else
             echo "linux=false" >> "$GITHUB_OUTPUT"

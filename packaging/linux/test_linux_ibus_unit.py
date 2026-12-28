@@ -450,7 +450,9 @@ class TestIBusEngine(unittest.TestCase):
                 eng._preedit = "danggo"
                 eng.do_disable()
                 self.assertEqual(eng.committed[-1], "danggo")
+                eng._preedit = "chao"
                 eng.do_reset()
+                self.assertEqual(eng.committed[-1], "chao")
 
                 # Giả lập daemon treo vượt ANSWER_TIMEOUT_S và cần kill().
                 hanging = _FakeDaemonProc(kill_needed=True)
@@ -462,6 +464,7 @@ class TestIBusEngine(unittest.TestCase):
                 self.assertEqual(eng.committed[-1], "giulai")
                 eng.do_destroy()
                 self.assertTrue(eng.destroyed)
+                self.assertEqual(ns["unescape_ipc"](r"C:\\new\\readme\nline2"), "C:\\new\\readme\nline2")
 
 
 def run_all() -> None:
