@@ -117,6 +117,10 @@ def main() -> int:
         ("crates/adapter-win/src/win32_tray/clipboard.rs", "struct RemotePasteItem", "Windows remote direct paste queues trailing Enter/Tab/Left after Ctrl+V and retries OpenClipboard"),
         ("macos/EnViMenuBarApp/Sources/EnViKeyInjector.swift", "0x3B", "macOS remote direct paste uses physical Control chord (0x3B) and serial paste queue"),
         ("crates/adapter-linux/src/bin/ev-ime-daemon.rs", "last_tz_offset", "Linux daemon preserves TZ offset across RELOAD"),
+        ("crates/adapter-linux/src/bin/ev-ime-daemon.rs", 'strip_prefix("MODE ")', "Linux daemon syncs V/E mode from IBus for macros-in-English"),
+        ("packaging/linux/fcitx5/envi_fcitx5.cpp", "COMMIT_CURSOR|", "fcitx5 C++ addon handles COMMIT_CURSOR for {cursor} macros"),
+        ("crates/adapter-win/src/win32_secret.rs", "never_accent_words: cfg.never_accent_words.clone()", "Windows DPAPI seals neverAccentWords alongside macros and bypassApps"),
+        (".github/workflows/auto-corpus-and-toolchain.yml", "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "auto-corpus workflow pins actions/checkout to 40-char commit SHA"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

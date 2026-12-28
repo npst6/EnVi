@@ -54,7 +54,7 @@ fn main() {
 
     if last == "việt" {
         println!(
-            "EnVi v{} ready (TSF-first, 100% offline, self-test: PASS [vieetj -> {last}]).",
+            "EnVi v{} ready (WH_KEYBOARD_LL hook, 100% offline core, self-test: PASS [vieetj -> {last}]).",
             env!("CARGO_PKG_VERSION")
         );
     } else {

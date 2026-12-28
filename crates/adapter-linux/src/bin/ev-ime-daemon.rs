@@ -284,6 +284,42 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             let _ = out.flush();
             continue;
         }
+        if let Some(mode_s) = trimmed.strip_prefix("MODE ") {
+            vietnamese_enabled = mode_s.trim() != "0";
+            let mut cfg = session.engine_mut().config().clone();
+            cfg.macros_only = !vietnamese_enabled && macro_in_english;
+            session.engine_mut().set_config(cfg);
+            let _ = session.on_focus_out();
+            let _ = writeln!(out, "OK");
+            let _ = out.flush();
+            continue;
+        }
+        if trimmed == "REVERT_RAW" {
+            let directive = session.process_key(&LinuxKeyEvent {
+                keysym: b'z' as u32,
+                keycode: 52,
+                unicode_char: Some('z'),
+                modifiers: KeyModifiers {
+                    ctrl: true,
+                    alt: true,
+                    shift: false,
+                    meta: false,
+                },
+                is_release: false,
+                timestamp_ms: ts,
+                rtt_ms: 1,
+            });
+            match directive {
+                LinuxDirective::UpdatePreedit { text, .. } => {
+                    let _ = writeln!(out, "PREEDIT|{}", escape_ipc_text(&text));
+                }
+                _ => {
+                    let _ = writeln!(out, "PASS");
+                }
+            }
+            let _ = out.flush();
+            continue;
+        }
         if let Some(secs_s) = trimmed.strip_prefix("TZ ") {
             if let Ok(secs) = secs_s.trim().parse::<i32>() {
                 last_tz_offset = Some(secs);
@@ -341,7 +377,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
                 timestamp_ms: ts,
                 rtt_ms: 1,
             })
-        } else if trimmed == "ESCAPE" {
+        } else if trimmed == "ESCAPE" || trimmed == "ESC" {
             session.process_key(&LinuxKeyEvent {
                 keysym: XKB_KEY_ESCAPE,
                 keycode: 9,

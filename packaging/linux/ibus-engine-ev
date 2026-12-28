@@ -569,7 +569,7 @@ def run_ibus_engine() -> None:
                         self._clear_preedit()
                     self._vn_enabled = not self._vn_enabled
                     self._app_vn[self._app_token] = self._vn_enabled
-                    self._send("RESET")
+                    self._send("MODE 1" if self._vn_enabled else "MODE 0")
                 return False
             if is_ctrl_key or is_shift_key or is_alt_key:
                 has_ctrl = bool(state & IBus.ModifierType.CONTROL_MASK) or is_ctrl_key
@@ -592,8 +592,15 @@ def run_ibus_engine() -> None:
                         self.commit_text(IBus.Text.new_from_string(self._preedit))
                         self._clear_preedit()
                     self._vn_enabled = not self._vn_enabled
-                    self._send("RESET")
+                    self._app_vn[self._app_token] = self._vn_enabled
+                    self._send("MODE 1" if self._vn_enabled else "MODE 0")
                     return True
+                # Ctrl+Alt+Z: hoàn tác chữ đang gõ về phím gốc ASCII đúng như tài liệu.
+                if ctrl and alt and not shift and uni_hk.lower() == "z" and self._preedit:
+                    rev = self._send("REVERT_RAW")
+                    if rev.startswith("PREEDIT|"):
+                        self._show_preedit(unescape_ipc(rev.split("|", 1)[1]))
+                        return True
                 if self._preedit:
                     self.commit_text(IBus.Text.new_from_string(self._preedit))
                     self._clear_preedit()

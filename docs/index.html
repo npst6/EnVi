@@ -1313,19 +1313,21 @@
 
     function runRustEngine(rawText) {
       if (!wasmExports) return rawText;
-      const parts = rawText.split(/(\s+)/);
-      return parts.map((tok, idx) => {
-        if (!tok || /^\s+$/.test(tok)) return tok;
-        wasmExports.envi_wasm_reset(currentMethod, currentTone);
-        let len = 0;
-        for (const ch of tok) len = wasmExports.envi_wasm_push_char(ch.codePointAt(0));
-        // If followed by whitespace, finalize word to run full Smart Restore (176k EN) & Auto-Correct
-        if (idx + 1 < parts.length && /^\s+$/.test(parts[idx + 1]) && typeof wasmExports.envi_wasm_finalize_word === "function") {
-          len = wasmExports.envi_wasm_finalize_word();
+      wasmExports.envi_wasm_reset(currentMethod, currentTone);
+      let len = 0;
+      for (const ch of rawText) {
+        const cp = ch.codePointAt(0);
+        if (cp === 10 || cp === 13) {
+          if (typeof wasmExports.envi_wasm_finalize_word === "function") {
+            len = wasmExports.envi_wasm_finalize_word();
+          }
+          len = wasmExports.envi_wasm_push_char(cp);
+        } else {
+          len = wasmExports.envi_wasm_push_char(cp);
         }
-        const ptr = wasmExports.envi_wasm_out_ptr();
-        return decoder.decode(new Uint8Array(wasmExports.memory.buffer, ptr, len));
-      }).join("");
+      }
+      const ptr = wasmExports.envi_wasm_out_ptr();
+      return decoder.decode(new Uint8Array(wasmExports.memory.buffer, ptr, len));
     }
 
     document.querySelectorAll("#method-seg .seg-btn").forEach((b) => {
