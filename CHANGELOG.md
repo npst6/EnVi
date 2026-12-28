@@ -2,6 +2,14 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.72](https://github.com/npst6/EnVi/releases/tag/v1.0.72) — 2026-12-28
+
+- Phát hành EnVi v1.0.72 (28 bản sửa đợt 2: Remote Desktop FIFO, VNI Backspace, VIQR, CJK macOS, fcitx5, WASM) (`b8f851e`)
+- Sửa lỗi gán sớm last_fg_hwnd trong adopt_foreground_app làm bỏ qua on_focus_changed (`097d5cd`)
+- Sửa toàn bộ 12 lỗi mới phát hiện (Remote Desktop FIFO, adopt_foreground_app, Composition VNI, nhập macro URL, fcitx5, WASM, Linux TZ/clipboard) (`488995d`)
+- Sửa thêm #75, #88, #117, #94 (VNI Windows Backspace, CSS GTK sidebar, Android 0 quyền mạng, verify.ps1) (`26b17e1`)
+- Sửa thêm 12 nhược điểm đợt 2 (#79, #128, #72, #107, #108, #83, #109, #50, #110, #106, #102, #32/#113) (`fee04c6`)
+
 ## [v1.0.71](https://github.com/npst6/EnVi/releases/tag/v1.0.71) — 2026-12-28
 
 - Phát hành EnVi v1.0.71 (sửa các lỗi High/Medium/Low từ rà soát 2026-12-28) (`001a033`)
@@ -125,9 +133,6 @@
 - Bổ sung sparse-checkout update.rs cho job publish-release để tự ký Ed25519 trên CI (`15aac1e`)
 - Theo dõi modifier WH_KEYBOARD_LL, sửa install-windows.ps1, macOS DMG UDZO + Homebrew Cask và deploy đa máy (v1.0.53) (`65c6b1b`)
 - Theo dõi trực tiếp phím modifier trong WH_KEYBOARD_LL chống race SendInput (#69) (`c94d976`)
-
-## [v1.0.52](https://github.com/npst6/EnVi/releases/tag/v1.0.52) — 2026-12-27
-
 - Bịt nốt kẽ hở phím tắt đa nền tảng và bổ sung bộ kiểm thử 120 trường hợp xấu (v1.0.52) (`fc42886`)
 - Bịt nốt kẽ hở phím tắt đa nền tảng (Win/macOS/Linux) (#68) (`39203c3`)
 - Sửa lỗi copy 2 chiều điều khiển từ xa và lệch chữ khi xóa đi viết lại trên Win/macOS/Linux (v1.0.51) (`a050642`)
@@ -137,6 +142,3 @@
 - Hoàn thiện Quick Tray Popup Windows 11, link tải trực tiếp & ARM64, bảo mật RAM DPAPI và fcitx5 C++20 (v1.0.49) (`56a9c3b`)
 - Biên dịch thật fcitx5 C++ + kiểm cú pháp Android JNI trên CI & tách gọn hook.rs/test_linux_unit.py (#65) (`c656831`)
 - Thêm link tải trực tiếp EnVi.exe & ARM64 trên web, vệt mờ cuộn Cài đặt và xóa RAM bản rõ DPAPI (#64) (`df4a3c7`)
-- Nâng cấp UI/UX Bảng điều khiển nhanh Windows 11, điều hướng phím và siết bảo mật ARM64 updater (#63) (`b067582`)
-- Thay menu chuột phải Windows bằng Bảng điều khiển nhanh Windows 11 và cài đặt 0-click 3 HĐH (v1.0.48) (`affaaa4`)
-- Sửa lệch khóa install-windows.ps1 và tự động hóa cài đặt 0-click trên cả 3 HĐH (`2cd9d97`)

@@ -121,6 +121,7 @@ def main() -> int:
         ("packaging/linux/fcitx5/envi_fcitx5.cpp", "COMMIT_CURSOR|", "fcitx5 C++ addon handles COMMIT_CURSOR for {cursor} macros"),
         ("crates/adapter-win/src/win32_secret.rs", "never_accent_words: cfg.never_accent_words.clone()", "Windows DPAPI seals neverAccentWords alongside macros and bypassApps"),
         (".github/workflows/auto-corpus-and-toolchain.yml", "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "auto-corpus workflow pins actions/checkout to 40-char commit SHA"),
+        ("crates/adapter-win/src/win32_tray/hook_helpers.rs", "if !ctrl {", "try_handle_global_shortcut exits in 0ns when Ctrl is not held so WH_KEYBOARD_LL never calls GetWindowTextW on normal keystrokes"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

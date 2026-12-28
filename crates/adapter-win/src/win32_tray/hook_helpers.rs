@@ -5,8 +5,15 @@
 /// Xử lý phím tắt toàn cục (Panic Reset, lưu báo lỗi, phím tiện ích Clipboard/Cài đặt).
 /// Trả `true` nếu phím đã được tiêu thụ để không lọt sang ứng dụng đang mở.
 fn try_handle_global_shortcut(vk_code: u32, ctrl: bool, alt: bool, shift: bool) -> bool {
+    // Thoát 0 ns cho 99,9% phím thường: mọi phím tắt toàn cục đều bắt buộc có Ctrl.
+    // TUYỆT ĐỐI không gọi `adopt_foreground_app` (`OpenProcess`/`GetWindowTextW`) trước khi
+    // xác định đúng tổ hợp phím tắt, nếu không luồng hook `WH_KEYBOARD_LL` sẽ bị đơ khi điều khiển từ xa!
+    if !ctrl {
+        return false;
+    }
+    let vk16 = vk_code as u16;
     // Instant Panic Reset: Ctrl + Alt + Esc clears any stuck composing buffer
-    if ctrl && alt && !shift && vk_code as u16 == VK_ESCAPE {
+    if alt && !shift && vk16 == VK_ESCAPE {
         HOST.with(|cell| {
             if let Ok(mut guard) = cell.try_borrow_mut() {
                 if let Some(st) = guard.as_mut() {
@@ -16,6 +23,27 @@ fn try_handle_global_shortcut(vk_code: u32, ctrl: bool, alt: bool, shift: bool) 
             }
         });
         return true;
+    }
+
+    // Ctrl + Alt + L: lưu đoạn vừa gõ. Chừa Alt phải vì AltGr + L là chữ "ł" của bàn phím Ba Lan.
+    let is_save_typing = alt && !shift && vk16 == VK_L && unsafe { GetAsyncKeyState(VK_RMENU) } >= 0;
+    // Familiar global utility shortcuts (dispatched asynchronously via PostMessageW
+    // so the WH_KEYBOARD_LL hook returns in <0.05ms):
+    // - Ctrl + Shift + F5: Open Settings window
+    // - Ctrl + Shift + F6: Quick-convert Clipboard (TCVN3/VNI/NFD -> Unicode NFC)
+    // - Ctrl + Shift + F9: Quick-strip Vietnamese diacritics in Clipboard
+    let util_cmd = if shift && !alt {
+        match vk16 {
+            VK_F5 => Some(IDM_SETTINGS),
+            VK_F6 => Some(IDM_CLIP_AUTO_UNI),
+            VK_F9 => Some(IDM_CLIP_STRIP),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    if !is_save_typing && util_cmd.is_none() {
+        return false;
     }
 
     // Nhường phím tắt toàn cục (Ctrl+Alt+L, Ctrl+Shift+F5/F6/F9) cho ứng dụng bỏ qua & phiên điều khiển từ xa.
@@ -34,13 +62,7 @@ fn try_handle_global_shortcut(vk_code: u32, ctrl: bool, alt: bool, shift: bool) 
         return false;
     }
 
-    // Ctrl + Alt + L: lưu đoạn vừa gõ. Chừa Alt phải vì AltGr + L là chữ "ł" của bàn phím Ba Lan.
-    if ctrl
-        && alt
-        && !shift
-        && vk_code as u16 == VK_L
-        && unsafe { GetAsyncKeyState(VK_RMENU) } >= 0
-    {
+    if is_save_typing {
         let tray_hwnd = TRAY_HWND_G.load(Ordering::Acquire) as *mut c_void;
         // SAFETY: tray_hwnd do chính app tạo; PostMessageW chịu được HWND đã hủy.
         unsafe {
@@ -49,28 +71,15 @@ fn try_handle_global_shortcut(vk_code: u32, ctrl: bool, alt: bool, shift: bool) 
         return true;
     }
 
-    // Familiar global utility shortcuts (dispatched asynchronously via PostMessageW
-    // so the WH_KEYBOARD_LL hook returns in <0.05ms):
-    // - Ctrl + Shift + F5: Open Settings window
-    // - Ctrl + Shift + F6: Quick-convert Clipboard (TCVN3/VNI/NFD -> Unicode NFC)
-    // - Ctrl + Shift + F9: Quick-strip Vietnamese diacritics in Clipboard
-    if ctrl && shift && !alt {
-        let util_cmd = match vk_code as u16 {
-            VK_F5 => Some(IDM_SETTINGS),
-            VK_F6 => Some(IDM_CLIP_AUTO_UNI),
-            VK_F9 => Some(IDM_CLIP_STRIP),
-            _ => None,
-        };
-        if let Some(cmd) = util_cmd {
-            let tray_hwnd = TRAY_HWND_G.load(Ordering::Acquire) as *mut c_void;
-            if !tray_hwnd.is_null() {
-                // SAFETY: tray_hwnd do chính app tạo; PostMessageW chịu được HWND đã hủy.
-                unsafe {
-                    let _ = PostMessageW(tray_hwnd, WM_COMMAND, cmd, 0);
-                }
+    if let Some(cmd) = util_cmd {
+        let tray_hwnd = TRAY_HWND_G.load(Ordering::Acquire) as *mut c_void;
+        if !tray_hwnd.is_null() {
+            // SAFETY: tray_hwnd do chính app tạo; PostMessageW chịu được HWND đã hủy.
+            unsafe {
+                let _ = PostMessageW(tray_hwnd, WM_COMMAND, cmd, 0);
             }
-            return true;
         }
+        return true;
     }
 
     false
