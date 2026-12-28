@@ -26,7 +26,9 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                         }
                     }
                 });
+                spawn_quiet_check_if_stale();
             } else if ev == WM_RBUTTONUP {
+                spawn_quiet_check_if_stale();
                 show_context_menu(hwnd);
             }
             0

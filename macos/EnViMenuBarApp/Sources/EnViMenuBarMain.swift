@@ -270,7 +270,7 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             self.checkForUpdates(silent: true)
         }
         autoUpdateTimer?.invalidate()
-        let updTimer = Timer.scheduledTimer(withTimeInterval: 21_600, repeats: true) { [weak self] _ in
+        let updTimer = Timer.scheduledTimer(withTimeInterval: 1_800, repeats: true) { [weak self] _ in
             guard let self = self, self.config.autoUpdate else { return }
             self.checkForUpdates(silent: true)
         }
