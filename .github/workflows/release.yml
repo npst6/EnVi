@@ -126,9 +126,12 @@ jobs:
             target: aarch64-pc-windows-msvc
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          targets: ${{ matrix.target }}
+      - name: Ensure Rust target (${{ matrix.target }})
+        shell: pwsh
+        run: |
+          if (-not ((rustup target list --installed) -contains "${{ matrix.target }}")) {
+            rustup target add ${{ matrix.target }}
+          }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: win-${{ matrix.arch }}
@@ -196,13 +199,6 @@ jobs:
         shell: pwsh
         run: |
           Submit-SigningRequest -OrganizationId $env:SIGNPATH_ORG_ID -ApiToken $env:SIGNPATH_API_TOKEN -ProjectSlug $env:SIGNPATH_PROJECT_SLUG -SigningPolicySlug $env:SIGNPATH_POLICY_SLUG -InputArtifactPath 'dist/EnVi-Setup.exe' -OutputArtifactPath 'dist/EnVi-Setup.exe' -WaitForCompletion
-      - name: Gõ phím thật và cài thử (hỏng thì không phát hành)
-        shell: pwsh
-        run: |
-          ./scripts/dev/test-windows-typing.ps1 -Exe dist/EnVi-windows-x64/EnVi.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/dev/test-windows-typing.ps1 -Setup dist/EnVi-Setup.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: EnVi-windows
@@ -212,6 +208,24 @@ jobs:
             dist/EnVi-windows-x64.zip
             dist/EnVi-windows-x86.zip
             dist/EnVi-windows-arm64.zip
+
+  verify-windows-e2e:
+    name: Windows Real Typing E2E (Post-Package)
+    needs: [build-windows]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: EnVi-windows
+          path: dist
+      - name: Gõ phím thật và cài thử (chạy song song sau khi đóng gói)
+        shell: pwsh
+        run: |
+          ./scripts/dev/test-windows-typing.ps1 -Exe dist/EnVi.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/dev/test-windows-typing.ps1 -Setup dist/EnVi-Setup.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   build-linux:
     name: Linux Shared Lib + Store Metadata
