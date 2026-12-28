@@ -338,3 +338,60 @@ fn safe_commit_flushes_word_on_navigation_and_viqr_backslash_escapes_punctuation
         r"#128: VIQR `to^i ddi\. ` phải ra `tôi đi. `"
     );
 }
+
+#[test]
+fn vni_windows_backspace_deletes_full_two_char_accented_vowel() {
+    // #75: Trong VNI Windows, `ệ` xuất ra 2 ký tự `eä`. Khi đang có `việ` (`vieä`) và bấm Backspace,
+    // nếu trả PassThrough màn hình sẽ còn `vie` thay vì `vi`. Phải trả LegacyReplace xóa đủ 2 ký tự!
+    let mut eng = EnViEngine::new(LayoutConfig {
+        output_charset: ime_protocol::OutputCharset::VniWindows,
+        ..LayoutConfig::default()
+    });
+    let focus = FocusContext {
+        focus_epoch: 1,
+        commit_mode: CommitMode::LegacyInject,
+        ..FocusContext::default()
+    };
+    let mut seq = 1u64;
+    let mut screen = String::new();
+    let mut send = |screen: &mut String, key: KeyCode| {
+        let ev = InputEvent {
+            epoch: EpochToken::new(1, seq),
+            timestamp_ms: seq * 10,
+            rtt_ms: 1,
+            scan_code: 0,
+            virtual_key: 0,
+            key,
+            modifiers: KeyModifiers::default(),
+            is_synthetic: false,
+        };
+        seq += 1;
+        match eng.process_event(&focus, &ev) {
+            ImeAction::LegacyReplace {
+                backspaces, text, ..
+            } => {
+                for _ in 0..backspaces {
+                    screen.pop();
+                }
+                screen.push_str(&text);
+            }
+            ImeAction::PassThrough => match key {
+                KeyCode::Char(c) => screen.push(c),
+                KeyCode::Backspace => {
+                    screen.pop();
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    };
+    for ch in "vieej".chars() {
+        send(&mut screen, KeyCode::Char(ch));
+    }
+    assert_eq!(screen, "vieä");
+    send(&mut screen, KeyCode::Backspace);
+    assert_eq!(
+        screen, "vi",
+        "#75: xóa `ệ` (eä) trong VNI Windows phải xóa đủ 2 ký tự, còn `vi`"
+    );
+}

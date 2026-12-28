@@ -152,9 +152,18 @@ impl EnViEngine {
                 return self.emit_legacy_replace_text(event, &on_screen, before.rendered.clone());
             }
             let on_screen = self.rendered.clone();
+            let prev_enc_len =
+                if self.config.output_charset == ime_protocol::OutputCharset::VniWindows {
+                    self.encode_output(&on_screen).chars().count()
+                } else {
+                    0
+                };
             let _ = self.rendered.pop();
             if self.rendered.is_empty() {
                 self.clear_active_word();
+                if prev_enc_len > 1 {
+                    return self.emit_legacy_replace_text(event, &on_screen, String::new());
+                }
                 return ImeAction::PassThrough;
             }
             // Bớt một chữ thì chỗ đặt dấu đổi theo: "laóp" còn "láo", không phải "laó" (25/12).
@@ -187,7 +196,11 @@ impl EnViEngine {
                 self.reverted_raw = false;
             }
             self.retyped = (!self.reverted_raw).then(String::new);
-            if tone_moved {
+            let vni_multi_char = self.config.output_charset
+                == ime_protocol::OutputCharset::VniWindows
+                && prev_enc_len.saturating_sub(self.encode_output(&self.rendered).chars().count())
+                    != 1;
+            if tone_moved || vni_multi_char {
                 return self.emit_legacy_replace_text(event, &on_screen, self.rendered.clone());
             }
             return ImeAction::PassThrough;

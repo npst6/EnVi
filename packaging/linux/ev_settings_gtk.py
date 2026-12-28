@@ -38,13 +38,13 @@ window.envi {{ background: {c['window']}; color: {c['text']}; }}
   border-radius: 99px; background: {c['button']}; border: 1px solid {hair}; }}
 .side {{ background: {c['side']}; border-radius: 16px; border: 1px solid {hair}; box-shadow: {card_shadow}; }}
 .envi list, .envi list row {{ background: transparent; }}
-.envi .side list row {{ min-height: 32px; border-radius: 8px; margin-bottom: 2px; padding: 0 5px; }}
-.envi .side list row:hover {{ background: {c['hover']}; }}
-.envi .side list row:selected {{ background: alpha({c['accent']}, 0.16); border-left: 3px solid {c['accent']}; }}
-.envi .side list row:selected label {{ color: {c['text']}; font-weight: 600; }}
+.envi .side list row, .envi .side button {{ min-height: 32px; border-radius: 8px; margin-bottom: 2px; padding: 0 5px; background: transparent; border: none; box-shadow: none; }}
+.envi .side list row:hover, .envi .side button:hover {{ background: {c['hover']}; }}
+.envi .side list row:selected, .envi .side button:checked {{ background: alpha({c['accent']}, 0.16); border-left: 3px solid {c['accent']}; }}
+.envi .side list row:selected label, .envi .side button:checked label {{ color: {c['text']}; font-weight: 600; }}
 .tile {{ border-radius: 6px; min-width: 22px; min-height: 22px;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.24); }}
-.envi .side list row:selected .tile {{ box-shadow: inset 0 0 0 1px rgba(255,255,255,0.48); }}
+.envi .side list row:selected .tile, .envi .side button:checked .tile {{ box-shadow: inset 0 0 0 1px rgba(255,255,255,0.48); }}
 .tile.big {{ border-radius: 10px; min-width: 40px; min-height: 40px; }}
 .envi .tile image {{ color: #FFFFFF; }}
 {tiles}

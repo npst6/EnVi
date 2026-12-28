@@ -112,6 +112,8 @@ def main() -> int:
         ("packaging/linux/fcitx5/envi_fcitx5.cpp", "poll(&pfd, 1, 600)", "fcitx5 daemon pipe enforces 600ms poll timeout so hung daemon never freezes typing"),
         ("packaging/android/jni/envi_jni.c", "JNI_OnLoad", "Android JNI caches TapAction jclass and ctor jmethodID once in JNI_OnLoad"),
         ("scripts/release.py", "git status --porcelain", "release.py checks clean working tree before bumping version"),
+        ("packaging/linux/ev_settings_gtk.py", ".envi .side button:checked", "Linux GTK sidebar highlights active ToggleButton row"),
+        ("packaging/android/EnViSetupActivity.kt", "Intent.ACTION_VIEW", "Android SetupActivity opens Releases page via Intent without requiring INTERNET permission"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")
