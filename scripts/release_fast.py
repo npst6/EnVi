@@ -144,12 +144,14 @@ def sync_manifests_fast(ver: str) -> int:
 
 
 def build_windows_fast(target_dir: pathlib.Path) -> pathlib.Path:
-    """Biên dịch cực nhanh (~1,1s tăng dần) bằng hồ sơ phát hành nhanh; CI sẽ thay bằng bản tối ưu kích thước."""
+    """Biên dịch cực nhanh (~2,5s ngay cả khi đổi version) bằng opt-level=0; CI tự thay bản opt-level=z sau ~90s."""
     env = os.environ.copy()
     env["CARGO_TARGET_DIR"] = str(target_dir)
     env["CARGO_PROFILE_RELEASE_LTO"] = "off"
     env["CARGO_PROFILE_RELEASE_CODEGEN_UNITS"] = "16"
-    env["CARGO_PROFILE_RELEASE_OPT_LEVEL"] = "1"
+    env["CARGO_PROFILE_RELEASE_OPT_LEVEL"] = "0"
+    env["CARGO_PROFILE_RELEASE_DEBUG"] = "0"
+    env["CARGO_PROFILE_RELEASE_STRIP"] = "none"
     env["CARGO_PROFILE_RELEASE_INCREMENTAL"] = "true"
     run(["cargo", "build", "--release", "--offline", "--locked", "-p", "adapter-win", "--bin", "EnVi"], env=env)
     exe = target_dir / "release" / "EnVi.exe"
@@ -160,13 +162,9 @@ def build_windows_fast(target_dir: pathlib.Path) -> pathlib.Path:
 
 def stage_assets(exe: pathlib.Path, ver: str, stage: pathlib.Path) -> list[pathlib.Path]:
     assets: list[pathlib.Path] = []
-    staged_exe = stage / "EnVi.exe"
-    shutil.copy2(exe, staged_exe)
-    assets.append(staged_exe)
-
     zip_path = stage / "EnVi-windows-x64.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
-        zf.write(staged_exe, "EnVi.exe")
+        zf.write(exe, "EnVi.exe")
         for lic in ("LICENSE-MIT", "LICENSE-APACHE", "docs/legal/NOTICE"):
             p = ROOT / lic
             if p.exists():
@@ -177,7 +175,7 @@ def stage_assets(exe: pathlib.Path, ver: str, stage: pathlib.Path) -> list[pathl
     if iscc:
         win64_dir = ROOT / "dist" / "EnVi-windows-x64"
         win64_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(staged_exe, win64_dir / "EnVi.exe")
+        shutil.copy2(exe, win64_dir / "EnVi.exe")
         res = run([iscc, "/Q", f"/DENVI_VERSION={ver}", "packaging/windows/EnVi.iss"], check=False)
         setup_exe = ROOT / "dist" / "EnVi-Setup.exe"
         if res.returncode == 0 and setup_exe.exists():
