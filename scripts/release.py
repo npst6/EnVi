@@ -287,7 +287,7 @@ def main() -> int:
         check=False,
     )
     has_sig = sig_check.returncode == 0 and "SHA256SUMS.sig" in sig_check.stdout.splitlines()
-    if (staged_dmg and local_key_ok) or (not has_sig and local_key_ok):
+    if (staged_dmgs and local_key_ok) or (not has_sig and local_key_ok):
         run([sys.executable, "scripts/sign-release.py", tag])
     elif not has_sig:
         sys.stderr.write(f"ERROR: SHA256SUMS.sig missing on {tag} and no local key available.\n")

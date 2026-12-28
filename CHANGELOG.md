@@ -2,6 +2,12 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.84](https://github.com/npst6/EnVi/releases/tag/v1.0.84) — 2026-12-29
+
+- Phát hành EnVi v1.0.84 (tách runner macOS x86_64 và tự lùi DMG dự phòng) (`c32b64c`)
+- Tách runner macos-15-intel cho x86_64, tự lùi 3 bản patch khi macOS chưa có DMG và thêm attach-mac-dmg.sh (~25s) (`ecb697e`)
+- docs: tự động cập nhật README, phiên bản và thông tin dự án [skip ci] (`86392de`)
+
 ## [v1.0.83](https://github.com/npst6/EnVi/releases/tag/v1.0.83) — 2026-12-28
 
 - Phát hành EnVi v1.0.83 (phát hành đa runner song song và sửa đóng gói Android APK) (`2c38cf4`)
@@ -137,9 +143,6 @@
 
 - Phát hành EnVi v1.0.65: tối ưu dung lượng triệt để trên cả 3 hệ (macOS ULMO <1MB, Win zip ~578KB, Linux deb ~471KB) + tự đồng bộ envi.dict theo SHA-256 (`ad89475`)
 - Tối ưu dung lượng triệt để + tự đồng bộ từ điển envi.dict theo SHA-256 & Ed25519 trên cả 3 hệ (#94) (`87c23c5`)
-
-## [v1.0.64](https://github.com/npst6/EnVi/releases/tag/v1.0.64) — 2026-12-27
-
 - Phát hành EnVi v1.0.64: ép tự cập nhật nhanh 5 giây trên cả 3 hệ và tối ưu kiến trúc 0-allocation (`e33d27d`)
 - Ép tự cập nhật nhanh sau 5 giây ngơi tay trên cả 3 hệ (Windows, macOS, Linux) (#93) (`10858f8`)
 - Phát hành EnVi v1.0.63: đồng bộ 100% UI, UX, bảo mật và tính năng trên Windows, macOS và Linux (`67e16c4`)
@@ -150,5 +153,3 @@
 - Phát hành EnVi v1.0.61: cập nhật tàng hình 100% trên Windows (0 nháy bảng, 0 Inno Setup) (`507c673`)
 - Cập nhật tàng hình 100% trên Windows: thay tại chỗ bằng .zip (0 nháy bảng, 0 Inno Setup) và thêm -WindowStyle Hidden vào EnVi.iss (#89) (`348f2e3`)
 - Phát hành EnVi v1.0.60 (Sửa lỗi bấm các tab Sidebar trên macOS & Linux, đồng bộ tiêu đề cửa sổ) (`9fdf14b`)
-- Sửa lỗi bấm vùng trống các tab Sidebar không ăn click trên macOS (.contentShape) và giữ sáng tab trên Linux (#88) (`4297d6b`)
-- Phát hành EnVi v1.0.59 (Cài đặt v5 Apple/Raycast 3 hệ, Smart Transient Clipboard Remote, Gõ tắt động {date}/{time}, từ điển rời envi.dict 182k từ và PKGBUILD/Winget) (`2aa6181`)

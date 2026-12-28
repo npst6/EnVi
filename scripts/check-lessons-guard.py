@@ -128,6 +128,9 @@ def main() -> int:
         ("crates/adapter-win/src/win32_tray/hook.rs", "is_recent_mod_down(", "Tracked modifier fallback expires after 200ms so dropped remote WM_KEYUP never sticks Ctrl/Alt/Shift"),
         ("macos/EnViMenuBarApp/Sources/RemoteTab.swift", "maxNodes = 600", "macOS RemoteTab BFS traverses past 200+ Chrome tab/bookmark nodes to reach AXWebArea"),
         ("macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift", "matchesConfiguredRemoteHost(", "macOS remote detection checks user-configured remoteHosts in both fast and async paths"),
+        ("scripts/release.py", "if (staged_dmgs and local_key_ok)", "release.py references staged_dmgs instead of undefined staged_dmg"),
+        (".github/workflows/release.yml", "attach-late-assets:", "release.yml attaches macOS DMGs and Android APK in a single serialized job to prevent SHA256SUMS race condition"),
+        ("scripts/dev/test-windows-typing.ps1", '(Read-Target) -eq ""', "Wait-Ready verifies Ctrl+A+Del roundtrip clears input before first browser E2E typing case"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

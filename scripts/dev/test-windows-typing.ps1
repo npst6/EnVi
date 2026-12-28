@@ -133,6 +133,9 @@ function Open-Target([string]$File, [string[]]$Arguments) {
 function Wait-Ready([string]$File) {
     $ready = Wait-Until { Focus-Target; Tap 0x31; Start-Sleep -Milliseconds 300; (Read-Target) -ne "" } 30
     if (-not $ready) { throw "Ô chữ của $File không nhận phím" }
+    # Xác nhận thêm vòng dọn Ctrl+A + Del đã thông suốt để Chrome hồ sơ mới không hụt ca gõ đầu tiên.
+    $cleared = Wait-Until { Focus-Target; Chord @(0x11) 0x41; Tap 0x2E; Start-Sleep -Milliseconds 150; (Read-Target) -eq "" } 15
+    if (-not $cleared) { throw "Ô chữ của $File chưa dọn sạch được trước khi gõ thử" }
 }
 function Close-Window([IntPtr]$Window) { [void][Win]::PostMessage($Window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
 function Close-Target {

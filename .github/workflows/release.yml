@@ -78,47 +78,6 @@ jobs:
         with:
           name: EnVi-macos-${{ matrix.arch }}
           path: dist/EnVi-macos-${{ matrix.arch }}.dmg
-      - name: Attach DMG + checksum to the GitHub Release (independent of Windows/Linux publish)
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          ENVI_SIGNING_KEY_PEM: ${{ secrets.ENVI_SIGNING_KEY_PEM }}
-          DMG_NAME: EnVi-macos-${{ matrix.arch }}.dmg
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          for i in $(seq 1 90); do
-            gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx SHA256SUMS.txt && break
-            sleep 15
-          done
-          ASSETS_LIST="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
-          if printf '%s\n' "$ASSETS_LIST" | grep -qx "$DMG_NAME"; then
-            echo "$DMG_NAME already attached to $TAG — skipping duplicate upload."
-            exit 0
-          fi
-          cd dist
-          gh release download "$TAG" -p SHA256SUMS.txt -D . --clobber || touch SHA256SUMS.txt
-          grep -v " \*\?$DMG_NAME\$" SHA256SUMS.txt > SHA256SUMS.tmp || true
-          mv SHA256SUMS.tmp SHA256SUMS.txt
-          shasum -a 256 "$DMG_NAME" >> SHA256SUMS.txt
-          UPLOAD_FILES=("$DMG_NAME" SHA256SUMS.txt)
-          if [ -n "${ENVI_SIGNING_KEY_PEM:-}" ]; then
-            OPENSSL_BIN="openssl"
-            for cand in /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
-              if [ -x "$cand" ]; then OPENSSL_BIN="$cand"; break; fi
-            done
-            KEY_FILE="$(mktemp)"
-            MSG_FILE="$(mktemp)"
-            trap 'rm -f "$KEY_FILE" "$MSG_FILE"' EXIT
-            chmod 600 "$KEY_FILE"
-            printf '%s\n' "$ENVI_SIGNING_KEY_PEM" > "$KEY_FILE"
-            printf 'EnVi %s\n' "$TAG" > "$MSG_FILE"
-            cat SHA256SUMS.txt >> "$MSG_FILE"
-            "$OPENSSL_BIN" pkeyutl -sign -inkey "$KEY_FILE" -rawin -in "$MSG_FILE" -out SHA256SUMS.sig
-            UPLOAD_FILES+=(SHA256SUMS.sig)
-          fi
-          gh release upload "$TAG" "${UPLOAD_FILES[@]}" --clobber
 
   build-windows-arch:
     name: Windows Build (${{ matrix.arch }})
@@ -338,19 +297,6 @@ jobs:
         with:
           name: EnVi-android
           path: dist/EnVi-android-arm64.apk
-      - name: Attach Android APK to GitHub Release (independent of Desktop publish)
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          for i in $(seq 1 60); do
-            gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx SHA256SUMS.txt && break
-            sleep 10
-          done
-          gh release upload "$TAG" dist/EnVi-android-arm64.apk --clobber
 
   publish-release:
     name: Publish GitHub Release with SHA256SUMS
@@ -413,3 +359,76 @@ jobs:
         with:
           files: release-files/*
           generate_release_notes: true
+
+  attach-late-assets:
+    name: Attach macOS DMGs & Android APK + Re-sign SHA256SUMS
+    needs: [publish-release, build-macos, build-android]
+    if: always() && needs.publish-release.result == 'success' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: crates/envi-runtime/src/update.rs
+      - name: Download macOS DMG artifacts (if built)
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: EnVi-macos-*
+          path: late-artifacts
+      - name: Download Android APK artifact (if built)
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: EnVi-android
+          path: late-artifacts
+      - name: Upload late assets, update SHA256SUMS.txt & sign once (race-free)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ENVI_SIGNING_KEY_PEM: ${{ secrets.ENVI_SIGNING_KEY_PEM }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p stage
+          if [ -d late-artifacts ]; then
+            find late-artifacts -type f \( -name '*.dmg' -o -name '*.apk' \) -exec cp {} stage/ \;
+          fi
+          shopt -s nullglob
+          NEW_FILES=(stage/*)
+          if [ "${#NEW_FILES[@]}" -eq 0 ]; then
+            echo "No macOS DMG or Android APK artifacts produced — nothing to attach."
+            exit 0
+          fi
+          cd stage
+          gh release download "$TAG" -p SHA256SUMS.txt -D . --clobber || touch SHA256SUMS.txt
+          UPLOAD_FILES=(SHA256SUMS.txt)
+          for f in *.dmg *.apk; do
+            [ -f "$f" ] || continue
+            grep -v " \*\?$f\$" SHA256SUMS.txt > SHA256SUMS.tmp || true
+            mv SHA256SUMS.tmp SHA256SUMS.txt
+            sha256sum "$f" >> SHA256SUMS.txt
+            UPLOAD_FILES+=("$f")
+          done
+          if [ -n "${ENVI_SIGNING_KEY_PEM:-}" ]; then
+            KEY_FILE="$(mktemp)"
+            MSG_FILE="$(mktemp)"
+            trap 'rm -f "$KEY_FILE" "$MSG_FILE"' EXIT
+            chmod 600 "$KEY_FILE"
+            printf '%s\n' "$ENVI_SIGNING_KEY_PEM" > "$KEY_FILE"
+            python3 - "$KEY_FILE" <<'PY'
+          import pathlib, re, subprocess, sys
+          pub_der = subprocess.check_output(["openssl", "pkey", "-in", sys.argv[1], "-pubout", "-outform", "DER"])
+          got = pub_der[-32:].hex()
+          txt = pathlib.Path("../crates/envi-runtime/src/update.rs").read_text(encoding="utf-8")
+          m = re.search(r"UPDATE_PUBLIC_KEY:\s*\[u8;\s*32\]\s*=\s*\[(.*?)\];", txt, re.S)
+          want = bytes(int(x, 16) for x in re.findall(r"0x([0-9a-fA-F]{2})", m.group(1))).hex()
+          if got != want:
+              sys.exit(f"ENVI_SIGNING_KEY_PEM mismatch (got={got[:12]}.. want={want[:12]}..)")
+          PY
+            printf 'EnVi %s\n' "$TAG" > "$MSG_FILE"
+            cat SHA256SUMS.txt >> "$MSG_FILE"
+            openssl pkeyutl -sign -inkey "$KEY_FILE" -rawin -in "$MSG_FILE" -out SHA256SUMS.sig
+            UPLOAD_FILES+=(SHA256SUMS.sig)
+          fi
+          gh release upload "$TAG" "${UPLOAD_FILES[@]}" --clobber
