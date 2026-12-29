@@ -234,12 +234,12 @@ jobs:
           name: cai-dat-linux
           path: cai-dat-linux
 
-  # 8. macOS Swift UI & 8 bộ kiểm thử Swift + Rust Adapter & EnVi.app (gộp 1 runner macos-15)
+  # 8. macOS Swift UI & 8 bộ kiểm thử Swift + Rust Adapter & EnVi.app (dùng macos-15-intel tránh kẹt hàng đợi macos-15 arm64)
   adapter-macos:
     name: macOS Swift UI, Rust Adapter & EnVi.app
     needs: changes
     if: needs.changes.outputs.macos == 'true'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7

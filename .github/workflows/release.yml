@@ -17,7 +17,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     environment: release
     timeout-minutes: 25
-    # Chia 2 pool riêng (macos-15 cho arm64, macos-15-intel cho x86_64) để không tranh hàng đợi macos-15 arm64.
+    # Dùng macos-15-intel cho cả arm64 (cross-compile) và x86_64 để tránh kẹt hàng đợi 15 phút trên pool macos-15 arm64.
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -25,7 +25,7 @@ jobs:
         include:
           - arch: arm64
             target: aarch64-apple-darwin
-            runner: macos-15
+            runner: macos-15-intel
           - arch: x86_64
             target: x86_64-apple-darwin
             runner: macos-15-intel

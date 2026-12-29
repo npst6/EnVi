@@ -131,6 +131,7 @@ def main() -> int:
         ("scripts/release.py", "if (staged_dmgs and local_key_ok)", "release.py references staged_dmgs instead of undefined staged_dmg"),
         (".github/workflows/release.yml", "attach-late-assets:", "release.yml attaches macOS DMGs and Android APK in a single serialized job to prevent SHA256SUMS race condition"),
         ("scripts/dev/test-windows-typing.ps1", '(Read-Target) -eq ""', "Wait-Ready verifies Ctrl+A+Del roundtrip clears input before first browser E2E typing case"),
+        (".github/workflows/ci.yml", "runs-on: macos-15-intel", "CI macOS job uses macos-15-intel pool to avoid 15-minute macos-15 arm64 queue cancellations"),
     ]
     for rel, needle, label in checks:
         txt = (ROOT / rel).read_text(encoding="utf-8")

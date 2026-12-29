@@ -2,6 +2,11 @@
 
 > Tài liệu này được sinh tự động bởi `scripts/update-changelog.py` từ Git tags & commits.
 
+## [v1.0.85](https://github.com/npst6/EnVi/releases/tag/v1.0.85) — 2026-12-29
+
+- Phát hành EnVi v1.0.85 (attach-late-assets tuần tự, sửa release.py và ổn định E2E Windows) (`c14b8dc`)
+- Sửa lỗi quy trình phát hành: loại bỏ race condition SHA256SUMS, sửa staged_dmgs trong release.py và ổn định Wait-Ready E2E Windows (`62a0a33`)
+
 ## [v1.0.84](https://github.com/npst6/EnVi/releases/tag/v1.0.84) — 2026-12-29
 
 - Phát hành EnVi v1.0.84 (tách runner macOS x86_64 và tự lùi DMG dự phòng) (`c32b64c`)
@@ -138,9 +143,6 @@
 
 - Phát hành EnVi v1.0.66: chuyển mã RTF giữ định dạng Word/Excel (Win+Mac), Portable USB, mở rộng envi.dict & hỗ trợ Mac Intel/Apple Silicon (`2133b68`)
 - Chuyển mã RTF giữ định dạng Word/Excel, Portable USB, mở rộng từ điển envi.dict & hướng dẫn phân phối OSS (#95) (`9ebeb1e`)
-
-## [v1.0.65](https://github.com/npst6/EnVi/releases/tag/v1.0.65) — 2026-12-27
-
 - Phát hành EnVi v1.0.65: tối ưu dung lượng triệt để trên cả 3 hệ (macOS ULMO <1MB, Win zip ~578KB, Linux deb ~471KB) + tự đồng bộ envi.dict theo SHA-256 (`ad89475`)
 - Tối ưu dung lượng triệt để + tự đồng bộ từ điển envi.dict theo SHA-256 & Ed25519 trên cả 3 hệ (#94) (`87c23c5`)
 - Phát hành EnVi v1.0.64: ép tự cập nhật nhanh 5 giây trên cả 3 hệ và tối ưu kiến trúc 0-allocation (`e33d27d`)
@@ -151,5 +153,3 @@
 - Hồ sơ tương thích game & app VN, Scoop manifest, SLSA Attestation và README v5 (#91) (`bb17672`)
 - Dọn gọn menu khay hệ thống Windows và thanh menu macOS: bỏ các nút chuyển mã & đổi chữ ít dùng (#90) (`a77d881`)
 - Phát hành EnVi v1.0.61: cập nhật tàng hình 100% trên Windows (0 nháy bảng, 0 Inno Setup) (`507c673`)
-- Cập nhật tàng hình 100% trên Windows: thay tại chỗ bằng .zip (0 nháy bảng, 0 Inno Setup) và thêm -WindowStyle Hidden vào EnVi.iss (#89) (`348f2e3`)
-- Phát hành EnVi v1.0.60 (Sửa lỗi bấm các tab Sidebar trên macOS & Linux, đồng bộ tiêu đề cửa sổ) (`9fdf14b`)
