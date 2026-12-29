@@ -1,7 +1,7 @@
 cask "ev" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "1.0.84"
+  version "1.0.85"
   sha256 :no_check
 
   url "https://github.com/npst6/EnVi/releases/download/v#{version}/EnVi-macos-#{arch}.dmg"
