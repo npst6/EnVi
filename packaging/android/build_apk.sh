@@ -33,7 +33,7 @@ fi
 # 2. Biên dịch lõi Rust adapter-mobile cho aarch64-linux-android.
 echo "==> Building adapter-mobile (aarch64-linux-android)..."
 (cd "$ROOT" && CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_BIN" \
-    cargo build --release --target aarch64-linux-android -p adapter-mobile --lib)
+    cargo build --locked --release --target aarch64-linux-android -p adapter-mobile --lib)
 
 LIB_A="$ROOT/target/aarch64-linux-android/release/libadapter_mobile.a"
 JNI_OUT="$ANDROID_DIR/jniLibs/arm64-v8a"

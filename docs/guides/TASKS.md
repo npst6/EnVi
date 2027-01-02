@@ -45,43 +45,26 @@ Nguồn: đọc mã, chưa chạy. Mục có ✔ đã mở mã đối chiếu; m
 | ✔ Bản Mac không bật Hardened Runtime | `build_menubar_app.sh:150` bỏ `--options runtime` với chứng chỉ tự ký, tiến trình khác chèn được mã vào app có quyền Trợ năng; script cài tự gỡ kiểm dịch | Có ký Developer ID + notarize (cần secret ở mục Để sau), hoặc ghi rõ rủi ro trong `SECURITY.md` |
 | Guard bài học vẫn là dò chuỗi, chưa phải ca kiểm hành vi | Từ 02/01/2027 chữ trong comment không còn thỏa guard (`code_only` trong `check-lessons-guard.py`), nhưng 126 guard và 14 lá chắn của `autopilot.py` vẫn chỉ xác nhận một chuỗi có mặt trong mã | Guard của lỗi hành vi được thay dần bằng ca kiểm chạy thật |
 | Từ điển âm tiết hợp lệ là tổ hợp sinh máy | `sync-dictionaries.py:205-228` sinh 21.479 mục, có `bứp`, `thyn`, `đym`; âm tiết vô nghĩa chặn việc trả về tiếng Anh; `test`→`tét`, `list`→`lít` sau từ tiếng Việt | Danh sách lấy từ nguồn có thật; có số đo tỉ lệ từ Anh thường gặp bị đổi trước và sau |
-| Windows ghi "TSF-first" nhưng chưa có TSF | `hook.rs:333` luôn `tsf_available: false`; `EnViTsfDll.cpp` không đăng ký, không được build, bị bộ cài xóa | Hoặc làm TSF chạy thật, hoặc sửa mọi tài liệu thành hook + `SendInput` và bỏ DLL |
-| Hook phím, hook chuột, khay và Cài đặt chung một luồng | `win32_tray/window.rs:557-582`: đọc cấu hình + DPAPI, hộp chọn tệp, chuyển mã clipboard 2 triệu ký tự làm đứng phím toàn máy | Việc chậm chạy ở luồng khác; có số đo thời gian hook khi mở hộp chọn tệp |
-| Linux: giao thức dòng không có số thứ tự | `ibus-engine-ev:389-400`: daemon khởi động chậm hơn 0,6 giây thì câu trả lời lệch một nhịp (chưa tái hiện) | Mỗi lệnh có mã, trả lời lệch bị bỏ; có ca kiểm daemon chậm |
+| Hook phím, hook chuột, khay và Cài đặt chung một luồng | Từ 02/01/2027 ghi cấu hình đã sang luồng riêng; `actions.rs::change()`, `IDM_RELOAD`, hộp chọn tệp và chuyển mã clipboard vẫn chạy trên luồng hook | Việc chậm chạy ở luồng khác, đo trên máy Windows thật hook trả về dưới 1 ms |
 
 ### Trung bình
 
 | Việc | Vì sao | Coi là xong khi |
 |---|---|---|
-| Windows phát hiện ô mật khẩu muộn và hỏng im lặng | `win32_focus.rs:206-229`: cờ đặt sau 30–150 ms, `CoCreateInstance` lỗi thì luồng thoát không báo | Trong lúc chưa biết thì coi là mật khẩu; lỗi UIA được ghi nhật ký |
-| Chữ "100% Offline" sai với mặc định | Tự cập nhật bật sẵn, gọi GitHub lúc mở app và mỗi 30 phút (README, `ev.xml`, metainfo, màn hình iOS) | Mọi chỗ ghi "lõi gõ offline, cập nhật tắt được" như `SECURITY.md` |
-| Mac xóa bản cũ trước khi bản mới chạy được | `install-macos.sh:193,240-244` xóa `EnVi.app.prev` ngay sau `codesign --verify` | Bản cũ chỉ xóa sau khi bản mới khởi động ổn, hỏng thì tự lùi |
-| Mac tải lại DMG mỗi 2 phút khi cập nhật lỗi | `EnViUpdaterAndActions.swift:206-214,343-349`: `pendingUpdateTag` không xóa, chờ chỉ 120 giây | Lỗi thì giãn dần, có trần số lần thử |
-| Linux chạy `ibus restart` không kiểm lại đang rảnh | `ev_updater.py:422-424` chỉ kiểm trước khi tải | Kiểm rảnh ngay trước khi khởi động lại |
-| Đường gõ từ xa làm mất clipboard lớn | `EnViKeyInjector.swift:151-166`, `win32_tray/clipboard.rs:15-155`: mục trên 4 MB hoặc không phải HGLOBAL không được trả lại | Không sao lưu đủ thì không dùng đường dán |
-| Mac: trạng thái dùng chung giữa luồng chính và luồng tap không khóa | `EnViMenuBarMain.swift:530-533` với `EnViEventTap.swift:203,221,266`; `reconnectTap` có thể tạo luồng tap thứ hai | Chạy Thread Sanitizer không báo |
-| Windows: ghi cấu hình từ nhiều luồng không khóa | `hook.rs:499-517`, `window.rs:224-234`, `actions.rs:43-46`: thay đổi đồng thời bị mất | Một hàng đợi ghi duy nhất, có ca kiểm |
-| Bảo vệ UIPI trên Windows là mã chết | `win_os.rs:107-111` luôn trả `SameIntegrity` | Đọc mức toàn vẹn thật hoặc bỏ nhánh và sửa tài liệu |
-| Self-test Windows đi đường bản thật không dùng | `src/bin/envi.rs:31-55` đặt `tsf_available: true`; `install-windows.ps1:216` bỏ qua mã thoát; `test-windows-host.ps1:24` in PASS cả khi thiếu exe | Self-test đi đúng đường hook, lỗi thì bộ cài báo |
-| Phím tắt toàn cục bị nuốt, không đổi được | `hook_helpers.rs:16-83`, `EnViEventTap.swift:354-393`: Ctrl+Alt+L, Ctrl+Shift+F5/F6/F9 trùng phím của IDE | Tắt hoặc đổi được trong Cài đặt |
-| Danh sách app điều khiển từ xa có 5 bản đã lệch | `adapter-linux/src/lib.rs:85`, `ibus-engine-ev`, `envi_fcitx5.cpp:183`, `EnViInputMethodService.kt:171`, `EnViKeyInjector.swift:215`, `imk_controller.rs:46` | Một nguồn trong `envi-runtime`, các bản khác sinh ra hoặc có ca kiểm so khớp |
-| `config.json` là symlink: Rust bỏ qua, Python vẫn đọc | `envi-runtime/src/config_json.rs:13-16` từ chối symlink, `ev_settings_data.py` thì theo symlink nên hai bên thấy hai cấu hình | Phần Cài đặt Linux cũng từ chối symlink và báo lý do |
-| Từ tự học chỉ Windows ghi xuống đĩa | `take_newly_learned_never_accent` chỉ được gọi ở `adapter-win/src/win32_tray/hook.rs`; Mac và Linux quên khi thoát | Ba nền tảng cùng ghi vào `neverAccentWords` |
-| Macro khi ở tiếng Anh không chạy trên Linux | `ibus-engine-ev:609` thoát trước khi gửi phím cho daemon | Gõ tắt chạy ở chế độ E, có ca kiểm |
-| Linux chặn lặp phím cả ở ô mật khẩu và terminal | `ibus-engine-ev:650` nuốt phím lặp 0,7 giây | Ô mật khẩu và app luôn tiếng Anh không bị chặn |
-| fcitx5 cài tệp cấu hình nhưng thiếu `envi.so` | `install-linux.sh:156-160`; `build_deb.sh:65` tìm sai thư mục so với `ci.yml:204` | Hoặc đóng gói đủ, hoặc không cài tệp cấu hình và bỏ chữ fcitx5 khỏi README |
-| APK Android luôn là bản debug, đường release chưa từng chạy | `build_apk.sh:67-81`; `build.gradle.kts:36-41` bật minify không có luật giữ cho JNI | Có bản release ký ổn định, hoặc ghi rõ là bản thử |
-| iOS và EnViIMK ghi quá thực tế | `packaging/ios/` chỉ 3 tệp, không có dự án Xcode; `EnViIMKController.swift:3-4` nói chạy khi bị khóa bàn phím nhưng `imk_controller.rs:395` vẫn nhường | Tiêu đề tệp và README ghi đúng trạng thái |
-| Ca kiểm yếu ở chỗ rủi ro nhất | Hook/updater/clipboard Windows và khoảng 2.700 dòng Swift không có ca hành vi; `adversarial_100_cases_tests.rs:411-420,610-615` không khẳng định gì | Fuzz vào tới lõi cho cả ba kiểu gõ; tách hàm quyết định của hook/updater ra để kiểm |
+| Mac: chưa chạy Thread Sanitizer cho luồng chính và luồng tap | 02/01/2027 đã đưa `eventTap`, `listenTap`, `tapRunLoop`, `warmTimer` vào `tapStateLock` và chặn luồng tap thứ hai, nhưng chưa có lượt chạy TSan nào xác nhận | Chạy Thread Sanitizer trên máy thật không báo lỗi |
+| Phím tắt toàn cục bị nuốt, không đổi được | `hook_helpers.rs`, `EnViEventTap.swift`: Ctrl+Alt+L, Ctrl+Shift+F5/F6/F9 trùng phím của IDE. Cần thêm một hàng vào Cài đặt của cả ba hệ (luật `GIAO-DIEN.md`), chủ dự án chốt đặt ở trang nào | Tắt hoặc đổi được trong Cài đặt, có ảnh chụp sáng + tối |
+| fcitx5 chưa có trong bản phát hành | Từ 02/01/2027 tệp cấu hình chỉ cài khi có `envi.so` và CI kiểm `.deb` dựng ở CI chứa `envi.so`, nhưng `release.yml` chưa dựng phần bổ trợ nên bản tải về không có | `release.yml` dựng và đóng gói `envi.so`, hoặc bỏ chữ fcitx5 khỏi mô tả |
+| APK Android vẫn là bản debug | Từ 02/01/2027 tệp tên `-debug`, có luật giữ JNI cho bản thu gọn, nhưng chưa có keystore release (chủ dự án phải tạo và giữ) nên đường release chưa từng chạy | Có bản release ký ổn định cài đè được |
+| iOS chưa có dự án Xcode | Từ 02/01/2027 tiêu đề tệp đã ghi đúng thực tế và có ca kiểm `packaging/ios/tests/main.swift`, nhưng `packaging/ios/` vẫn chỉ là mã nguồn rời, chưa dựng được app | Có dự án dựng được, hoặc bỏ iOS khỏi danh sách nền tảng |
+| `ll_keyboard_proc` và giao diện Swift chưa có ca hành vi | 02/01/2027 đã tách quyết định thuần ra để kiểm (`host_policy.rs`, `password_state.rs`, `MacPolicyTests.swift`) và sửa các ca không khẳng định gì; phần gọi Win32 / AppKit trực tiếp vẫn chỉ kiểm được trên máy thật | Có kịch bản gõ thật tự động trên Windows và macOS |
 | Lõi còn 157 chỗ dùng chỉ số mảng và cắt chuỗi chưa được lint chặn | Đo 02/01/2027 bằng `cargo clippy -p core-ime -- -W clippy::indexing_slicing -W clippy::string_slice`. `verify.sh` đã chặn thêm `unreachable!`, `todo!`, `unimplemented!`; ca fuzz nay thử đủ ba kiểu gõ | Đổi dần sang `.get()` rồi bật hai lint ở mức deny cho `core-ime` |
 
 ### Nhẹ
 
 - Tách hook Windows theo trách nhiệm: `win32_tray.rs` gộp 8 tệp bằng `include!`, `ll_keyboard_proc` dài khoảng 590 dòng; tương tự `adapter-mac/src/ffi.rs` + `ffi_extra.rs`, `ibus-engine-ev`; cờ `reverted_raw` trong `engine.rs` mang nhiều nghĩa.
-- Thiếu `// SAFETY:` và `catch_unwind`: `win32_focus.rs` (22 `unsafe`, 5 chú thích), `hook.rs` (16, 4), callback `on_focus_changed` và `collect`.
-- Mã chết: `transformClipboard`, `exportDiagnostics`, `toggleLaunchAtLogin` (Swift); `plan_clipboard_fallback`, `report_conflict` (Windows, Linux); `libadapter_linux.so` không ai nạp; trường `scan_code`, `virtual_key`, `legacy_inject_pacing_us` trong `ime-protocol`.
-- Mac: tắt "mở cùng máy" không gọi `launchctl`; nhập macro bỏ qua kiểm khóa hợp lệ; `events.log` xoay là xóa hết; phím tắt khớp cả mã phím lẫn ký tự nên sai trên AZERTY.
-- Windows: trình cập nhật báo "mới nhất" khi tải `SHA256SUMS` lỗi; `update.log` bị ghi đè; gỡ cài còn sót khóa Run và tệp; winget còn `REPLACE_WITH_RELEASE_SHA256`; mutex còn tên cũ ở `window.rs:390`.
+- Mã chỉ ca kiểm dùng: `plan_clipboard_fallback`, `can_restore_clipboard`, `report_conflict` (`win_controller.rs`, `imk_controller.rs`); bỏ hoặc nối vào đường chạy thật.
+- Mac: tắt "mở cùng máy" đã gỡ plist và gọi `launchctl` cho job khác, nhưng bỏ qua `bootout` khi job chính là tiến trình đang chạy (nếu không app tự tắt); chủ dự án chốt có chấp nhận job sống tới lúc đăng xuất không.
+- Windows: mutex một phiên vẫn tên cũ ở `window.rs:351` (giữ để bản cũ và bản mới nhận ra nhau khi nâng cấp, theo `TEN-GOI.md`); thời gian coi ô chưa rõ là mật khẩu (1,5 giây) chưa đo trên máy thật.
 - `LESSONS.md` hơn 100 KB bắt đọc mỗi phiên, nhiều dòng cũ không nêu ca kiểm; cần chủ dự án quyết có tách phần cũ sang tệp lưu trữ hay không.
 
 ## Để sau

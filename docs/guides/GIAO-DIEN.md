@@ -30,7 +30,7 @@ Hệ thống xám 8E8E93 / 98989D · Thông tin lam 00C3D0 / 00D2E0. Màu chuy�
 - **Cột trái Sidebar cố định rộng `188px`** có đường kẻ ngăn mảnh bên phải:
   - Trên cùng: logo EnVi `26×26` + tên `EnVi` đậm + phiên bản `vX.Y.Z`.
   - Giữa: **5 mục điều hướng** (`Gõ phím · Gõ tắt · Ứng dụng · Hệ thống · Thông tin`, cao `34px`, bo `8px`), mỗi mục có **ô biểu tượng màu bo góc `22×22`**; mục đang chọn có **vạch nhấn dọc `3px`** bên trái cùng nền màu nhấn dịu (`12–16%`) và chữ đậm.
-  - Dưới đáy: chấm xanh lá + `Đang hoạt động`.
+  - Dưới đáy: chấm trạng thái lấy từ tình trạng thật của bộ bắt phím (xanh lá `Đang hoạt động`; cam khi thiếu quyền hoặc không bắt được phím). macOS đã làm từ 02/01/2027; Windows và Linux còn vẽ chấm cố định.
 - **Vùng nội dung bên phải (`540px`)**: lề trái `24px`, lề phải `24px`, bề rộng thẻ **như nhau ở mọi trang (`492px`)**; đầu trang có **tiêu đề trang lớn `22pt`** tạo nhịp thở thoáng mắt.
 - Tên nhóm 13 nửa đậm, cách thẻ 6; nhóm cách nhóm 14.
 - Thẻ bo 12, nền trắng tinh ở Sáng (`#FFFFFF`) nổi trên nền `#F5F5F7` có viền mảnh 1px dịu (`7,5%`); ở Tối thêm viền sáng mảnh ở mép trên thẻ tạo chiều sâu bề mặt. Hàng cao 52 (có dòng phụ) hoặc 40; lề trong 16; kẻ thụt 16 hai bên.

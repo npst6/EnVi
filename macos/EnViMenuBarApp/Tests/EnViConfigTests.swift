@@ -83,6 +83,13 @@ enum Runner {
         check("doc remoteHosts tu Win/Linux", fromMin.knownRemoteHosts, ["WIN-PC"])
         check("doc neverAccentWords", fromMin.neverAccentWords, ["EnVi"])
 
+        // 3b. Từ tự học từ bộ lõi (mỗi từ một dòng) được gộp vào danh sách, không trùng, không phân biệt hoa thường.
+        var learning = EnViMenuConfig()
+        learning.neverAccentWords = ["Tuns"]
+        check("them tu moi hoc", learning.addLearnedWords("tuns\nabcs\n\n abcs "), true)
+        check("danh sach sau khi hoc", learning.neverAccentWords, ["Tuns", "abcs"])
+        check("khong co gi moi", learning.addLearnedWords("TUNS\n"), false)
+
         // 4. PriorityLock không khóa chết khi gọi tuần tự.
         let lock = PriorityLock()
         lock.lock()

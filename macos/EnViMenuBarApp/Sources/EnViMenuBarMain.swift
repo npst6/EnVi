@@ -309,6 +309,7 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         let updTimer = Timer.scheduledTimer(withTimeInterval: 1_800, repeats: true) { [weak self] _ in
             // Dọn tệp đoạn gõ quá 7 ngày cả khi người dùng tắt tự cập nhật.
             self?.pruneTypingReports()
+            self?.saveLearnedWords()
             guard let self = self, self.config.autoUpdate else { return }
             self.checkForUpdates(silent: true)
         }
@@ -351,6 +352,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        saveLearnedWords()
+        EnViMenuConfig.flushPendingSaves()
         if let act = latencyActivity {
             ProcessInfo.processInfo.endActivity(act)
             latencyActivity = nil

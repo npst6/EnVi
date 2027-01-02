@@ -46,6 +46,7 @@ def match_reply(seq: int, raw: str) -> tuple[str, str]:
         return ("mine" if int(head[1:]) == seq else "stale", rest)
     return ("legacy", body)
 REMOTE_MARKERS = (
+    "parsec", "splashtop", "todesk", "sunlogin", "ultraviewer",  # chung với envi_runtime::REMOTE_APP_BRANDS
     "remmina",
     "xfreerdp",
     "wlfreerdp",
@@ -558,6 +559,13 @@ def run_ibus_engine() -> None:
             self._ctrl_shift_armed = False
             self._focus_gen += 1
             self._send("RESET")
+            # Từ tự học: lưu lúc rời ô (không nằm trên đường gõ). Bộ lõi cũ trả PASS thì bỏ qua.
+            answer = self._send("LEARNED")
+            if answer.startswith("WORDS|"):
+                try:
+                    import ev_settings_data  # type: ignore[import-not-found]
+                    ev_settings_data.save_learned_words(answer)
+                except Exception: pass
         def do_reset(self) -> None:
             self._flush_preedit()
             self._last_commit_ts = 0.0

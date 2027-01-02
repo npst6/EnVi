@@ -440,7 +440,7 @@ private struct AboutPage: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 3)
                             .background(.quaternary, in: Capsule())
-                        Text(model.L("100% Ngoại tuyến", "100% Offline"))
+                        Text(model.L("Lõi gõ ngoại tuyến", "Offline core"))
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 9)

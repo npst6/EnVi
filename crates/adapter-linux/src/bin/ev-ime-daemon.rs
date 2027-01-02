@@ -327,6 +327,16 @@ fn run_ipc_loop<R: BufRead, W: Write>(
             send_reply(out, tag, "OK");
             continue;
         }
+        if trimmed == "LEARNED" {
+            // Từ vừa tự học là "không bỏ dấu": cầu nối lưu vào cấu hình để lần sau còn nhớ.
+            let words = session.engine_mut().take_newly_learned_never_accent();
+            if words.is_empty() {
+                send_reply(out, tag, "NONE");
+            } else {
+                send_reply(out, tag, &format!("WORDS|{}", words.join("\t")));
+            }
+            continue;
+        }
         if trimmed == "REVERT_RAW" {
             let directive = session.process_key(&LinuxKeyEvent {
                 keysym: b'z' as u32,
@@ -523,6 +533,18 @@ mod tests {
             "OK",               // RELOAD
         ];
         assert_eq!(text.lines().collect::<Vec<_>>(), expected);
+    }
+
+    /// Rà soát 02/01/2027: từ tự học chỉ Windows ghi xuống đĩa. Cầu nối hỏi `LEARNED` lúc rời ô để
+    /// lưu vào `neverAccentWords`; mỗi từ chỉ được trả một lần.
+    #[test]
+    fn ipc_hands_over_newly_learned_words_exactly_once() {
+        let typing = "CHAR t\nCHAR u\nCHAR n\nCHAR s\nCHAR s\nSPACE\n".repeat(3);
+        let script = format!("FOCUS gedit 0 0\nLEARNED\n{typing}LEARNED\nLEARNED\nQUIT\n");
+        let lines = run_script(&script, plain_config(true, false));
+        assert_eq!(lines.get(1).map(String::as_str), Some("NONE"));
+        let tail: Vec<&str> = lines.iter().rev().take(2).map(String::as_str).collect();
+        assert_eq!(tail, ["NONE", "WORDS|tuns"]);
     }
 
     fn plain_config(enabled: bool, macro_in_english: bool) -> LoadedLinuxConfig {

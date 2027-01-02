@@ -103,3 +103,37 @@ fn ffi_prunes_only_expired_typing_reports() {
     assert!(!old.exists() && fresh.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Rà soát 02/01/2027: từ tự học chỉ Windows ghi xuống đĩa. Cửa FFI này để app Mac lấy các từ mới
+/// học và lưu vào `neverAccentWords`; mỗi từ chỉ được trả ra một lần.
+#[test]
+#[allow(unsafe_code)]
+fn ffi_hands_over_newly_learned_words_exactly_once() {
+    use adapter_mac::ffi::{
+        envi_mac_free, envi_mac_free_string, envi_mac_handle_key, envi_mac_new,
+        envi_mac_set_legacy_mode, envi_mac_take_learned_words,
+    };
+    use std::ffi::CStr;
+    let handle = envi_mac_new(0, 1);
+    // SAFETY: tay cầm vừa tạo, dùng trên một luồng, chuỗi trả về được giải phóng đúng một lần.
+    unsafe {
+        envi_mac_set_legacy_mode(handle, 1);
+        assert!(envi_mac_take_learned_words(handle).is_null());
+        let mut t = 0u64;
+        for _ in 0..3 {
+            for ch in "tunss ".chars() {
+                t += 20;
+                let key_code = if ch == ' ' { KVK_SPACE } else { 0 };
+                let res = envi_mac_handle_key(handle, key_code, 0, ch as u32, t, 1, 0);
+                envi_mac_free_string(res.text_utf8);
+            }
+        }
+        let words = envi_mac_take_learned_words(handle);
+        assert!(!words.is_null());
+        assert_eq!(CStr::from_ptr(words).to_string_lossy(), "tuns");
+        envi_mac_free_string(words);
+        assert!(envi_mac_take_learned_words(handle).is_null());
+        assert!(envi_mac_take_learned_words(std::ptr::null_mut()).is_null());
+        envi_mac_free(handle);
+    }
+}

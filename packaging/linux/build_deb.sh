@@ -29,7 +29,7 @@ Maintainer: Nguyen Phuc Son Tung <npst66@gmail.com>
 Homepage: https://npst6.github.io/EnVi/
 Description: EnVi — Vietnamese Input Method Engine written in Rust
  Offline typing core (no network code, no telemetry). Zero-dependency core,
- 198,261-word O(1) dictionary, Snapshot Undo, Smart Restore, focus_epoch
+ 180,000+ word O(1) dictionary, Snapshot Undo, Smart Restore, focus_epoch
  backspace guard, and bilingual Settings GUI. The tarball install checks
  GitHub Releases for signed updates; this can be turned off in Settings.
 EOF

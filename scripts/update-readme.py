@@ -68,7 +68,7 @@ def workspace_crates() -> list[tuple[str, str]]:
         "core-ime": "Lõi bộ gõ tiếng Việt zero-dep (Telex/VNI/VIQR, Snapshot Undo, Smart Restore, chuyển mã)",
         "diag-harness": "Bộ mô phỏng replay lag 50–400ms, mất focus, race condition & xuất log ẩn danh",
         "adapter-mac": "Adapter macOS (CGEventTap / IMK, `IsSecureEventInputEnabled`, C-ABI an toàn)",
-        "adapter-win": "Adapter Windows (TSF / Win32, chống UIPI, RDP SafeCommit, Clipboard guard)",
+        "adapter-win": "Adapter Windows (hook `WH_KEYBOARD_LL` + `SendInput`, chống UIPI, RDP SafeCommit, Clipboard guard)",
         "adapter-linux": "Adapter Linux (IBus / fcitx5 cho X11 & Wayland + `ev-ime-daemon`)",
         "adapter-mobile": "Adapter iOS / Android (trần RAM cứng 256 KiB, không đòi Full Access)",
         "envi-wasm": "Biên dịch lõi Rust sang WebAssembly cho bản gõ thử chạy ngay trong trình duyệt",

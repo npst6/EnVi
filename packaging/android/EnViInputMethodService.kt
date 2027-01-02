@@ -184,6 +184,9 @@ class EnViInputMethodService : InputMethodService() {
             "splashtop",
             "todesk",
             "sunlogin",
+            "ultraviewer",
+            "moonlight",
+            "nomachine",
         ).any { pkg.contains(it) }
         isSecureField = isPassword
         isRemoteApp = isRemoteDesktopApp

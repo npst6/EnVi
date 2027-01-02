@@ -142,6 +142,26 @@ struct EnViMenuConfig: Codable {
         return EnViMenuConfig()
     }
 
+    /// Gộp các từ bộ lõi vừa tự học (mỗi từ một dòng) vào `neverAccentWords`; `true` nếu danh sách đổi.
+    /// Trước 02/01/2027 chỉ bản Windows lưu, bản Mac quên hết khi thoát.
+    mutating func addLearnedWords(_ lines: String) -> Bool {
+        var changed = false
+        for raw in lines.split(separator: "\n") {
+            let word = raw.trimmingCharacters(in: .whitespaces)
+            if word.isEmpty || neverAccentWords.contains(where: { $0.caseInsensitiveCompare(word) == .orderedSame }) {
+                continue
+            }
+            neverAccentWords.append(word)
+            changed = true
+        }
+        return changed
+    }
+
+    /// Chờ các lần ghi đang xếp hàng xong; gọi lúc thoát app để thay đổi cuối không bị mất.
+    static func flushPendingSaves() {
+        ioQueue.sync {}
+    }
+
     private static let ioQueue = DispatchQueue(label: "io.github.npst6.ev.config-io", qos: .utility)
 
     /// Lưu cấu hình nguyên tử trên hàng đợi nền, duy trì bản sao lưu `.bak` và quyền chỉ chủ máy đọc (`0600`).

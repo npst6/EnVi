@@ -547,6 +547,20 @@ def set_never_accent(store: Store, word: str, present: bool) -> dict:
     return store.update(change)
 
 
+def save_learned_words(answer: str, store: Store | None = None) -> int:
+    """Lưu các từ bộ lõi vừa tự học (`WORDS|a<TAB>b`) vào `neverAccentWords`; trả về số từ mới thêm.
+    Trước 02/01/2027 chỉ bản Windows lưu, bản Linux quên hết khi thoát."""
+    if not answer.startswith("WORDS|"):
+        return 0
+    learned = [w.strip() for w in answer[len("WORDS|"):].split("\t") if w.strip()]
+    target = store or Store()
+    known = {w.lower() for w in never_accent_of(target.load())}
+    fresh = [w for w in dict.fromkeys(learned) if w.lower() not in known]
+    if fresh:
+        target.update(lambda data: data.__setitem__("neverAccentWords", never_accent_of(data) + fresh))
+    return len(fresh)
+
+
 def parse_macros(text: str) -> dict[str, str]:
     """Cùng định dạng bản Windows/Mac: `từ tắt:nội dung` hoặc `=`, bỏ dòng chú thích `#`/`;`."""
     result = {}

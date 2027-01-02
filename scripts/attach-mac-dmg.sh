@@ -36,7 +36,9 @@ trap 'rm -rf "$TMP" "$ROOT/dist"' EXIT
 cp dist/EnVi-macos-*.dmg "$TMP/"
 (
     cd "$TMP"
-    gh release download "$TAG" --repo npst6/EnVi -p SHA256SUMS.txt -D . --clobber || touch SHA256SUMS.txt
+    # Tải lỗi mà tạo tệp rỗng thì bản tải lên sẽ xóa mã băm của Windows / Linux khỏi bản phát hành (02/01/2027).
+    gh release download "$TAG" --repo npst6/EnVi -p SHA256SUMS.txt -D . --clobber
+    test -s SHA256SUMS.txt
     for f in EnVi-macos-*.dmg; do
         grep -v " \*\?$f\$" SHA256SUMS.txt > SHA256SUMS.tmp || true
         mv SHA256SUMS.tmp SHA256SUMS.txt

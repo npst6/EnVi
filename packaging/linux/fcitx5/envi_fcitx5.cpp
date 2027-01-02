@@ -211,7 +211,8 @@ public:
         }
         static const char *kRemote[] = {
             "rustdesk", "anydesk", "teamviewer", "remmina", "freerdp",
-            "vnc", "parsec", "moonlight", "sunshine", "wayvnc", "remotedesktop"};
+            "vnc", "parsec", "moonlight", "sunshine", "wayvnc", "remotedesktop",
+            "splashtop", "todesk", "sunlogin", "ultraviewer", "nomachine"};
         for (const char *kw : kRemote) {
             if (lower.find(kw) != std::string::npos) return true;
         }
@@ -424,7 +425,8 @@ public:
         }
         static const char *kRemote[] = {
             "rustdesk", "anydesk", "teamviewer", "remmina", "freerdp",
-            "vnc", "parsec", "moonlight", "sunshine", "wayvnc", "remotedesktop"};
+            "vnc", "parsec", "moonlight", "sunshine", "wayvnc", "remotedesktop",
+            "splashtop", "todesk", "sunlogin", "ultraviewer", "nomachine"};
         for (const char *kw : kRemote) {
             if (lower.find(kw) != std::string::npos) return true;
         }

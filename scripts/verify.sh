@@ -60,6 +60,8 @@ if [ -n "$ONLY_TARGET" ]; then
             run_swift_one t4 macos/EnViMenuBarApp/Sources/RemoteTab.swift macos/EnViMenuBarApp/Tests/RemoteTabTests.swift & SWIFT_PIDS+=($!)
             run_swift_one t5 macos/EnViMenuBarApp/Sources/CaretContext.swift macos/EnViMenuBarApp/Tests/CaretContextTests.swift & SWIFT_PIDS+=($!)
             run_swift_one t6 macos/EnViMenuBarApp/Sources/KeyDeliveryWatch.swift macos/EnViMenuBarApp/Tests/KeyDeliveryWatchTests.swift & SWIFT_PIDS+=($!)
+            run_swift_one t9 macos/EnViMenuBarApp/Sources/HotkeyMatch.swift macos/EnViMenuBarApp/Sources/UpdateRetry.swift macos/EnViMenuBarApp/Sources/ClipboardBackup.swift macos/EnViMenuBarApp/Sources/EventLogFile.swift macos/EnViMenuBarApp/Sources/LaunchAgent.swift macos/EnViMenuBarApp/Tests/MacPolicyTests.swift & SWIFT_PIDS+=($!)
+            (swiftc -o "$WORK_TMP/t10" packaging/ios/EnViCaretTracker.swift packaging/ios/tests/main.swift && "$WORK_TMP/t10") & SWIFT_PIDS+=($!)
             run_swift_one t7 macos/EnViMenuBarApp/Sources/PreferencesWindow.swift macos/EnViMenuBarApp/Sources/SettingsComponents.swift macos/EnViMenuBarApp/Sources/SettingsPages.swift macos/EnViMenuBarApp/Sources/SettingsPagesTyping.swift macos/EnViMenuBarApp/Tests/SettingsLayoutTests.swift & SWIFT_PIDS+=($!)
             run_swift_one t8 macos/EnViMenuBarApp/Sources/SecretBox.swift macos/EnViMenuBarApp/Sources/EnViConfig.swift macos/EnViMenuBarApp/Tests/EnViConfigTests.swift & SWIFT_PIDS+=($!)
             for sp in "${SWIFT_PIDS[@]}"; do wait "$sp"; done
@@ -90,6 +92,7 @@ run_static_gates() {
     python3 packaging/linux/fcitx5/fcitx5_envi_bridge.py --self-test >/dev/null
     python3 scripts/promote-release.py --self-test >/dev/null
     python3 scripts/release_fast.py --self-test >/dev/null
+    bash scripts/install-macos.sh --self-test >/dev/null
     python3 packaging/linux/test_linux_unit.py >/dev/null
     python3 packaging/linux/test_linux_ibus_unit.py >/dev/null
     python3 -m py_compile scripts/version_targets.py scripts/bench-guard.py scripts/release.py \
@@ -158,6 +161,9 @@ if [ "$(uname)" = "Darwin" ] && [ "$FAST_MODE" = "0" ]; then
         run_swift_suite t6 macos/EnViMenuBarApp/Sources/KeyDeliveryWatch.swift macos/EnViMenuBarApp/Tests/KeyDeliveryWatchTests.swift & SWIFT_PIDS+=($!)
         run_swift_suite t7 macos/EnViMenuBarApp/Sources/PreferencesWindow.swift macos/EnViMenuBarApp/Sources/SettingsComponents.swift macos/EnViMenuBarApp/Sources/SettingsPages.swift macos/EnViMenuBarApp/Sources/SettingsPagesTyping.swift macos/EnViMenuBarApp/Tests/SettingsLayoutTests.swift & SWIFT_PIDS+=($!)
         run_swift_suite t8 macos/EnViMenuBarApp/Sources/SecretBox.swift macos/EnViMenuBarApp/Sources/EnViConfig.swift macos/EnViMenuBarApp/Tests/EnViConfigTests.swift & SWIFT_PIDS+=($!)
+        run_swift_suite t9 macos/EnViMenuBarApp/Sources/HotkeyMatch.swift macos/EnViMenuBarApp/Sources/UpdateRetry.swift macos/EnViMenuBarApp/Sources/ClipboardBackup.swift macos/EnViMenuBarApp/Sources/EventLogFile.swift macos/EnViMenuBarApp/Sources/LaunchAgent.swift macos/EnViMenuBarApp/Tests/MacPolicyTests.swift & SWIFT_PIDS+=($!)
+        # Bộ theo dõi con trỏ của bàn phím iOS là mã thuần, chạy được trên macOS.
+        (swiftc -o "$WORK_TMP/t10" packaging/ios/EnViCaretTracker.swift packaging/ios/tests/main.swift && "$WORK_TMP/t10") & SWIFT_PIDS+=($!)
         swiftc -typecheck -import-objc-header crates/adapter-mac/include/envi_mac.h macos/EnViMenuBarApp/Sources/*.swift & SWIFT_PIDS+=($!)
         for sp in "${SWIFT_PIDS[@]}"; do wait "$sp"; done
     ) > "$WORK_TMP/swift.log" 2>&1 &

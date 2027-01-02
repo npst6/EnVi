@@ -33,7 +33,7 @@ class EnViSetupActivity : Activity() {
             textSize = 22f
         }
         val desc = TextView(this).apply {
-            text = "100% offline, không quảng cáo. Kích hoạt trong 2 chạm để dùng ngay trên toàn hệ thống:"
+            text = "Lõi gõ ngoại tuyến, không quảng cáo. Kích hoạt trong 2 chạm để dùng ngay trên toàn hệ thống:"
             setPadding(0, 16, 0, 32)
         }
 

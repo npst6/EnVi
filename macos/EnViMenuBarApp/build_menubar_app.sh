@@ -9,19 +9,19 @@ MACOS_DIR="$CONTENTS_DIR/MacOS"
 
 echo "==> [1/4] Building Rust static library (adapter-mac --release)..."
 if [ "${UNIVERSAL:-0}" = "1" ]; then
-    (cd "$ROOT_DIR" && cargo build --release --target aarch64-apple-darwin -p adapter-mac && cargo build --release --target x86_64-apple-darwin -p adapter-mac)
+    (cd "$ROOT_DIR" && cargo build --locked --release --target aarch64-apple-darwin -p adapter-mac && cargo build --locked --release --target x86_64-apple-darwin -p adapter-mac)
     LIB_ARM64="$ROOT_DIR/target/aarch64-apple-darwin/release/libadapter_mac.a"
     LIB_X64="$ROOT_DIR/target/x86_64-apple-darwin/release/libadapter_mac.a"
 elif [ "${MACOS_ARCH:-}" = "arm64" ]; then
-    (cd "$ROOT_DIR" && cargo build --release --target aarch64-apple-darwin -p adapter-mac)
+    (cd "$ROOT_DIR" && cargo build --locked --release --target aarch64-apple-darwin -p adapter-mac)
     LIB_SINGLE="$ROOT_DIR/target/aarch64-apple-darwin/release/libadapter_mac.a"
     SWIFT_TARGET="arm64-apple-macos13.0"
 elif [ "${MACOS_ARCH:-}" = "x86_64" ]; then
-    (cd "$ROOT_DIR" && cargo build --release --target x86_64-apple-darwin -p adapter-mac)
+    (cd "$ROOT_DIR" && cargo build --locked --release --target x86_64-apple-darwin -p adapter-mac)
     LIB_SINGLE="$ROOT_DIR/target/x86_64-apple-darwin/release/libadapter_mac.a"
     SWIFT_TARGET="x86_64-apple-macos13.0"
 else
-    (cd "$ROOT_DIR" && cargo build --release -p adapter-mac)
+    (cd "$ROOT_DIR" && cargo build --locked --release -p adapter-mac)
     LIB_SINGLE="$ROOT_DIR/target/release/libadapter_mac.a"
     SWIFT_TARGET=""
 fi

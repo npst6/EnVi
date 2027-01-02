@@ -117,6 +117,32 @@ pub unsafe extern "C" fn envi_mac_set_never_accent_words(
     }));
 }
 
+/// Lấy các từ bộ lõi vừa tự học là "không bỏ dấu" (mỗi từ một dòng), để app lưu vào
+/// `neverAccentWords`. Trả NULL khi không có từ mới; mỗi từ chỉ được trả một lần. Trước 02/01/2027
+/// chỉ bản Windows lưu, bản Mac quên hết khi thoát.
+/// Người gọi phải giải phóng chuỗi trả về bằng `envi_mac_free_string`.
+///
+/// # Safety
+/// `handle` phải là NULL hoặc con trỏ sống hợp lệ từ `envi_mac_new`.
+#[no_mangle]
+pub unsafe extern "C" fn envi_mac_take_learned_words(handle: *mut EnViMacHandle) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `handle` đã kiểm khác NULL; phiên gõ được bảo vệ bằng Mutex bên trong.
+        let words = unsafe { &*handle }
+            .with_session(|sess| sess.engine_mut().take_newly_learned_never_accent());
+        if words.is_empty() {
+            return ptr::null_mut();
+        }
+        CString::new(words.join("\n"))
+            .map(CString::into_raw)
+            .unwrap_or(ptr::null_mut())
+    }));
+    res.unwrap_or(ptr::null_mut())
+}
+
 /// Xóa các tệp đoạn gõ `loi-<giây>.txt` đã lưu quá 7 ngày trong thư mục `dir_utf8`
 /// (chủ dự án chốt 02/01/2027: tệp chứa chữ thật thì không để lại mãi). Trả về số tệp đã xóa.
 ///

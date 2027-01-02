@@ -114,7 +114,7 @@ pub enum LinuxDirective {
 }
 
 /// Danh sách mã ứng dụng / từ khóa trình điều khiển từ xa và máy ảo trên Linux.
-const REMOTE_LINUX_MARKERS: [&str; 19] = [
+const REMOTE_LINUX_MARKERS: [&str; 21] = [
     "rustdesk",
     "anydesk",
     "remmina",
@@ -134,6 +134,8 @@ const REMOTE_LINUX_MARKERS: [&str; 19] = [
     "todesk",
     "sunlogin",
     "virt-viewer",
+    "splashtop",
+    "ultraviewer",
 ];
 
 #[must_use]

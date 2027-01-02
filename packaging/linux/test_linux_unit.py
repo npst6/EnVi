@@ -341,6 +341,19 @@ class TestLinuxUpdater(unittest.TestCase):
                 # 02/01/2027: luồng nền phải trao hàm đo thời gian rảnh để kiểm lại ngay trước `ibus restart`.
                 m_upd.assert_called_once_with("v0.2.0", "ev-ime-daemon", idle_seconds=idle_fn)
 
+    def test_learned_words_from_the_core_are_kept_on_disk(self) -> None:
+        # Rà soát 02/01/2027: từ tự học chỉ Windows ghi xuống đĩa, Linux quên khi thoát.
+        import ev_settings_data as cfg_data
+        with tempfile.TemporaryDirectory() as td:
+            store = cfg_data.Store(pathlib.Path(td) / "config.json")
+            cfg_data.set_never_accent(store, "Tuns", True)
+            self.assertEqual(cfg_data.save_learned_words("WORDS|tuns\tabcs", store), 1)
+            self.assertEqual(cfg_data.never_accent_of(store.load()), ["Tuns", "abcs"])
+            for ignored in ("NONE", "PASS", "", "WORDS|"):
+                self.assertEqual(cfg_data.save_learned_words(ignored, store), 0)
+        engine = (pathlib.Path(__file__).resolve().parent / "ibus-engine-ev").read_text(encoding="utf-8")
+        self.assertIn('self._send("LEARNED")', engine)
+
     def test_missing_secret_key_refuses_to_overwrite_sealed_macros(self) -> None:
         import ev_settings_data as cfg_data
         with tempfile.TemporaryDirectory() as td:

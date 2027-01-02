@@ -28,6 +28,24 @@ pub use hotkey::ToggleHotkey;
 mod interface;
 pub use interface::{Appearance, UiLanguage};
 
+/// Tên các phần mềm điều khiển từ xa mà MỌI nền tảng phải nhận ra (chữ thường, dò theo chuỗi con).
+///
+/// Mỗi nền tảng có danh sách riêng vì mã định danh khác nhau (bundle ID, tên exe, tên gói), và các
+/// danh sách đó đã lệch nhau (rà soát 02/01/2027). Đây là phần chung; ca kiểm
+/// `remote_brand_tests.rs` bắt buộc từng danh sách nền tảng chứa đủ các tên này.
+pub const REMOTE_APP_BRANDS: [&str; 10] = [
+    "rustdesk",
+    "anydesk",
+    "teamviewer",
+    "parsec",
+    "splashtop",
+    "todesk",
+    "sunlogin",
+    "ultraviewer",
+    "moonlight",
+    "nomachine",
+];
+
 mod json_strict;
 pub use json_strict::is_strict_json_object;
 

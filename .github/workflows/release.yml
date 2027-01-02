@@ -236,7 +236,6 @@ jobs:
           ./packaging/linux/build_deb.sh
           mkdir -p dist/EnVi-linux
           cp target/release/ev-ime-daemon dist/EnVi-linux/
-          cp target/release/libadapter_linux.so dist/EnVi-linux/
           cp packaging/linux/ibus-engine-ev dist/EnVi-linux/
           cp -r packaging/linux/fcitx5 dist/EnVi-linux/
           cp packaging/linux/ev-settings packaging/linux/ev_settings_data.py packaging/linux/ev_settings_gtk.py packaging/linux/ev_updater.py dist/EnVi-linux/
@@ -244,7 +243,6 @@ jobs:
           cp packaging/linux/ev.xml dist/EnVi-linux/
           cp packaging/linux/ev.desktop dist/EnVi-linux/
           cp packaging/linux/io.github.npst6.EV.metainfo.xml dist/EnVi-linux/
-          cp packaging/linux/snapcraft.yaml dist/EnVi-linux/
           cp LICENSE-MIT LICENSE-APACHE docs/legal/NOTICE dist/EnVi-linux/
           tar -czf dist/EnVi-linux-x86_64.tar.gz -C dist EnVi-linux
           cp dist/ev-ime_*.deb dist/EnVi-linux-x86_64.deb
@@ -274,11 +272,10 @@ jobs:
           ARCH=arm64 ./packaging/linux/build_deb.sh
           mkdir -p dist/EnVi-linux
           cp target/release/ev-ime-daemon dist/EnVi-linux/
-          cp target/release/libadapter_linux.so dist/EnVi-linux/
           cp packaging/linux/ibus-engine-ev dist/EnVi-linux/
           cp -r packaging/linux/fcitx5 dist/EnVi-linux/
           cp packaging/linux/ev-settings packaging/linux/ev_settings_data.py packaging/linux/ev_settings_gtk.py packaging/linux/ev_updater.py dist/EnVi-linux/
-          cp packaging/linux/ev.png packaging/linux/ev.xml packaging/linux/ev.desktop packaging/linux/io.github.npst6.EV.metainfo.xml packaging/linux/snapcraft.yaml dist/EnVi-linux/
+          cp packaging/linux/ev.png packaging/linux/ev.xml packaging/linux/ev.desktop packaging/linux/io.github.npst6.EV.metainfo.xml dist/EnVi-linux/
           cp LICENSE-MIT LICENSE-APACHE docs/legal/NOTICE dist/EnVi-linux/
           tar -czf dist/EnVi-linux-aarch64.tar.gz -C dist EnVi-linux
           cp dist/ev-ime_*_arm64.deb dist/EnVi-linux-aarch64.deb
@@ -311,7 +308,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: EnVi-android
-          path: dist/EnVi-android-arm64.apk
+          # Chưa có khóa ký ổn định thì build_apk.sh ra bản thử EnVi-android-arm64-debug.apk.
+          path: dist/EnVi-android-arm64*.apk
+          if-no-files-found: error
 
   publish-release:
     name: Publish GitHub Release with SHA256SUMS

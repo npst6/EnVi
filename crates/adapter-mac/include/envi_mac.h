@@ -98,6 +98,8 @@ void envi_mac_set_w_standalone_u_horn(
 size_t envi_mac_take_cursor_left(EnViMacHandle *handle);
 void envi_mac_set_tz_offset_secs(EnViMacHandle *handle, int32_t offset_secs);
 void envi_mac_set_never_accent_words(EnViMacHandle *handle, const char *lines_utf8);
+/* Từ vừa tự học (mỗi từ một dòng) hoặc NULL; giải phóng bằng envi_mac_free_string. */
+char *envi_mac_take_learned_words(EnViMacHandle *handle);
 
 uint8_t envi_mac_load_sidecar_dict(
     const uint8_t *data,

@@ -6,7 +6,7 @@ cask "ev" do
 
   url "https://github.com/npst6/EnVi/releases/download/v#{version}/EnVi-macos-#{arch}.dmg"
   name "EnVi"
-  desc "100% offline Vietnamese Input Method Engine written in Rust (198,261 words)"
+  desc "Vietnamese Input Method Engine with an offline typing core, written in Rust"
   homepage "https://npst6.github.io/EnVi/"
 
   app "EnVi.app"

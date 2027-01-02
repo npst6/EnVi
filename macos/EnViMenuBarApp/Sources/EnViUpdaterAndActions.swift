@@ -546,6 +546,16 @@ extension EnViMenuBarAppDelegate {
         }
     }
 
+    /// Lưu các từ bộ lõi vừa tự học vào cấu hình để lần mở máy sau còn nhớ (như bản Windows).
+    /// Gọi theo nhịp hẹn giờ và lúc thoát, không nằm trên đường xử lý phím.
+    func saveLearnedWords() {
+        guard let h = handle, let raw = envi_mac_take_learned_words(h) else { return }
+        defer { envi_mac_free_string(raw) }
+        if config.addLearnedWords(String(cString: raw)) {
+            config.save()
+        }
+    }
+
     /// Tệp đoạn gõ chứa chữ thật nên chỉ giữ 7 ngày (chủ dự án chốt 02/01/2027). Chạy ở luồng nền.
     func pruneTypingReports() {
         let dir = EnViMenuConfig.fileURL.deletingLastPathComponent().appendingPathComponent("loi-go").path

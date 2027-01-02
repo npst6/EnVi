@@ -614,6 +614,10 @@ fn group10_extreme_boundaries_unicode_and_composition_recall() {
         );
     }
 
+    // Trước 02/01/2027 đoạn trên không khẳng định gì: sau các ký tự lạ lõi vẫn phải gõ được tiếng Việt.
+    eng.reset_word();
+    assert_eq!(type_legacy(&mut eng, "vieetj ", &focus), "việt ");
+
     // 4: Chuỗi 200 ký tự liên tục không dấu cách rồi 200 Backspace -> không panic, không vượt cap
     let mut long_seq = "a".repeat(200);
     long_seq.push_str(&"\x08".repeat(200));

@@ -202,15 +202,17 @@ jobs:
           chmod +x packaging/linux/ibus-engine-ev packaging/linux/build_deb.sh
           PATH="$PWD/target/release:$PATH" ./packaging/linux/ibus-engine-ev --self-test
           python3 packaging/linux/ev_updater.py --self-test
-          ./packaging/linux/build_deb.sh
-          dpkg-deb --info dist/ev-ime_*.deb
-      - name: Build native fcitx5 C++ addon & verify Android JNI C syntax
+      # Dựng addon fcitx5 trước khi đóng .deb để gói lấy được envi.so (02/01/2027).
+      - name: Build native fcitx5 C++ addon, .deb package & verify Android JNI C syntax
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq cmake g++ pkg-config libfcitx5core-dev libfcitx5utils-dev
           cmake -S packaging/linux/fcitx5 -B dist/fcitx5-build
           cmake --build dist/fcitx5-build --parallel
           test -f dist/fcitx5-build/envi.so
+          ./packaging/linux/build_deb.sh
+          dpkg-deb --info dist/ev-ime_*.deb
+          dpkg-deb --contents dist/ev-ime_*.deb | grep -q 'envi\.so'
           if [ -n "${JAVA_HOME:-}" ] && [ -f "$JAVA_HOME/include/jni.h" ]; then
             gcc -fsyntax-only -Wall -Wextra -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I crates/adapter-mobile/include packaging/android/jni/envi_jni.c
           fi
