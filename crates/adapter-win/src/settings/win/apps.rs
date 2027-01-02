@@ -4,6 +4,7 @@
 //! Tên và biểu tượng thật của các app: app đang mở, hoặc app đã lưu trong danh sách.
 
 use std::ffi::c_void;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::ptr;
 
@@ -25,25 +26,34 @@ const HIDDEN: [&str; 4] = [
     "systemsettings.exe",
 ];
 
+/// Hàm gọi ngược của `EnumWindows`. Rà soát 02/01/2027: phải kiểm con trỏ rỗng và chặn panic, vì
+/// panic văng qua ranh giới `extern "system"` là làm sập cả tiến trình đang giữ bộ bắt phím.
 unsafe extern "system" fn collect(hwnd: Handle, param: isize) -> i32 {
     const GW_OWNER: u32 = 4;
-    // SAFETY: `param` là con trỏ tới Vec trong `running`, còn sống vì EnumWindows chạy đồng bộ.
-    unsafe {
-        let pids = &mut *(param as *mut Vec<u32>);
-        let mut pid = 0;
-        let _ = GetWindowThreadProcessId(hwnd, &mut pid);
-        // Bỏ qua cửa sổ của chính EnVi trước: hỏi độ dài tiêu đề của nó là gửi thông điệp cho mình.
-        if pid != 0
-            && pid != std::process::id()
-            && !pids.contains(&pid)
-            && IsWindowVisible(hwnd) != 0
-            && GetWindow(hwnd, GW_OWNER).is_null()
-            && GetWindowTextLengthW(hwnd) > 0
-        {
-            pids.push(pid);
-        }
+    if param == 0 {
+        return 0;
     }
-    1
+    let listed = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `param` khác 0 và là con trỏ tới Vec trong `running`, còn sống và không ai khác
+        // mượn vì EnumWindows chạy đồng bộ trên chính luồng gọi; `pid` là con trỏ ra hợp lệ.
+        unsafe {
+            let pids = &mut *(param as *mut Vec<u32>);
+            let mut pid = 0;
+            let _ = GetWindowThreadProcessId(hwnd, &mut pid);
+            // Bỏ qua cửa sổ của chính EnVi trước: hỏi độ dài tiêu đề của nó là gửi thông điệp cho mình.
+            if pid != 0
+                && pid != std::process::id()
+                && !pids.contains(&pid)
+                && IsWindowVisible(hwnd) != 0
+                && GetWindow(hwnd, GW_OWNER).is_null()
+                && GetWindowTextLengthW(hwnd) > 0
+            {
+                pids.push(pid);
+            }
+        }
+    }));
+    // Gặp lỗi thì dừng liệt kê thay vì đi tiếp với danh sách có thể dở dang.
+    i32::from(listed.is_ok())
 }
 
 fn path_of(pid: u32) -> Option<String> {

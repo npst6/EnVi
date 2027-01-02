@@ -119,6 +119,7 @@ extern "system" {
     fn GetTickCount() -> u32;
 }
 
+// Chữ ký các hàm trong bảng COM của UI Automation; `transmute` ô của bảng sang đúng các kiểu này.
 type Release = unsafe extern "system" fn(*mut c_void) -> u32;
 type GetElement = unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32;
 type GetInt = unsafe extern "system" fn(*mut c_void, *mut i32) -> i32;
@@ -366,6 +367,7 @@ fn watch_focus(receiver: &Receiver<()>) -> Result<(), String> {
 /// # Safety
 /// `object` là đối tượng COM còn sống và có ít nhất `slot + 1` hàm trong bảng.
 unsafe fn method(object: *mut c_void, slot: usize) -> *const c_void {
+    // SAFETY: theo điều kiện của hàm, đầu đối tượng COM là con trỏ tới bảng hàm có ít nhất `slot + 1` ô.
     *(*object.cast::<*const *const c_void>()).add(slot)
 }
 
@@ -429,6 +431,9 @@ impl Element {
     /// # Safety
     /// `self.0` là `IUIAutomationElement` hợp lệ và KHÔNG phải ô mật khẩu.
     unsafe fn has_nonempty_selection(&self) -> bool {
+        // SAFETY (cả thân hàm): mỗi `transmute` lấy đúng ô của bảng hàm theo `UIAutomationClient.h` với
+        // chữ ký khớp kiểu đã khai ở đầu tệp; con trỏ ra đều là biến cục bộ còn sống; mỗi đối tượng COM nhận
+        // về được bọc ngay trong `Element` nên trả lại đúng một lần; BSTR chỉ đọc trong độ dài rồi giải phóng một lần.
         let mut pat_raw = ptr::null_mut();
         let get_pat: GetPattern = std::mem::transmute(method(self.0, GET_CURRENT_PATTERN));
         if get_pat(self.0, PATTERN_TEXT, &mut pat_raw) < 0 {
@@ -474,6 +479,9 @@ impl Element {
     /// # Safety
     /// `self.0` là `IUIAutomationElement` hợp lệ và KHÔNG phải ô mật khẩu.
     unsafe fn caret_state(&self) -> (bool, Option<String>) {
+        // SAFETY (cả thân hàm): mỗi `transmute` lấy đúng ô của bảng hàm theo `UIAutomationClient.h` với
+        // chữ ký khớp kiểu đã khai ở đầu tệp; con trỏ ra đều là biến cục bộ còn sống; mỗi đối tượng COM nhận
+        // về được bọc ngay trong `Element` nên trả lại đúng một lần; BSTR chỉ đọc trong độ dài rồi giải phóng một lần.
         let mut pat_raw = ptr::null_mut();
         let get_pat: GetPattern = std::mem::transmute(method(self.0, GET_CURRENT_PATTERN));
         if get_pat(self.0, PATTERN_TEXT, &mut pat_raw) < 0 {
@@ -544,6 +552,9 @@ impl Element {
 /// # Safety
 /// `automation` là một `IUIAutomation` còn sống.
 unsafe fn probe_web_selection_fast(automation: *mut c_void) -> bool {
+    // SAFETY (cả thân hàm): mỗi `transmute` lấy đúng ô của bảng hàm theo `UIAutomationClient.h` với
+    // chữ ký khớp kiểu đã khai ở đầu tệp; con trỏ ra đều là biến cục bộ còn sống; mỗi đối tượng COM nhận
+    // về được bọc ngay trong `Element` nên trả lại đúng một lần; BSTR chỉ đọc trong độ dài rồi giải phóng một lần.
     if !WATCH_PAGE.load(Ordering::Relaxed) || is_password() {
         return true;
     }
@@ -593,6 +604,9 @@ unsafe fn probe_web_selection_fast(automation: *mut c_void) -> bool {
 /// # Safety
 /// `automation` là một `IUIAutomation` còn sống.
 unsafe fn look_at_focus(automation: *mut c_void) {
+    // SAFETY (cả thân hàm): mỗi `transmute` lấy đúng ô của bảng hàm theo `UIAutomationClient.h` với
+    // chữ ký khớp kiểu đã khai ở đầu tệp; con trỏ ra đều là biến cục bộ còn sống; mỗi đối tượng COM nhận
+    // về được bọc ngay trong `Element` nên trả lại đúng một lần; BSTR chỉ đọc trong độ dài rồi giải phóng một lần.
     // Đọc "đời" trước khi hỏi: nếu ô đổi trong lúc app đích trả lời thì câu trả lời này bị bỏ.
     let generation = WATCH.generation();
     let window = GetForegroundWindow() as u64 & 0xffff_ffff;
@@ -656,6 +670,9 @@ unsafe fn look_at_focus(automation: *mut c_void) {
 /// # Safety
 /// `automation` là một `IUIAutomation` còn sống.
 unsafe fn page_of(automation: *mut c_void, focused: Element, has_selection: bool) -> Option<u64> {
+    // SAFETY (cả thân hàm): mỗi `transmute` lấy đúng ô của bảng hàm theo `UIAutomationClient.h` với
+    // chữ ký khớp kiểu đã khai ở đầu tệp; con trỏ ra đều là biến cục bộ còn sống; mỗi đối tượng COM nhận
+    // về được bọc ngay trong `Element` nên trả lại đúng một lần; BSTR chỉ đọc trong độ dài rồi giải phóng một lần.
     let mut raw = ptr::null_mut();
     let get_walker: GetElement = std::mem::transmute(method(automation, GET_CONTROL_VIEW_WALKER));
     if get_walker(automation, &mut raw) < 0 {

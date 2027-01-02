@@ -37,15 +37,20 @@ fn is_mod_down_tracked(vk: i32, now_ms: u32) -> bool {
     })
 }
 
+/// Hàm gọi ngược `WH_KEYBOARD_LL`. Chỉ đọc `l_param` sau khi kiểm `code >= 0` và khác rỗng; mọi
+/// xử lý nằm trong `catch_unwind`; các lời gọi `CallNextHookEx` chuyển nguyên tham số Windows đưa vào.
 unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: isize) -> isize {
     hook_heartbeat();
     if code < 0 || l_param == 0 {
+        // SAFETY: chuyển tiếp nguyên ba tham số nhận từ Windows.
         return CallNextHookEx(ptr::null_mut(), code, w_param, l_param);
     }
     // Track physical key releases so real fast double-taps (`ee`, `dd`, `aa`, `oo`, `uu`)
     // are NEVER confused with held-key auto-repeat (games WASD / held Backspace).
     if w_param == WM_KEYUP || w_param == WM_SYSKEYUP {
         let _ = catch_unwind(AssertUnwindSafe(|| {
+            // SAFETY: `code >= 0` và `l_param != 0` đã kiểm ở trên nên đây là `KBDLLHOOKSTRUCT` hợp lệ,
+            // sống suốt lời gọi hook này.
             let kb = unsafe { &*(l_param as *const KBDLLHOOKSTRUCT) };
             if kb.dw_extra_info != synthetic_tag() && (kb.vk_code as usize) < 256 {
                 let is_cs_up = is_ctrl_or_shift_vk(kb.vk_code);
@@ -81,6 +86,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             return false;
         }
         // Máy đơ cứng khiến sự kiện phím bị trễ >800 ms: bỏ qua không chèn xóa lùi để không làm lệch chữ.
+        // SAFETY: `GetTickCount` không nhận tham số.
         if crate::win_os::is_stale_key_event(unsafe { GetTickCount() }, kb.time) {
             HOST.with(|cell| {
                 if let Ok(mut guard) = cell.try_borrow_mut() {
@@ -246,6 +252,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             return false;
         }
 
+        // SAFETY: `GetForegroundWindow` không nhận tham số; HWND rỗng được các hàm đọc tên xử lý.
         let fg = unsafe { GetForegroundWindow() };
         let fg_id = fg as usize as u64;
 
@@ -365,10 +372,13 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
 
             let mut key_state = [0u8; 256];
             let mut uni_buf = [0u16; 4];
+            // SAFETY: `GetKeyState` chỉ đọc trạng thái phím của luồng này.
             let caps_on = (unsafe { GetKeyState(VK_CAPITAL) } & 1) != 0;
             let uni_char = if kb.vk_code == VK_PACKET {
                 char::from_u32(kb.scan_code)
             } else {
+                // SAFETY: `key_state` dài đúng 256 byte và `uni_buf` đúng 4 phần tử như cỡ đã khai cho
+                // `ToUnicodeEx`; `fg` chỉ dùng để hỏi luồng sở hữu, HWND rỗng hay đã hủy cho kết quả 0.
                 let (from_to_uni, is_dead_key) = unsafe {
                     if shift {
                         key_state[VK_SHIFT as usize] |= 0x80;
@@ -462,6 +472,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             }
 
             // AltGr = Ctrl + Alt phải: nếu ra chữ ngoài ASCII thì đang gõ chữ, không phải phím tắt.
+            // SAFETY (cho hai khối `GetAsyncKeyState` bên dưới): hàm chỉ đọc trạng thái phím hệ thống.
             let altgr_text = ctrl
                 && alt
                 && unsafe { GetAsyncKeyState(VK_RMENU) } < 0
@@ -613,6 +624,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
     }
 }
 
+/// Hàm gọi ngược của đồng hồ 3 giây: không nhận con trỏ nào cần đọc, việc cài lại hook nằm trong `catch_unwind`.
 unsafe extern "system" fn hook_watchdog(_: *mut c_void, _: u32, _: usize, _: u32) {
     let mut info = LASTINPUTINFO {
         cb_size: std::mem::size_of::<LASTINPUTINFO>() as u32,
@@ -626,29 +638,32 @@ unsafe extern "system" fn hook_watchdog(_: *mut c_void, _: u32, _: usize, _: u32
     }
 }
 
+/// Hàm gọi ngược `WH_MOUSE_LL`: không đọc `l_param`. Rà soát 02/01/2027: nhịp tim và hai lời gọi
+/// `win32_focus` từng nằm ngoài `catch_unwind`; nay mọi việc của EnVi đều ở trong.
 unsafe extern "system" fn ll_mouse_proc(code: i32, w_param: usize, l_param: isize) -> isize {
-    mouse_heartbeat();
-    if code >= 0
-        && (w_param == WM_LBUTTONDOWN || w_param == WM_LBUTTONUP || w_param == WM_RBUTTONDOWN)
-    {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        mouse_heartbeat();
+        if code < 0
+            || !(w_param == WM_LBUTTONDOWN || w_param == WM_LBUTTONUP || w_param == WM_RBUTTONDOWN)
+        {
+            return;
+        }
         crate::win32_focus::clear_caret_text();
         // Chỉ đọc lại chữ trước con trỏ khi nhấp đặt con trỏ; lúc thả chuột (`WM_LBUTTONUP`)
         // có thể vừa kéo bôi đen xong nên chỉ xóa sạch bộ đệm để tránh lệch pha khi xóa/gõ đè.
         if w_param != WM_LBUTTONUP {
             crate::win32_focus::check_again();
         }
-        let _ = catch_unwind(AssertUnwindSafe(|| {
-            HOST.with(|cell| {
-                if let Ok(mut guard) = cell.try_borrow_mut() {
-                    if let Some(st) = guard.as_mut() {
-                        st.pending_ctrl_shift = false;
-                        st.session.reset_word();
-                        st.last_title_check_ms = 0;
-                    }
+        HOST.with(|cell| {
+            if let Ok(mut guard) = cell.try_borrow_mut() {
+                if let Some(st) = guard.as_mut() {
+                    st.pending_ctrl_shift = false;
+                    st.session.reset_word();
+                    st.last_title_check_ms = 0;
                 }
-            });
-        }));
-    }
+            }
+        });
+    }));
+    // SAFETY: chuyển tiếp nguyên ba tham số nhận từ Windows.
     CallNextHookEx(ptr::null_mut(), code, w_param, l_param)
 }
-
