@@ -447,10 +447,12 @@ class TestLinuxUpdater(unittest.TestCase):
                  mock.patch.object(upd, "is_user_install_writable", return_value=True), \
                  mock.patch.object(upd, "fetch_signed_release_tag", return_value="v0.2.0"), \
                  mock.patch.object(upd, "perform_update", return_value=True) as m_upd:
-                th = upd.start_background_updater("0.1.0", "ev-ime-daemon", lambda: next(idle_vals, 40.0))
+                idle_fn = lambda: next(idle_vals, 40.0)  # noqa: E731
+                th = upd.start_background_updater("0.1.0", "ev-ime-daemon", idle_fn)
                 th.join(timeout=2.0)
                 self.assertFalse(th.is_alive())
-                m_upd.assert_called_once_with("v0.2.0", "ev-ime-daemon")
+                # 02/01/2027: luồng nền phải trao hàm đo thời gian rảnh để kiểm lại ngay trước `ibus restart`.
+                m_upd.assert_called_once_with("v0.2.0", "ev-ime-daemon", idle_seconds=idle_fn)
 
     def test_missing_secret_key_refuses_to_overwrite_sealed_macros(self) -> None:
         import ev_settings_data as cfg_data

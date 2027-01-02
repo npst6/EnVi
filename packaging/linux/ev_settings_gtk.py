@@ -356,11 +356,32 @@ class SettingsWindow:
         """Đổi là có hiệu lực ngay: ghi tệp rồi báo bộ gõ. Ghi hỏng thì nói thật."""
         try:
             self.config = write()
+        except data.SymlinkedConfig:
+            self.message(self.t(data.TEXT["config_symlink"]))
+            return False
+        except data.SecretKeyMissing:
+            # Rà soát 02/01/2027: lỗi này từng không ai bắt nên bấm Thêm không có gì xảy ra. Nay hỏi người
+            # dùng có chịu mất danh sách cũ để tạo khóa mới không, rồi mới ghi lại.
+            if not self.confirm(self.t(data.TEXT["key_lost"])):
+                return False
+            try:
+                self.store.discard_unreadable_private()
+            except (OSError, ValueError) as exc:
+                self.message(self.t(data.TEXT["save_failed"]).format(exc))
+                return False
+            return self.apply(write)
         except (OSError, ValueError) as exc:
             self.message(self.t(data.TEXT["save_failed"]).format(exc))
             return False
         data.notify_engine()
         return True
+    def confirm(self, text: str) -> bool:
+        """Hộp hỏi Có/Không cho việc không hoàn tác được. UNVERIFIED_ON_HOST: chưa bấm thử trên Linux thật."""
+        dialog = Gtk.MessageDialog(transient_for=self.window, modal=True, message_type=Gtk.MessageType.WARNING,
+                                   buttons=Gtk.ButtonsType.YES_NO, text=text)
+        answer = styled(dialog, "envi").run()
+        dialog.destroy()
+        return answer == Gtk.ResponseType.YES
     def message(self, text: str) -> None:
         dialog = Gtk.MessageDialog(transient_for=self.window, modal=True, message_type=Gtk.MessageType.INFO,
                                    buttons=Gtk.ButtonsType.OK, text=text)
@@ -655,6 +676,9 @@ def run() -> int:
     app = SettingsWindow()
     app.window.connect("destroy", lambda _w: Gtk.main_quit())
     app.window.show_all()
+    if app.store.is_symlinked():
+        # Cửa sổ đang hiện giá trị mặc định vì tệp cấu hình bị bỏ qua: nói ngay lý do, đừng để người dùng đoán.
+        GLib.idle_add(lambda: app.message(app.t(data.TEXT["config_symlink"])) and False)
     Gtk.main()
     return 0
 # ---- Chụp ảnh nghiệm thu (CI chạy dưới xvfb) ----

@@ -206,7 +206,31 @@ TEXT = {
                    "Note the keys you pressed and the text you wanted, then report it"),
     "report_btn": ("Báo lỗi", "Report"),
     "save_failed": ("Không lưu được cài đặt: {}", "Could not save settings: {}"),
+    "key_lost": (
+        "Không mở được danh sách gõ tắt và ứng dụng đã lưu: tệp khóa ~/.local/share/ev/secret.key bị mất "
+        "hoặc đã đổi. Nếu bạn còn bản sao tệp khóa, hãy chép lại rồi mở lại Cài đặt.\n\n"
+        "Tạo khóa mới và bắt đầu danh sách trống? Gõ tắt và danh sách ứng dụng cũ sẽ mất "
+        "(khối đã mã hóa còn nằm trong config.json.bak).",
+        "Your saved shortcuts and app list cannot be opened: the key file ~/.local/share/ev/secret.key is "
+        "missing or has changed. If you have a copy of the key file, restore it and reopen Settings.\n\n"
+        "Create a new key and start with empty lists? The old shortcuts and app list will be lost "
+        "(the encrypted block stays in config.json.bak).",
+    ),
+    "config_symlink": (
+        "~/.config/ev/config.json là một liên kết mềm nên bộ gõ không đọc nó và đang chạy bằng cài đặt "
+        "mặc định. Hãy thay liên kết bằng tệp thật rồi mở lại Cài đặt.",
+        "~/.config/ev/config.json is a symbolic link, so the input method ignores it and runs on default "
+        "settings. Replace the link with a regular file, then reopen Settings.",
+    ),
 }
+
+
+class SecretKeyMissing(RuntimeError):
+    """Có khối gõ tắt đã mã hóa nhưng không còn khóa mở được: ghi đè là mất dữ liệu của người dùng."""
+
+
+class SymlinkedConfig(OSError):
+    """`config.json` là liên kết mềm: bộ lõi Rust không đọc, nên ở đây cũng không đọc và không ghi."""
 
 
 def is_english(lang: str, env: dict | None = None) -> bool:
@@ -342,7 +366,9 @@ def unseal_private(key: bytes, sealed: str) -> tuple[dict[str, str], list[str]] 
 
 def _read_dict(path: pathlib.Path) -> dict | None:
     try:
-        if path.stat().st_size > MAX_CONFIG_BYTES:
+        # Cùng luật với bộ lõi Rust (`is_safe_regular_file`): liên kết mềm bị bỏ qua. Đọc theo nó thì cửa
+        # sổ Cài đặt hiện một cấu hình còn bộ gõ chạy cấu hình khác (rà soát 02/01/2027).
+        if path.is_symlink() or path.stat().st_size > MAX_CONFIG_BYTES:
             return None
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError, RecursionError):
@@ -373,6 +399,22 @@ class Store:
         self.backup = self.path.with_name(self.path.name + ".bak")
         self.key_path = key_path or _infer_key_path(self.path)
 
+    def is_symlinked(self) -> bool:
+        return self.path.is_symlink()
+
+    def private_unreadable(self) -> bool:
+        """Tệp có khối `v1:` nhưng không mở được (mất hoặc sai `secret.key`)."""
+        data = self.load()
+        sealed = data.get("sealed")
+        return isinstance(sealed, str) and sealed.startswith(SEALED_PREFIX) and "macros" not in data and "bypassApps" not in data
+
+    def discard_unreadable_private(self) -> dict:
+        """Lối khôi phục khi mất khóa: bỏ khối cũ (vẫn còn trong `config.json.bak`), bắt đầu danh sách
+        trống với khóa mới. Chỉ gọi sau khi người dùng đã đồng ý mất gõ tắt cũ."""
+        def start_empty(data: dict) -> None:
+            data["macros"], data["bypassApps"] = {}, []
+        return self.update(start_empty, discard_unreadable=True)
+
     def load(self) -> dict:
         data = _read_dict(self.path)
         if data is None:
@@ -390,18 +432,21 @@ class Store:
                     data["bypassApps"] = apps
         return data
 
-    def update(self, change) -> dict:
+    def update(self, change, discard_unreadable: bool = False) -> dict:
+        if self.is_symlinked():
+            # Ghi nguyên tử sẽ lặng lẽ thay liên kết bằng tệp thật và bỏ rơi tệp đích của người dùng.
+            raise SymlinkedConfig(tr(TEXT["config_symlink"], is_english("auto")))
         data = self.load()
         raw_sealed = data.get("sealed")
         had_v1 = isinstance(raw_sealed, str) and raw_sealed.startswith(SEALED_PREFIX)
         # Nếu tệp có khối `v1:` nhưng không mở được (thiếu hoặc sai `secret.key`),
         # giữ nguyên khối cũ khi người dùng chỉ sửa cài đặt khác để tránh xóa mất gõ tắt.
-        unreadable_v1 = had_v1 and ("macros" not in data and "bypassApps" not in data)
+        unreadable_v1 = had_v1 and ("macros" not in data and "bypassApps" not in data) and not discard_unreadable
         change(data)
         disk_data = dict(data)
         touched_private = "macros" in data or "bypassApps" in data
         if unreadable_v1 and touched_private:
-            raise RuntimeError("Thiếu khóa secret.key: từ chối ghi đè khối gõ tắt đã mã hóa")
+            raise SecretKeyMissing("Thiếu khóa secret.key: từ chối ghi đè khối gõ tắt đã mã hóa")
         if (had_v1 and not unreadable_v1) or touched_private:
             key = _load_or_create_secret_key(self.key_path)
             sealed_val = seal_private(key, macros_of(data), bypass_of(data))
