@@ -1,24 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
-"""Bộ kiểm thử đơn vị toàn diện (0 phụ thuộc ngoài) cho 3 mô-đun Python Linux:
-`ibus-engine-ev`, `ev_updater.py`, và `ev_settings_data.py`.
+"""Bộ kiểm thử đơn vị (0 phụ thuộc ngoài) cho cầu nối IBus `ibus-engine-ev`.
 
 Chạy được trên cả macOS lẫn Linux không cần GTK/IBus thật nhờ lớp giả lập `gi.repository`."""
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import io
+import contextlib
 import json
 import os
 import pathlib
-import select
-import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import types
 import unittest
@@ -27,9 +21,6 @@ from unittest import mock
 LINUX_DIR = pathlib.Path(__file__).resolve().parent
 if str(LINUX_DIR) not in sys.path:
     sys.path.insert(0, str(LINUX_DIR))
-
-import ev_settings_data as cfg  # noqa: E402
-import ev_updater as upd  # noqa: E402
 
 
 def _load_ibus_module() -> dict:
@@ -257,8 +248,9 @@ class TestIBusEngine(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DISPLAY": ":0"}, clear=True), \
              mock.patch("shutil.which", side_effect=lambda c: "/bin/" + c if c == "xprop" else None), \
              mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired("xprop", 0.05)):
-            # Khi timeout phải giữ giá trị cache cũ.
-            self.assertEqual(ns["detect_linux_remote_session"](), ("Code", False))
+            # Rà soát 02/01/2027: hỏi không kịp thì không còn giữ tên ứng dụng trước ("Code") nữa mà dùng
+            # tên trung tính; cờ "từ xa" của lần trước vẫn giữ (xem TestIBusBridgeAudit).
+            self.assertEqual(ns["detect_linux_remote_session"](), ("ibus", False))
 
     def test_remote_url_is_decided_by_host_not_by_words_in_the_page_address(self) -> None:
         # Rà soát 02/01/2027: trang mã nguồn hay trang tìm kiếm có chữ "rustdesk", "anydesk" bị coi là phiên từ xa.
@@ -356,6 +348,7 @@ class TestIBusEngine(unittest.TestCase):
                  "detect_linux_remote_session": lambda: ("ibus", False),
                  "read_atspi_context": lambda: ("Firefox", "https://remotedesktop.google.com/access"),
                  "load_toggle_hotkey": lambda: "ctrl+shift",
+                 "load_macro_in_english": lambda: False,
              }), \
              mock.patch.object(ns["signal"], "SIGUSR1", 10, create=True), \
              mock.patch("signal.signal") as m_sig:
@@ -494,6 +487,196 @@ class TestIBusEngine(unittest.TestCase):
                 eng.do_destroy()
                 self.assertTrue(eng.destroyed)
                 self.assertEqual(ns["unescape_ipc"](r"C:\\new\\readme\nline2"), "C:\\new\\readme\nline2")
+
+
+class _TaggedDaemon(_FakeDaemonProc):
+    """Bộ lõi giả trả lời đúng kiểu bản thật: lệnh có mã `#<số>` thì câu trả lời mang lại mã đó.
+    Câu trả lời nằm chờ trong `pending` cho tới khi cầu nối đọc, như dữ liệu nằm trong ống."""
+
+    def __init__(self, replies: dict[str, str]) -> None:
+        super().__init__()
+        self.pending: list[str] = []
+        self._replies = replies
+
+    def write(self, data: str) -> int:
+        super().write(data)
+        cmd, tag = data.strip(), ""
+        if cmd.startswith("#"):
+            tag, _, cmd = cmd.partition(" ")
+            tag += " "
+        reply = self._replies.get(cmd, self._replies.get(cmd.split(" ")[0], "PASS"))
+        self.pending.append(f"{tag}{reply}\n")
+        return len(data)
+
+    def readline(self) -> str:
+        return self.pending.pop(0) if self.pending else ""
+
+
+class TestIBusBridgeAudit(unittest.TestCase):
+    """Ca hồi quy cho các lỗi của đợt rà soát 02/01/2027 ở cầu nối IBus."""
+
+    def setUp(self) -> None:
+        self.ns = _load_ibus_module()
+
+    def _engine(self, proc, select_fn=None, **ns_overrides):
+        """Dựng một EnViIBusEngine trên `gi` giả; trả về (engine, FakeIBus, hàm dọn)."""
+        ns = self.ns
+        gi_mod, repo_mod, FakeIBus, _atspi, _idles = _make_fake_gi()
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.dict(sys.modules, {"gi": gi_mod, "gi.repository": repo_mod}))
+        stack.enter_context(mock.patch.dict(ns, {
+            "spawn_daemon": lambda: proc,
+            "detect_linux_remote_session": lambda: ("gedit", False),
+            "read_atspi_context": lambda: ("", ""),
+            "load_toggle_hotkey": lambda: "ctrl+shift",
+            "load_macro_in_english": lambda: False,
+            **ns_overrides,
+        }))
+        stack.enter_context(mock.patch("signal.signal"))
+        stack.enter_context(mock.patch("select.select", side_effect=select_fn or (lambda r, w, x, t: (r, [], []))))
+        self.addCleanup(stack.close)
+        before = set(FakeIBus.Engine.__subclasses__())
+        ns["run_ibus_engine"]()
+        (engine_cls,) = set(FakeIBus.Engine.__subclasses__()) - before
+        return engine_cls(), FakeIBus
+
+    def test_late_daemon_answer_is_dropped_not_read_for_the_next_command(self) -> None:
+        # Máy bận lúc khởi động: câu trả lời đầu tiên của bộ lõi đến sau hạn chờ 0,6 giây và nằm lại trong
+        # ống. Trước đây mọi lệnh sau đó đọc nhầm câu trả lời của lệnh trước, lệch mãi không hết.
+        proc = _TaggedDaemon({"TZ": "OK", "FOCUS": "EPOCH|2", "CHAR v": "PREEDIT|v", "CHAR i": "PREEDIT|vi"})
+        late = {"left": 1}
+
+        def slow_select(readers, _w, _x, _timeout):
+            if late["left"] > 0:
+                late["left"] -= 1
+                return ([], [], [])
+            return (readers, [], []) if proc.pending else ([], [], [])
+
+        eng, _ibus = self._engine(proc, slow_select)
+        self.assertTrue(proc.commands[0].startswith("#"), "lệnh phải mang mã yêu cầu")
+        self.assertEqual(eng._send("CHAR v"), "PREEDIT|v")
+        self.assertEqual(eng._send("CHAR i"), "PREEDIT|vi")
+        self.assertEqual(proc.pending, [], "không để sót câu trả lời nào trong ống")
+        self.assertFalse(proc.terminated, "trả lời chậm lúc khởi động không phải lý do tắt bộ lõi")
+
+    def test_reply_matching_is_by_request_id(self) -> None:
+        match_reply = self.ns["match_reply"]
+        self.assertEqual(self.ns["tag_request"](7, "CHAR a"), "#7 CHAR a")
+        self.assertEqual(match_reply(7, "#7 PREEDIT|a\n"), ("mine", "PREEDIT|a"))
+        self.assertEqual(match_reply(7, "#6 OK\n"), ("stale", "OK"))
+        self.assertEqual(match_reply(7, "#7 COMMIT|#1 x \n"), ("mine", "COMMIT|#1 x "))
+        # Bộ lõi bản cũ không biết mã yêu cầu: vẫn dùng được câu trả lời, không coi là rác.
+        self.assertEqual(match_reply(7, "PREEDIT|a\n"), ("legacy", "PREEDIT|a"))
+        self.assertEqual(match_reply(7, "#x PASS\n"), ("legacy", "#x PASS"))
+
+    def test_macros_in_english_mode_still_reach_the_daemon(self) -> None:
+        # "Dùng gõ tắt cả khi gõ tiếng Anh" trước đây vô tác dụng trên Linux: cầu nối trả phím về ứng dụng
+        # ngay khi tắt tiếng Việt, bộ lõi không bao giờ thấy phím để khớp gõ tắt.
+        proc = _FakeDaemonProc()
+        eng, _ibus = self._engine(proc, load_macro_in_english=lambda: True)
+        eng.do_focus_in()
+        eng._vn_enabled = False
+        proc.commands.clear()
+        proc._responses = ["PREEDIT|v", "PREEDIT|vn", "COMMIT|Việt Nam "]
+        self.assertTrue(eng.do_process_key_event(ord("v"), 47, 0))
+        self.assertTrue(eng.do_process_key_event(ord("n"), 49, 0))
+        self.assertTrue(eng.do_process_key_event(0x20, 57, 0))
+        self.assertEqual(proc.commands, ["CHAR v", "CHAR n", "SPACE"])
+        self.assertEqual(eng.committed[-1], "Việt Nam ")
+
+        # Tắt tùy chọn thì chế độ tiếng Anh vẫn không gửi phím nào cho bộ lõi.
+        off_proc = _FakeDaemonProc()
+        off, _ibus = self._engine(off_proc, load_macro_in_english=lambda: False)
+        off.do_focus_in()
+        off._vn_enabled = False
+        off_proc.commands.clear()
+        self.assertFalse(off.do_process_key_event(ord("v"), 47, 0))
+        self.assertEqual(off_proc.commands, [])
+
+    def test_held_key_repeats_only_dropped_while_composing_vietnamese(self) -> None:
+        proc = _FakeDaemonProc()
+        eng, _ibus = self._engine(proc, load_macro_in_english=lambda: True)
+        eng.do_focus_in()
+
+        def hold(keyval: int, keycode: int, replies: list[str]) -> list[bool]:
+            """Bấm rồi giữ: hai sự kiện nhấn liền nhau của cùng một phím, chưa nhả."""
+            proc._responses = list(replies)
+            eng._held.release(keycode)
+            return [eng.do_process_key_event(keyval, keycode, 0) for _ in replies]
+
+        # Đang gõ tiếng Việt: nhịp lặp lỡ tay vẫn bị bỏ như trước (phím thứ hai bị nuốt, không tới bộ lõi).
+        proc.commands.clear()
+        proc._responses = ["PREEDIT|d"]
+        self.assertEqual([eng.do_process_key_event(ord("d"), 32, 0) for _ in range(2)], [True, True])
+        self.assertEqual(proc.commands, ["CHAR d"])
+        eng._clear_preedit()
+
+        # Ô mật khẩu: giữ phím phải lặp bình thường.
+        eng._is_password = True
+        self.assertEqual(hold(ord("j"), 36, ["PASS", "PASS"]), [False, False])
+        eng._is_password = False
+
+        # Ứng dụng "luôn gõ tiếng Anh" (bộ lõi trả PASS cho phím đầu): giữ j/k trong vim phải lặp ngay.
+        self.assertEqual(hold(ord("k"), 37, ["PASS", "PASS"]), [False, False])
+
+        # Chế độ tiếng Anh có gõ tắt: bộ lõi có nhận phím nhưng người dùng đang gõ tiếng Anh, không nuốt.
+        eng._vn_enabled = False
+        self.assertEqual(hold(ord("l"), 38, ["PREEDIT|l", "PREEDIT|ll"]), [True, True])
+        self.assertEqual(eng._preedit, "ll")
+
+    def test_probe_timeout_uses_neutral_token_not_the_previous_app(self) -> None:
+        # Hỏi cửa sổ không kịp mà giữ tên ứng dụng trước thì "luôn gõ tiếng Anh" và chế độ Việt/Anh của
+        # ứng dụng trước bị áp nhầm cho cửa sổ mới. Cờ "từ xa" thì vẫn giữ để không chèn chữ sang máy kia.
+        ns = self.ns
+        timeout = subprocess.TimeoutExpired("xprop", 0.05)
+        env = mock.patch.dict(os.environ, {"DISPLAY": ":0"}, clear=True)
+        which = mock.patch("shutil.which", side_effect=lambda c: "/bin/" + c if c == "xprop" else None)
+        for previous, expected in ((("kitty", False), ("ibus", False)), (("linux-remote", True), ("linux-remote", True))):
+            ns["_REMOTE_CACHE_TS"], ns["_REMOTE_CACHE_VAL"] = 0.0, previous
+            with env, which, mock.patch("subprocess.run", side_effect=timeout):
+                self.assertEqual(ns["detect_linux_remote_session"](), expected)
+
+    def test_surrounding_text_is_used_once_then_needs_a_fresh_copy(self) -> None:
+        # Ứng dụng chỉ gửi chữ xung quanh một lần. Sau khi đã dùng nó để mở lại từ "chao", bản đó cũ rồi:
+        # dùng lại sẽ xóa nhầm bốn ký tự khác đứng trước con trỏ.
+        proc = _FakeDaemonProc()
+        eng, FakeIBus = self._engine(proc)
+        eng.do_focus_in()
+        eng.client_capabilities = FakeIBus.Capabilite.SURROUNDING_TEXT
+        eng.do_set_surrounding_text(FakeIBus.Text.new_from_string("xin chao"), 8, 8)
+        proc._responses = ["OK", "PREEDIT|chào", "COMMIT|chào "]
+        self.assertTrue(eng.do_process_key_event(ord("f"), 33, 0))
+        self.assertTrue(eng.do_process_key_event(0x20, 57, 0))
+        self.assertEqual(eng.deleted_surrounding, [(-4, 4)])
+        proc.commands.clear()
+        proc._responses = ["PREEDIT|x"]
+        self.assertTrue(eng.do_process_key_event(ord("x"), 45, 0))
+        self.assertEqual(eng.deleted_surrounding, [(-4, 4)], "không được xóa thêm lần nữa theo bản cũ")
+        self.assertEqual(proc.commands, ["CHAR x"])
+        # Ứng dụng gửi bản mới thì lại mở được từ.
+        eng._clear_preedit()
+        eng.do_set_surrounding_text(FakeIBus.Text.new_from_string("xin chào toan"), 13, 13)
+        proc._responses = ["OK", "PREEDIT|toán"]
+        self.assertTrue(eng.do_process_key_event(ord("s"), 31, 0))
+        self.assertEqual(eng.deleted_surrounding[-1], (-4, 4))
+
+    def test_symlinked_config_is_refused_like_the_rust_parser(self) -> None:
+        # Bộ lõi Rust bỏ qua config.json là liên kết mềm; cầu nối đọc theo nó thì hai bên dùng hai cấu hình.
+        ns = self.ns
+        with tempfile.TemporaryDirectory() as td:
+            real = pathlib.Path(td) / "that.json"
+            real.write_text(json.dumps({"toggleHotkey": "alt+z", "macroInEnglish": True}), encoding="utf-8")
+            link = pathlib.Path(td) / "config.json"
+            link.symlink_to(real)
+            with mock.patch("os.path.expanduser", return_value=str(link)):
+                self.assertEqual(ns["load_toggle_hotkey"](), "ctrl+shift")
+                self.assertFalse(ns["load_macro_in_english"]())
+            with mock.patch("os.path.expanduser", return_value=str(real)):
+                self.assertEqual(ns["load_toggle_hotkey"](), "alt+z")
+                self.assertTrue(ns["load_macro_in_english"]())
+            real.write_text(json.dumps({"macroInEnglish": True, "macroEnabled": False}), encoding="utf-8")
+            with mock.patch("os.path.expanduser", return_value=str(real)):
+                self.assertFalse(ns["load_macro_in_english"](), "tắt gõ tắt thì không còn gõ tắt khi gõ tiếng Anh")
 
 
 def run_all() -> None:

@@ -120,6 +120,41 @@ def self_test() -> None:
             json.loads(legacy_store.path.read_text(encoding="utf-8")).get("sealed") == old_sealed,
             "mất khóa không được ghi đè mất khối sealed cũ",
         )
+        # Rà soát 02/01/2027: mất secret.key thì thêm gõ tắt hỏng trong im lặng (RuntimeError không ai bắt).
+        # Nay lỗi có tên riêng để cửa sổ hỏi người dùng, và có lối khôi phục: bỏ khối cũ, tạo khóa mới.
+        try:
+            data.add_macros(legacy_store, {"hp": "Hải Phòng"})
+            check(False, "mất khóa thì không được ghi đè khối gõ tắt cũ")
+        except data.SecretKeyMissing:
+            pass
+        check(legacy_store.private_unreadable(), "phải nhận ra khối gõ tắt không mở được")
+        legacy_store.discard_unreadable_private()
+        check(not legacy_store.private_unreadable(), "sau khi khôi phục không còn khối không mở được")
+        check(old_sealed in legacy_store.backup.read_text(encoding="utf-8"), "khối cũ còn trong bản sao lưu")
+        data.add_macros(legacy_store, {"hp": "Hải Phòng"})
+        check(data.macros_of(legacy_store.load()) == {"hp": "Hải Phòng"}, "khôi phục xong thì thêm gõ tắt được")
+        check(legacy_store.load().get("vietnameseEnabled") is False, "khôi phục không đụng cài đặt khác")
+        if sys.platform != "win32":
+            check(legacy_store.key_path.stat().st_mode & 0o777 == 0o600, "khóa mới phải có quyền 0600")
+
+        # Bộ lõi Rust bỏ qua config.json là liên kết mềm. Cửa sổ Cài đặt mà đọc theo nó thì hiện một đằng,
+        # bộ gõ chạy một nẻo; ghi đè thì lặng lẽ thay liên kết bằng tệp thật. Nay từ chối và nói rõ.
+        if sys.platform != "win32":
+            link_store = data.Store(data.config_path(pathlib.Path(tmp) / "lien-ket"))
+            link_store.path.parent.mkdir(parents=True)
+            target = pathlib.Path(tmp) / "that.json"
+            target.write_text(json.dumps({"method": 2}), encoding="utf-8")
+            link_store.path.symlink_to(target)
+            check(link_store.is_symlinked(), "nhận ra config.json là liên kết mềm")
+            check(link_store.load() == {}, "không đọc cấu hình qua liên kết mềm")
+            try:
+                data.set_value(link_store, data.ENABLED, False)
+                check(False, "không được ghi đè lên liên kết mềm")
+            except data.SymlinkedConfig:
+                pass
+            check(link_store.path.is_symlink(), "liên kết mềm phải còn nguyên")
+            check(json.loads(target.read_text(encoding="utf-8")) == {"method": 2}, "tệp đích không bị sửa")
+            check(not store.is_symlinked(), "tệp thường không bị coi là liên kết")
         try:
             data.add_macros(store, {"to": "x" * data.MAX_CONFIG_BYTES})
             check(False, "không được ghi quá 1 MB")

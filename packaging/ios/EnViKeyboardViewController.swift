@@ -4,10 +4,14 @@
 #if canImport(UIKit)
 import UIKit
 
-/// Production iOS App Store Custom Keyboard Extension host wired to `libadapter_mobile.a` (`envi_mobile.h`).
+/// Bản nháp bàn phím tùy biến iOS nối với `libadapter_mobile.a` (`envi_mobile.h`).
 ///
-/// Includes a lightweight native UIKit QWERTY layout (0 external deps, `RequestsOpenAccess = false`,
-/// hard 256 KiB dictionary ceiling, automatic `PassThrough` on `isSecureTextEntry`).
+/// Tình trạng thật (02/01/2027): CHƯA phải sản phẩm phát hành. Thư mục này chỉ có vài tệp nguồn, chưa
+/// có dự án Xcode, chưa có ứng dụng chứa, chưa từng chạy trên iPhone/iPad hay nộp App Store. Mã mới chỉ
+/// được kiểm kiểu bằng `swiftc -typecheck` với SDK iOS. UNVERIFIED_ON_HOST.
+///
+/// Gồm bố cục QWERTY UIKit gọn (0 phụ thuộc ngoài, `RequestsOpenAccess = false`, trần từ điển 256 KiB,
+/// tự `PassThrough` khi `isSecureTextEntry`).
 final class EnViKeyboardViewController: UIInputViewController {
     private var handle: OpaquePointer?
     private var shifted = false
@@ -43,6 +47,7 @@ final class EnViKeyboardViewController: UIInputViewController {
 
     private var isInsertingFromEngine: Bool = false
     private var lastSecureFlag: UInt8? = nil
+    private var caret = EnViCaretTracker()
 
     override func textWillChange(_ textInput: UITextInput?) {
         super.textWillChange(textInput)
@@ -152,6 +157,15 @@ final class EnViKeyboardViewController: UIInputViewController {
 
     func handleKeyTap(keyKind: UInt8, character: Character? = nil) {
         guard let h = handle else { return }
+        // Con trỏ bị dời hoặc chữ bị sửa từ ngoài kể từ lần chạm trước: bộ lõi phải quên từ cũ trước khi
+        // nhận phím này, nếu không phím dấu sẽ xóa lùi vào chữ không liên quan (02/01/2027).
+        let before = textDocumentProxy.documentContextBeforeInput
+        if caret.movedSinceLastEdit(actualBefore: before) {
+            syncFieldState(force: true)
+        }
+        var deleted = 0
+        var inserted = ""
+        defer { caret.recordEdit(before: before, deleteBackward: deleted, insert: inserted) }
         let scalar: UInt32 = character?.unicodeScalars.first?.value ?? 0
         let ts = UInt64(Date().timeIntervalSince1970 * 1000.0)
         let res = envi_mobile_on_tap(h, keyKind, scalar, ts)
@@ -167,33 +181,38 @@ final class EnViKeyboardViewController: UIInputViewController {
         switch res.kind {
         case ENVI_MOBILE_PASS_THROUGH:
             if keyKind == 1 {
-                textDocumentProxy.deleteBackward()
+                deleted = 1
             } else if keyKind == 2 {
-                textDocumentProxy.insertText(" ")
+                inserted = " "
             } else if keyKind == 3 {
-                textDocumentProxy.insertText("\n")
+                inserted = "\n"
             } else if let ch = character {
-                textDocumentProxy.insertText(String(ch))
+                inserted = String(ch)
             }
         case ENVI_MOBILE_IOS_PROXY_DELTA:
-            for _ in 0..<res.delete_backward_count {
-                textDocumentProxy.deleteBackward()
-            }
+            deleted = Int(res.delete_backward_count)
             if let ptr = res.text_utf8 {
-                textDocumentProxy.insertText(String(cString: ptr))
+                inserted = String(cString: ptr)
             }
             if keyKind == 3 {
-                textDocumentProxy.insertText("\n")
+                inserted += "\n"
             }
         case ENVI_MOBILE_COMMIT_TEXT, ENVI_MOBILE_SET_COMPOSING_TEXT:
             if let ptr = res.text_utf8 {
-                textDocumentProxy.insertText(String(cString: ptr))
+                inserted = String(cString: ptr)
             }
             if keyKind == 3 {
-                textDocumentProxy.insertText("\n")
+                inserted += "\n"
             }
         default:
             break
+        }
+        // Một chỗ duy nhất sửa ô nhập, để điều ghi cho `caret` luôn đúng với điều đã làm.
+        for _ in 0..<deleted {
+            textDocumentProxy.deleteBackward()
+        }
+        if !inserted.isEmpty {
+            textDocumentProxy.insertText(inserted)
         }
     }
 
@@ -203,6 +222,7 @@ final class EnViKeyboardViewController: UIInputViewController {
         if !force, lastSecureFlag == isSecure { return }
         lastSecureFlag = isSecure
         _ = envi_mobile_field_changed(h, isSecure)
+        caret.forget()
     }
 }
 #endif

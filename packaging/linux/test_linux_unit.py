@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
-"""Bộ kiểm thử đơn vị toàn diện (0 phụ thuộc ngoài) cho 3 mô-đun Python Linux:
-`ibus-engine-ev`, `ev_updater.py`, và `ev_settings_data.py`.
+"""Bộ kiểm thử đơn vị (0 phụ thuộc ngoài) cho `ev_settings_data.py` và `ev_updater.py`.
 
-Chạy được trên cả macOS lẫn Linux không cần GTK/IBus thật nhờ lớp giả lập `gi.repository`."""
+Cầu nối IBus kiểm ở `test_linux_ibus_unit.py`, nơi giữ lớp giả lập `gi.repository` duy nhất
+(rà soát 02/01/2027: tệp này từng mang một bản chép không dùng tới)."""
 
 from __future__ import annotations
 
@@ -12,15 +12,10 @@ import base64
 import hashlib
 import io
 import json
-import os
 import pathlib
-import select
-import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
-import types
 import unittest
 from unittest import mock
 
@@ -30,114 +25,6 @@ if str(LINUX_DIR) not in sys.path:
 
 import ev_settings_data as cfg  # noqa: E402
 import ev_updater as upd  # noqa: E402
-
-
-def _load_ibus_module() -> dict:
-    """Nạp tệp `ibus-engine-ev` (không có đuôi .py) vào namespace độc lập để kiểm thử."""
-    ibus_path = LINUX_DIR / "ibus-engine-ev"
-    ns: dict = {"__name__": "__envi_ibus_test__", "__file__": str(ibus_path)}
-    exec(compile(ibus_path.read_text(encoding="utf-8"), str(ibus_path), "exec"), ns)
-    return ns
-
-
-def _make_fake_gi():
-    """Tạo cặp mô-đun giả lập `gi` và `gi.repository` (IBus, GLib, GObject, Atspi)."""
-    gi_mod = types.ModuleType("gi")
-    gi_mod.require_version = lambda _name, _ver: None  # type: ignore[attr-defined]
-
-    repo_mod = types.ModuleType("gi.repository")
-    idle_callbacks: list = []
-
-    class FakeGLib:
-        @staticmethod
-        def idle_add(fn, *args):
-            idle_callbacks.append((fn, args))
-            return len(idle_callbacks)
-
-        class MainLoop:
-            def run(self): pass
-            def quit(self): pass
-
-    class FakeGObject:
-        @staticmethod
-        def type_from_name(name): return name
-
-    class FakeText:
-        def __init__(self, s: str): self._s = s
-        def get_text(self) -> str: return self._s
-        @classmethod
-        def new_from_string(cls, s: str) -> "FakeText": return cls(s)
-
-    class FakeEngine:
-        def __init__(self) -> None:
-            self.client_capabilities = 0
-            self.committed: list[str] = []
-            self.preedits: list[tuple[str, int, bool]] = []
-            self.hidden_count = 0
-            self.deleted_surrounding: list[tuple[int, int]] = []
-            self._surrounding = ("", 0, 0)
-            self.destroyed = False
-
-        def commit_text(self, text_obj) -> None: self.committed.append(text_obj.get_text())
-        def update_preedit_text(self, text_obj, cursor_pos: int, visible: bool) -> None:
-            self.preedits.append((text_obj.get_text(), cursor_pos, visible))
-        def hide_preedit_text(self) -> None: self.hidden_count += 1
-        def get_surrounding_text(self):
-            txt, cur, anc = self._surrounding
-            return FakeText(txt), cur, anc
-        def delete_surrounding_text(self, offset: int, nchars: int) -> None:
-            self.deleted_surrounding.append((offset, nchars))
-        def do_destroy(self) -> None: self.destroyed = True
-        def do_set_surrounding_text(self, text_obj, cursor_pos: int, anchor_pos: int) -> None:
-            self._surrounding = (text_obj.get_text(), cursor_pos, anchor_pos)
-
-    class FakeModifierType:
-        RELEASE_MASK, CONTROL_MASK, SHIFT_MASK, MOD1_MASK, SUPER_MASK = (1 << 30, 1 << 2, 1 << 0, 1 << 3, 1 << 26)
-
-    class FakeInputPurpose:
-        FREE_FORM, PASSWORD, PIN = 0, 5, 6
-
-    class FakeCapabilite:
-        SURROUNDING_TEXT = 1 << 5
-
-    class _NoopObj:
-        @classmethod
-        def new(cls, *_a): return cls()
-        def get_connection(self): return object()
-        def connect(self, *_a): pass
-        def request_name(self, *_a): pass
-        def register_component(self, *_a): pass
-        def add_engine(self, *_a): pass
-
-    class FakeIBus:
-        Engine, Text, ModifierType, InputPurpose, Capabilite = FakeEngine, FakeText, FakeModifierType, FakeInputPurpose, FakeCapabilite
-        Bus = Factory = Component = EngineDesc = _NoopObj
-        KEY_Control_L, KEY_Control_R, KEY_Shift_L, KEY_Shift_R = 0xFFE3, 0xFFE4, 0xFFE1, 0xFFE2
-        KEY_BackSpace, KEY_space, KEY_Return, KEY_KP_Enter = 0xFF08, 0x0020, 0xFF0D, 0xFF8D
-        @staticmethod
-        def init(): pass
-        @staticmethod
-        def keyval_to_unicode(keyval: int) -> str:
-            return chr(keyval) if 0x20 <= keyval <= 0x10FFFF else ""
-
-    class FakeAtspi:
-        class StateType:
-            ACTIVE = 1
-        class Role:
-            DOCUMENT_WEB, FRAME = 90, 22
-        _desktop = None
-        _timeouts: list[tuple[int, int]] = []
-        @classmethod
-        def set_timeout(cls, a: int, b: int) -> None: cls._timeouts.append((a, b))
-        @classmethod
-        def get_desktop(cls, _idx: int): return cls._desktop
-
-    repo_mod.GLib = FakeGLib  # type: ignore[attr-defined]
-    repo_mod.GObject = FakeGObject  # type: ignore[attr-defined]
-    repo_mod.IBus = FakeIBus  # type: ignore[attr-defined]
-    repo_mod.Atspi = FakeAtspi  # type: ignore[attr-defined]
-    gi_mod.repository = repo_mod  # type: ignore[attr-defined]
-    return gi_mod, repo_mod, FakeIBus, FakeAtspi, idle_callbacks
 
 
 class TestSettingsData(unittest.TestCase):
@@ -447,10 +334,12 @@ class TestLinuxUpdater(unittest.TestCase):
                  mock.patch.object(upd, "is_user_install_writable", return_value=True), \
                  mock.patch.object(upd, "fetch_signed_release_tag", return_value="v0.2.0"), \
                  mock.patch.object(upd, "perform_update", return_value=True) as m_upd:
-                th = upd.start_background_updater("0.1.0", "ev-ime-daemon", lambda: next(idle_vals, 40.0))
+                idle_fn = lambda: next(idle_vals, 40.0)  # noqa: E731
+                th = upd.start_background_updater("0.1.0", "ev-ime-daemon", idle_fn)
                 th.join(timeout=2.0)
                 self.assertFalse(th.is_alive())
-                m_upd.assert_called_once_with("v0.2.0", "ev-ime-daemon")
+                # 02/01/2027: luồng nền phải trao hàm đo thời gian rảnh để kiểm lại ngay trước `ibus restart`.
+                m_upd.assert_called_once_with("v0.2.0", "ev-ime-daemon", idle_seconds=idle_fn)
 
     def test_missing_secret_key_refuses_to_overwrite_sealed_macros(self) -> None:
         import ev_settings_data as cfg_data
@@ -464,6 +353,63 @@ class TestLinuxUpdater(unittest.TestCase):
                 cfg_data.add_macros(store, {"hn": "Hà Nội"})
             after_sealed = json.loads((root / "config.json").read_text(encoding="utf-8"))["sealed"]
             self.assertEqual(orig_sealed, after_sealed)
+
+
+class TestPackaging(unittest.TestCase):
+    """Chốt chặn cho phần đóng gói Linux (rà soát 02/01/2027)."""
+
+    ROOT = LINUX_DIR.parent.parent
+
+    def _read(self, rel: str) -> str:
+        return (self.ROOT / rel).read_text(encoding="utf-8")
+
+    def test_fcitx5_is_registered_only_when_the_addon_library_exists(self) -> None:
+        # install-linux.sh từng chép hai tệp .conf của fcitx5 mà không có envi.so: fcitx5 hiện một bộ gõ
+        # "EnVi" chọn vào là không gõ được gì.
+        import re
+        import subprocess
+        script = self._read("scripts/install-linux.sh")
+        found = re.search(r"^find_fcitx5_addon\(\) \{\n.*?^\}\n", script, re.S | re.M)
+        self.assertIsNotNone(found, "install-linux.sh phải có hàm find_fcitx5_addon")
+        with tempfile.TemporaryDirectory() as td:
+            empty, has = pathlib.Path(td) / "trong", pathlib.Path(td) / "co"
+            empty.mkdir()
+            has.mkdir()
+            (has / "envi.so").write_bytes(b"\x7fELF")
+
+            def run(dirs: str) -> subprocess.CompletedProcess:
+                return subprocess.run(
+                    ["bash", "-c", found.group(0) + "find_fcitx5_addon"],
+                    env={"PATH": "/usr/bin:/bin", "ENVI_FCITX5_ADDON_DIRS": dirs},
+                    capture_output=True, text=True, check=False,
+                )
+            missing = run(str(empty))
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertEqual(missing.stdout, "")
+            present = run(f"{empty} {has}")
+            self.assertEqual((present.returncode, present.stdout.strip()), (0, str(has / "envi.so")))
+        self.assertIn("if FCITX5_ADDON=\"$(find_fcitx5_addon)\"; then", script)
+
+    def test_deb_takes_the_fcitx5_addon_from_the_ci_build_directory_too(self) -> None:
+        deb = self._read("packaging/linux/build_deb.sh")
+        self.assertIn("packaging/linux/fcitx5/build/envi.so", deb)
+        self.assertIn("dist/fcitx5-build/envi.so", deb)
+
+    def test_no_installer_ships_the_library_nothing_loads(self) -> None:
+        # libadapter_linux.so không có ký hiệu extern "C" nào và không tiến trình nào nạp nó.
+        for rel in ("scripts/install-linux.sh", "packaging/linux/build_deb.sh", "packaging/linux/PKGBUILD"):
+            installs = [line for line in self._read(rel).splitlines()
+                        if "libadapter_linux.so" in line and line.lstrip().startswith("install ")]
+            self.assertEqual(installs, [], rel)
+        self.assertNotIn("libadapter_linux.so", self._read("packaging/linux/ev_updater.py"))
+
+    def test_descriptions_do_not_claim_fully_offline_while_updates_default_on(self) -> None:
+        # Tự cập nhật bật sẵn và gọi GitHub, nên mô tả gói không được ghi "100% offline";
+        # phải cùng ý với .github/SECURITY.md: lõi gõ ngoại tuyến, tự cập nhật tắt được.
+        for rel in ("ev.xml", "ev.desktop", "io.github.npst6.EV.metainfo.xml", "build_deb.sh", "PKGBUILD",
+                    "snapcraft.yaml", "ibus-engine-ev"):
+            self.assertNotIn("100% offline", self._read(f"packaging/linux/{rel}"), rel)
+        self.assertIn("KHÔNG DÙNG ĐƯỢC", self._read("packaging/linux/snapcraft.yaml"))
 
 
 def run_all() -> None:

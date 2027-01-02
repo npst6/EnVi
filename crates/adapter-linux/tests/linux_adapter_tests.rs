@@ -4,8 +4,8 @@
 #![forbid(unsafe_code)]
 
 use adapter_linux::{
-    LinuxDirective, LinuxDisplayServer, LinuxImeFrontend, LinuxKeyEvent, LinuxSession,
-    XKB_KEY_SPACE,
+    detect_display_server, LinuxDirective, LinuxDisplayServer, LinuxImeFrontend, LinuxKeyEvent,
+    LinuxSession, XKB_KEY_SPACE,
 };
 use ime_protocol::{KeyModifiers, LayoutConfig};
 
@@ -130,10 +130,10 @@ fn linux_recall_word_edits_middle_and_skips_passwords() {
 }
 
 /// Kiểm thử phủ sâu `adapter-linux/src/lib.rs`: mọi phím XKB (Enter/KP_Enter/Tab/Escape/BackSpace/Arrows),
-/// `on_focus_out`, `report_conflict`, `SafeCommit` trên remote, và getters.
+/// `on_focus_out`, `SafeCommit` trên remote, và getters.
 #[test]
 fn linux_session_exhaustive_xkb_keys_conflict_and_safe_commit() {
-    use ime_protocol::{ConflictSignal, RemoteCommitPolicy};
+    use ime_protocol::{RemoteCommitPolicy, ResetReason};
     let mut session = LinuxSession::new(
         LayoutConfig {
             remote_policy: RemoteCommitPolicy::LocalSafeCommit,
@@ -157,27 +157,76 @@ fn linux_session_exhaustive_xkb_keys_conflict_and_safe_commit() {
     assert_eq!(session.on_focus_out().as_deref(), Some("a"));
     assert_eq!(session.on_focus_out(), None);
 
-    // Các phím XKB đặc biệt: Return, KP_Enter, Tab, Escape, BackSpace, Arrows/Home/End/PgUp/PgDn.
-    let _ = session.on_focus_in("gedit", false, false);
-    for ks in [
-        0xff0du32, 0xff8d, 0xff09, 0xff1b, 0xff08, 0xff50, 0xff51, 0xff52, 0xff53, 0xff54, 0xff55,
-        0xff56, 0xff57,
-    ] {
-        let _ = session.process_key(&LinuxKeyEvent {
-            keysym: ks,
-            keycode: 0,
-            unicode_char: None,
-            modifiers: KeyModifiers::default(),
-            is_release: false,
-            timestamp_ms: 100 + u64::from(ks & 0xff),
-            rtt_ms: 1,
-        });
+    // Phím đặc biệt khi chưa gõ gì thì đi thẳng; khi đang gõ dở "a" thì Enter/KP_Enter/Tab chốt chữ,
+    // Backspace xóa trong vùng gõ, Escape và phím di chuyển bỏ vùng gõ (kết thúc từ).
+    // Rà soát 02/01/2027: vòng lặp cũ bỏ hết kết quả, nên không ai thấy KP_Enter làm mất chữ đang gõ.
+    let special = |keysym: u32, ts: u64| LinuxKeyEvent {
+        keysym,
+        keycode: 0,
+        unicode_char: None,
+        modifiers: KeyModifiers::default(),
+        is_release: false,
+        timestamp_ms: ts,
+        rtt_ms: 1,
+    };
+    let letter_a = LinuxKeyEvent {
+        unicode_char: Some('a'),
+        ..special(u32::from('a'), 10)
+    };
+    #[derive(Debug, PartialEq)]
+    enum Expect {
+        Commits,
+        ClearsPreedit,
+        EndsWord,
+        Unexpected,
     }
-    let _ = session.report_conflict(ConflictSignal::EpochDrift);
+    for (keysym, expect) in [
+        (0xff0du32, Expect::Commits),
+        (0xff8d, Expect::Commits),
+        (0xff09, Expect::Commits),
+        (0xff08, Expect::ClearsPreedit),
+        (0xff1b, Expect::EndsWord),
+        (0xff50, Expect::EndsWord),
+        (0xff51, Expect::EndsWord),
+        (0xff52, Expect::EndsWord),
+        (0xff53, Expect::EndsWord),
+        (0xff54, Expect::EndsWord),
+        (0xff55, Expect::EndsWord),
+        (0xff56, Expect::EndsWord),
+        (0xff57, Expect::EndsWord),
+        (0xffff, Expect::EndsWord),
+    ] {
+        let epoch = session.on_focus_in("gedit", false, false);
+        assert_eq!(
+            session.process_key(&special(keysym, 5)),
+            LinuxDirective::ForwardKeyEvent,
+            "{keysym:#x} khi chưa gõ gì"
+        );
+        let _ = session.process_key(&letter_a);
+        let got = session.process_key(&special(keysym, 20));
+        let seen = match got {
+            LinuxDirective::CommitText { ref text, epoch: e }
+                if text == "a" && e.focus_epoch == epoch =>
+            {
+                Expect::Commits
+            }
+            LinuxDirective::UpdatePreedit {
+                ref text,
+                visible: false,
+                ..
+            } if text.is_empty() => Expect::ClearsPreedit,
+            LinuxDirective::HidePreedit {
+                reason: ResetReason::WordBoundary,
+                epoch: e,
+            } if e.focus_epoch == epoch => Expect::EndsWord,
+            _ => Expect::Unexpected,
+        };
+        assert_eq!(seen, expect, "{keysym:#x} khi đang gõ dở: {got:?}");
+    }
 
     // Remote SafeCommit
     let _ = session.on_focus_in("rustdesk", false, true);
-    let _ = session.process_key(&LinuxKeyEvent {
+    let first = session.process_key(&LinuxKeyEvent {
         keysym: 'c' as u32,
         keycode: 0,
         unicode_char: Some('c'),
@@ -186,6 +235,11 @@ fn linux_session_exhaustive_xkb_keys_conflict_and_safe_commit() {
         timestamp_ms: 200,
         rtt_ms: 2,
     });
+    assert_eq!(
+        first,
+        LinuxDirective::ConsumedNoOp,
+        "phiên từ xa kiểu SafeCommit giữ chữ lại, chưa gửi gì"
+    );
     let sp = session.process_key(&LinuxKeyEvent {
         keysym: XKB_KEY_SPACE,
         keycode: 65,
@@ -225,5 +279,30 @@ fn linux_recall_right_after_reset_keeps_the_word() {
     assert!(
         matches!(toned, LinuxDirective::UpdatePreedit { ref text, .. } if text == "toán"),
         "{toned:?}"
+    );
+}
+
+/// Rà soát 02/01/2027: bộ lõi luôn tự khai "IBus trên Wayland" dù chạy dưới fcitx5 hay X11.
+#[test]
+fn linux_host_is_detected_not_hard_coded() {
+    use LinuxDisplayServer::{Wayland, X11};
+    assert_eq!(detect_display_server(Some("wayland-0"), None), Wayland);
+    assert_eq!(detect_display_server(Some(""), Some("x11")), X11);
+    assert_eq!(detect_display_server(None, Some("wayland")), Wayland);
+    assert_eq!(detect_display_server(None, Some("tty")), X11);
+    assert_eq!(detect_display_server(None, None), X11);
+
+    let args = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        LinuxImeFrontend::from_daemon_args(&args(&["ev-ime-daemon"])),
+        LinuxImeFrontend::IBus
+    );
+    assert_eq!(
+        LinuxImeFrontend::from_daemon_args(&args(&["ev-ime-daemon", "--frontend=fcitx5"])),
+        LinuxImeFrontend::Fcitx5
+    );
+    assert_eq!(
+        LinuxImeFrontend::from_daemon_args(&args(&["ev-ime-daemon", "--frontend=la"])),
+        LinuxImeFrontend::IBus
     );
 }

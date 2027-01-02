@@ -31,6 +31,8 @@ CHECK_DELAY_S = 5.0
 CHECK_INTERVAL_S = 1800.0
 IDLE_THRESHOLD_S = 5.0
 RETRY_BACKOFF_S = 120.0
+# Người dùng gõ liền tay quá lâu thì thôi không khởi động lại IBus: tệp mới đã cài, lần đăng nhập sau dùng.
+RESTART_MAX_WAIT_S = 3600.0
 
 
 SUPPORTED_ARCHES = ("x86_64", "amd64", "aarch64", "arm64")
@@ -220,7 +222,6 @@ def install_extracted_release(src_dir: pathlib.Path, home: pathlib.Path) -> None
         ("ev_settings_data.py", home / ".local/lib/ev-ime/ev_settings_data.py", 0o644),
         ("ev_settings_gtk.py", home / ".local/lib/ev-ime/ev_settings_gtk.py", 0o644),
         ("ev_updater.py", home / ".local/lib/ev-ime/ev_updater.py", 0o644),
-        ("libadapter_linux.so", home / ".local/lib/libadapter_linux.so", 0o644),
         ("ev.png", home / ".local/share/icons/hicolor/256x256/apps/ev.png", 0o644),
         ("io.github.npst6.EV.metainfo.xml", home / ".local/share/metainfo/io.github.npst6.EV.metainfo.xml", 0o644),
         ("ev.desktop", home / ".local/share/applications/ev.desktop", 0o644),
@@ -287,6 +288,35 @@ def install_extracted_release(src_dir: pathlib.Path, home: pathlib.Path) -> None
                     pass
 
 
+def _restart_ibus() -> None:
+    subprocess.run(["ibus", "write-cache"], capture_output=True, timeout=10, check=False)
+    subprocess.Popen(
+        ["ibus", "restart"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def restart_when_idle(
+    idle_seconds: Callable[[], float],
+    restart: Callable[[], None],
+    sleep: Callable[[float], None] = time.sleep,
+) -> bool:
+    """Khởi động lại IBus khi người dùng đã ngừng gõ; trả False nếu chờ quá `RESTART_MAX_WAIT_S`.
+
+    Quyết định 02/01/2027: trước đây chỉ kiểm máy rảnh trước khi tải. Tải, kiểm chữ ký và cài mất
+    thêm thời gian, người dùng gõ tiếp thì `ibus restart` cắt ngang chữ đang gõ."""
+    waited = 0.0
+    while idle_seconds() < IDLE_THRESHOLD_S:
+        if waited >= RESTART_MAX_WAIT_S:
+            return False
+        sleep(5.0)
+        waited += 5.0
+    restart()
+    return True
+
+
 def perform_update(
     tag: str,
     daemon_bin: str,
@@ -295,6 +325,7 @@ def perform_update(
     verifier: Callable[[str, str, pathlib.Path, pathlib.Path, str], bool] = verify_signature,
     restart_ibus: bool = True,
     machine: str | None = None,
+    idle_seconds: Callable[[], float] | None = None,
 ) -> bool:
     archive_name = archive_name_for_arch(machine)
     if not archive_name or parse_version(tag) is None:
@@ -331,13 +362,9 @@ def perform_update(
         install_extracted_release(src_dir, target_home)
         log_update(f"da-cap-nhat {tag}", target_home)
         if restart_ibus and shutil.which("ibus"):
-            subprocess.run(["ibus", "write-cache"], capture_output=True, timeout=10, check=False)
-            subprocess.Popen(
-                ["ibus", "restart"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
+            # Không ai cho biết người dùng đang gõ hay không (gọi tay) thì coi như máy rảnh.
+            if not restart_when_idle(idle_seconds or (lambda: IDLE_THRESHOLD_S), _restart_ibus):
+                log_update(f"hoan-khoi-dong-lai {tag}", target_home)
         return True
     except Exception:
         log_update(f"loi-cai {tag}", target_home)
@@ -390,9 +417,14 @@ def ensure_sidecar_dict(
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-def _auto_update_enabled() -> bool:
+def _auto_update_enabled(home: pathlib.Path | None = None) -> bool:
     try:
-        cfg_path = pathlib.Path.home() / ".config" / "ev" / "config.json"
+        cfg_path = (home or pathlib.Path.home()) / ".config" / "ev" / "config.json"
+        if cfg_path.is_symlink():
+            # Bộ lõi Rust bỏ qua config.json là liên kết mềm, nên không thể biết người dùng có tắt tự
+            # cập nhật hay không. Chọn phía an toàn: không tự gọi mạng (02/01/2027).
+            log_update("config-la-lien-ket-mem: bo-qua-cau-hinh, tam-tat-tu-cap-nhat", home)
+            return False
         if cfg_path.is_file():
             data = json.loads(cfg_path.read_text(encoding="utf-8"))
             if isinstance(data, dict) and data.get("autoUpdate") is False:
@@ -421,7 +453,7 @@ def start_background_updater(
                     if tag:
                         while idle_seconds() < IDLE_THRESHOLD_S:
                             time.sleep(5.0)
-                        if not perform_update(tag, daemon_bin):
+                        if not perform_update(tag, daemon_bin, idle_seconds=idle_seconds):
                             retry_after = time.monotonic() + RETRY_BACKOFF_S
                         else:
                             return
@@ -529,6 +561,50 @@ def self_test() -> None:
         deb_home = root / "deb_home"
         deb_home.mkdir()
         assert not is_user_install_writable(deb_home, module_path=pathlib.Path("/usr/lib/ev-ime/ev_updater.py"))
+
+        # Rà soát 02/01/2027: chỉ kiểm máy rảnh trước khi tải; tải và cài xong (có thể mất cả phút) thì chạy
+        # `ibus restart` ngay dù người dùng đã gõ tiếp. Nay kiểm lại ngay trước khi khởi động lại.
+        calls: list[str] = []
+        busy_then_idle = iter([0.0, 1.5, 9.0])
+        assert restart_when_idle(lambda: next(busy_then_idle), lambda: calls.append("restart"), lambda s: calls.append(f"sleep {s}"))
+        assert calls == ["sleep 5.0", "sleep 5.0", "restart"], calls
+        calls.clear()
+        assert not restart_when_idle(lambda: 0.0, lambda: calls.append("restart"), lambda _s: calls.append("sleep"))
+        assert "restart" not in calls and len(calls) == int(RESTART_MAX_WAIT_S / 5.0), len(calls)
+        # Cài xong mà người dùng đang gõ: tệp mới đã vào chỗ, nhưng không được khởi động lại IBus.
+        (fake_home / ".local/bin/ev-ime-daemon").write_text("old", encoding="utf-8")
+        restarts: list[str] = []
+        saved = (_restart_ibus, RESTART_MAX_WAIT_S, shutil.which)
+        globals()["_restart_ibus"] = lambda: restarts.append("restart")
+        globals()["RESTART_MAX_WAIT_S"] = 0.0
+        shutil.which = lambda _name: "/usr/bin/ibus"
+        try:
+            assert perform_update(
+                "v0.2.0", "ev-ime-daemon", home=fake_home, fetcher=payloads.get, verifier=lambda *_a: True,
+                restart_ibus=True, machine="x86_64", idle_seconds=lambda: 0.0,
+            )
+            assert restarts == [], "đang gõ thì hoãn khởi động lại"
+            assert perform_update(
+                "v0.2.0", "ev-ime-daemon", home=fake_home, fetcher=payloads.get, verifier=lambda *_a: True,
+                restart_ibus=True, machine="x86_64", idle_seconds=lambda: 60.0,
+            )
+            assert restarts == ["restart"], "máy rảnh thì khởi động lại đúng một lần"
+        finally:
+            globals()["_restart_ibus"], globals()["RESTART_MAX_WAIT_S"], shutil.which = saved
+        assert "hoan-khoi-dong-lai v0.2.0" in (fake_home / ".config/ev/update.log").read_text(encoding="utf-8")
+
+        # Cấu hình là liên kết mềm: bộ lõi bỏ qua nó, nên không biết người dùng có tắt tự cập nhật hay
+        # không. Chọn phía an toàn: không tự gọi mạng, và ghi lý do vào nhật ký.
+        cfg_dir = fake_home / ".config/ev"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        assert _auto_update_enabled(fake_home)
+        (root / "that.json").write_text('{"autoUpdate": true}', encoding="utf-8")
+        (cfg_dir / "config.json").symlink_to(root / "that.json")
+        assert not _auto_update_enabled(fake_home)
+        assert "config-la-lien-ket-mem" in (fake_home / ".config/ev/update.log").read_text(encoding="utf-8")
+        (cfg_dir / "config.json").unlink()
+        (cfg_dir / "config.json").write_text('{"autoUpdate": false}', encoding="utf-8")
+        assert not _auto_update_enabled(fake_home)
 
         # Traversal tar must be rejected.
         bad_tar = root / "bad.tar.gz"

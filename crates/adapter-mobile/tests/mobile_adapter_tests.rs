@@ -102,27 +102,80 @@ fn mobile_ffi_exhaustive_platforms_methods_and_keys() {
         let nr = envi_mobile_on_tap(ptr::null_mut(), 0, 'a' as u32, 1);
         assert_eq!(nr.kind, EnViMobileActionKind::PassThrough);
     }
-    for (platform, method, tone) in [(0u8, 0u8, 1u8), (1, 1, 0), (0, 2, 1)] {
+    // Rà soát 02/01/2027: ca này từng bỏ hết kết quả (chỉ kiểm con trỏ khác NULL và ô mật khẩu), nên
+    // FFI trả sai loại hành động, sai chữ hay sai kỷ nguyên vẫn qua. Nay so đúng từng lần chạm.
+    use EnViMobileActionKind::{CommitText, IosProxyDelta, PassThrough, SetComposingText};
+    type Tap = (u8, u32);
+    type Seen = (EnViMobileActionKind, Option<String>, usize, u64, u64);
+    let run = |platform: u8, method: u8, tone: u8, taps: &[Tap]| -> Vec<Seen> {
         let h = envi_mobile_new(platform, method, tone);
         assert!(!h.is_null());
-        // SAFETY: `h` hợp lệ, dùng đơn luồng.
+        let mut seen = Vec::new();
+        // SAFETY: `h` hợp lệ, dùng đơn luồng; mỗi chuỗi trả về được giải phóng đúng một lần.
         unsafe {
-            assert!(envi_mobile_field_changed(h, 0) > 0);
-            for (i, ch) in "ca".chars().enumerate() {
-                let r = envi_mobile_on_tap(h, 0, ch as u32, (i as u64 + 1) * 10);
+            assert_eq!(envi_mobile_field_changed(h, 0), 2);
+            for (i, &(kind, scalar)) in taps.iter().enumerate() {
+                let r = envi_mobile_on_tap(h, kind, scalar, (i as u64 + 1) * 10);
+                let text = (!r.text_utf8.is_null()).then(|| {
+                    std::ffi::CStr::from_ptr(r.text_utf8)
+                        .to_string_lossy()
+                        .into_owned()
+                });
+                seen.push((r.kind, text, r.delete_backward_count, r.focus_epoch, r.seq));
                 envi_mobile_free_string(r.text_utf8);
             }
-            // Backspace (1), Space (2), Enter (3), unknown key kind (9)
-            for kind in [1u8, 2, 3, 9] {
-                let r = envi_mobile_on_tap(h, kind, 0, 50 + u64::from(kind));
-                envi_mobile_free_string(r.text_utf8);
-            }
-            // Password field -> PassThrough
-            let _ = envi_mobile_field_changed(h, 1);
-            let pw = envi_mobile_on_tap(h, 0, 'a' as u32, 90);
-            assert_eq!(pw.kind, EnViMobileActionKind::PassThrough);
-            envi_mobile_free_string(pw.text_utf8);
+            // Ô mật khẩu -> PassThrough, không mang chữ.
+            assert_eq!(envi_mobile_field_changed(h, 1), 3);
+            let pw = envi_mobile_on_tap(h, 0, 'a' as u32, 990);
+            assert_eq!(pw.kind, PassThrough);
+            assert!(pw.text_utf8.is_null());
             envi_mobile_free(h);
         }
+        seen
+    };
+    let s = |text: &str| Some(text.to_owned());
+    let pass: Seen = (PassThrough, None, 0, 0, 0);
+    // Chạm: c, a, phím dấu sắc của kiểu gõ, Backspace (1), Space (2), Enter (3), loại phím lạ (9).
+    let taps = |tone_key: char| -> Vec<Tap> {
+        vec![
+            (0, 'c' as u32),
+            (0, 'a' as u32),
+            (0, tone_key as u32),
+            (1, 0),
+            (2, 0),
+            (3, 0),
+            (9, 0),
+        ]
+    };
+    // Android (Telex rồi VIQR): chữ đang gõ nằm trong vùng soạn, Space chốt, Enter lúc rảnh đi thẳng.
+    for (method, tone_key) in [(0u8, 's'), (2, '\'')] {
+        assert_eq!(
+            run(0, method, 1, &taps(tone_key)),
+            [
+                (SetComposingText, s("c"), 0, 2, 1),
+                (SetComposingText, s("ca"), 0, 2, 2),
+                (SetComposingText, s("cá"), 0, 2, 3),
+                // Backspace ngay sau phím dấu chỉ gỡ dấu, chưa xóa chữ.
+                (SetComposingText, s("ca"), 0, 2, 4),
+                (CommitText, s("ca "), 0, 2, 5),
+                pass.clone(),
+                pass.clone(),
+            ],
+            "Android, kiểu gõ {method}"
+        );
     }
+    // iOS (VNI): chữ thường đi thẳng vào ô, chỉ phím dấu mới sửa lại bằng "xóa lùi 1 rồi chèn".
+    assert_eq!(
+        run(1, 1, 0, &taps('1')),
+        [
+            pass.clone(),
+            pass.clone(),
+            (IosProxyDelta, s("á"), 1, 2, 3),
+            pass.clone(),
+            pass.clone(),
+            pass.clone(),
+            pass,
+        ],
+        "iOS, VNI"
+    );
 }

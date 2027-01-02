@@ -18,7 +18,8 @@ object EnViNativeBridge {
     external fun nativeNew(platform: Int, method: Int, modernTone: Int): Long
     external fun nativeFree(handle: Long)
     external fun nativeFieldChanged(handle: Long, isPassword: Boolean): Long
-    external fun nativeOnTap(handle: Long, keyKind: Int, unicodeScalar: Int, timestampMs: Long): TapAction
+    // Trả null khi phía JNI không dựng được TapAction (xem envi_jni.c): coi như để phím đi thẳng.
+    external fun nativeOnTap(handle: Long, keyKind: Int, unicodeScalar: Int, timestampMs: Long): TapAction?
 }
 
 data class TapAction(
@@ -27,8 +28,10 @@ data class TapAction(
 )
 
 /**
- * Production Android InputMethodService with programmatic QWERTY keyboard UI
- * wired to `libadapter_mobile.so` (`InputConnection.setComposingText` / `commitText`).
+ * Bàn phím Android (InputMethodService) với bố cục QWERTY dựng bằng mã, nối với `libadapter_mobile.so`
+ * (`InputConnection.setComposingText` / `commitText`).
+ *
+ * Tình trạng thật (02/01/2027): bản thử. CI mới chỉ ra APK debug; chưa có bản phát hành ký bằng khóa ổn định.
  */
 class EnViInputMethodService : InputMethodService() {
     private var handle: Long = 0L
@@ -235,6 +238,7 @@ class EnViInputMethodService : InputMethodService() {
         val ic = currentInputConnection ?: return
         if (handle == 0L) return
         val act = EnViNativeBridge.nativeOnTap(handle, keyKind, codePoint, System.currentTimeMillis())
+            ?: TapAction(kind = 1, text = null)
         when (act.kind) {
             1 -> {
                 ic.finishComposingText()

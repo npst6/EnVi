@@ -34,9 +34,17 @@ android {
     }
 
     buildTypes {
+        debug {
+            // APK debug ký bằng khóa tạm của máy dựng: ghi rõ trong tên phiên bản để không ai nhầm với bản
+            // phát hành (rà soát 02/01/2027).
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Thu gọn mã mà không có luật giữ thì lớp và hàm JNI tra theo tên bị đổi tên hoặc xóa.
+            // UNVERIFIED_ON_HOST: đường release chưa từng chạy (chưa có khóa ký ổn định).
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

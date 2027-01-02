@@ -1,7 +1,10 @@
+# KHÔNG DÙNG ĐƯỢC: đây chỉ là bản nháp, chưa từng dựng ra gói snap nào và EnVi không phát hành qua
+# Snap Store. Nó không cài cầu nối IBus, cửa sổ Cài đặt hay tệp thành phần, nên `snapcraft` trên tệp
+# này không cho ra bộ gõ chạy được. Giữ lại chỉ để đồng bộ số phiên bản (rà soát 02/01/2027).
 name: ev-ime
 base: core24
 version: "1.0.86"
-summary: EnVi — 100% offline Vietnamese Input Method Engine in Rust
+summary: EnVi — Vietnamese Input Method Engine in Rust (offline typing core)
 description: |
   Cross-platform Vietnamese Input Method Engine (Telex, VNI, VIQR) written in Rust.
   Features Snapshot Undo, Smart Restore, focus_epoch backspace guard, and zero telemetry.

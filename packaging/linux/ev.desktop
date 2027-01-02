@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=EnVi — Bộ gõ Tiếng Việt
-Comment=Cài đặt bộ gõ Tiếng Việt 100% offline viết bằng Rust
+Comment=Cài đặt bộ gõ Tiếng Việt viết bằng Rust: lõi gõ ngoại tuyến; tự cập nhật tắt được
 Exec=ev-settings
 Icon=ev
 Terminal=false
