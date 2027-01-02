@@ -4,7 +4,11 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-//! Bộ điều khiển phiên Windows thuần Rust (TSF / `LegacyInject` có kiểm soát).
+//! Bộ điều khiển phiên Windows thuần Rust (`LegacyInject` có kiểm soát; nhánh TSF là thử nghiệm).
+//!
+//! Tiến trình khay đang phát hành luôn đưa `tsf_available: false`, nên trên máy người dùng chỉ có
+//! `LegacyInject`, `SafeCommitUnicode` và `PassThrough` chạy thật. Các chỉ thị `Tsf*` chỉ có ca kiểm và
+//! cầu nối C-ABI thử nghiệm dùng (ghi rõ ngày 02/01/2027).
 
 use core_ime::EnViEngine;
 use ime_protocol::{
@@ -90,6 +94,7 @@ pub struct WinFocusInfo {
     pub process_name: String,
     pub class_name: String,
     /// `true` khi chạy trong tiến trình qua TSF `ITfTextInputProcessorEx` (không bị chặn bởi UIPI).
+    /// Bản phát hành luôn đặt `false`: chưa có TSF text service nào được cài.
     pub tsf_available: bool,
 }
 
@@ -114,7 +119,7 @@ pub struct ClipboardFallbackPlan {
     pub epoch: EpochToken,
 }
 
-/// Chỉ thị cụ thể để TSF DLL hoặc tiến trình khay hệ thống Windows thực thi.
+/// Chỉ thị cụ thể để tiến trình khay hệ thống Windows (hoặc TSF DLL thử nghiệm) thực thi.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WinDirective {
     PassThrough,

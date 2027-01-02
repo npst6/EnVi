@@ -339,6 +339,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                     hwnd: fg_id,
                     process_name: effective_proc,
                     class_name,
+                    // Bản phát hành không có TSF text service: mọi chữ đi qua `SendInput`.
                     tsf_available: false,
                 });
             }

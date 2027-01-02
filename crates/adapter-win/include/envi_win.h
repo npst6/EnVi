@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
 
-/* envi_win.h - Panic-safe C-ABI header for Windows TSF / LegacyInject host. */
+/* envi_win.h - Panic-safe C-ABI header for Windows TSF / LegacyInject host.
+ * THỬ NGHIỆM, CHƯA PHÁT HÀNH (02/01/2027): bộ cài chỉ có EnVi.exe (WH_KEYBOARD_LL + SendInput);
+ * không có DLL nào dùng tệp này được build hay đăng ký. UNVERIFIED_ON_HOST. */
 #ifndef ENVI_WIN_H
 #define ENVI_WIN_H
 
