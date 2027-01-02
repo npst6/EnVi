@@ -224,6 +224,11 @@ def main() -> int:
         sys.stderr.write("FAIL: Windows tray must use NOTIFYICON_VERSION_4 without NIF_SHOWTIP (floating tooltip)\n")
         return 1
 
+    daily = (ROOT / ".github/workflows/daily-maintenance.yml").read_text(encoding="utf-8")
+    if "grep -v '^\\|" in daily:
+        sys.stderr.write("FAIL: daily-maintenance.yml: BRE '\\|' is alternation and hides every open task\n")
+        return 1
+
     print(f"LESSONS_GUARD_OK ({len(checks)} critical past-bug invariants verified)")
     return 0
 

@@ -40,7 +40,7 @@ jobs:
           OPEN_PRS="$(gh pr list --state open --limit 10 --json number,title --jq '.[] | "- PR #\(.number): \(.title)"' 2>/dev/null || true)"
           [ -n "$OPEN_PRS" ] || OPEN_PRS="- Không có PR mở."
 
-          TASKS_SUMMARY="$(grep -E '^\| ' docs/guides/TASKS.md | grep -v '^\| Việc ' | grep -v '^\|---' | head -n 10 || true)"
+          TASKS_SUMMARY="$(grep -E '^\| ' docs/guides/TASKS.md | grep -vE '^\| Việc ' | head -n 10 || true)"
           [ -n "$TASKS_SUMMARY" ] || TASKS_SUMMARY="Không còn đầu việc mở trong TASKS.md."
 
           cat > /tmp/daily-report.md <<EOF
