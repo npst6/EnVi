@@ -15,8 +15,20 @@ pub enum WinElevationState {
     BlockedByUipi,
 }
 
+/// So mức toàn vẹn (RID cuối của nhãn bắt buộc: 0x1000 thấp, 0x2000 thường, 0x3000 cao, 0x4000 hệ thống)
+/// của EnVi với cửa sổ đích. Chỉ báo bị chặn khi BIẾT CHẮC cửa sổ đích cao hơn; `None` là không đọc
+/// được (hộp cát trình duyệt, tiến trình được bảo vệ) và không được đoán thành "bị chặn".
+#[must_use]
+pub fn elevation_from_integrity(own: Option<u32>, target: Option<u32>) -> WinElevationState {
+    match (own, target) {
+        (Some(own), Some(target)) if target > own => WinElevationState::BlockedByUipi,
+        _ => WinElevationState::SameIntegrity,
+    }
+}
+
 /// Giao diện trừu tượng dò OS giúp toàn bộ chính sách Windows kiểm thử đơn vị được trên mọi máy.
 pub trait WinOsProbe: std::fmt::Debug {
+    /// `WinSession` chỉ hỏi một lần mỗi khi đổi cửa sổ, không hỏi ở mỗi phím.
     fn elevation_state(&self, foreground_hwnd: u64) -> WinElevationState;
     fn clipboard_sequence_number(&self) -> u32;
     fn is_password_control(&self, foreground_hwnd: u64, class_name: &str) -> bool;
@@ -48,6 +60,99 @@ mod win_probe_ffi {
         fn GetClassNameW(hwnd: *mut c_void, lp_class_name: *mut u16, n_max_count: i32) -> i32;
         fn GetWindowThreadProcessId(hwnd: *mut c_void, lpdw_process_id: *mut u32) -> u32;
         fn GetGUIThreadInfo(id_thread: u32, lpgui: *mut GUITHREADINFO) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn OpenProcess(access: u32, inherit_handle: i32, pid: u32) -> *mut c_void;
+        fn GetCurrentProcess() -> *mut c_void;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn OpenProcessToken(process: *mut c_void, access: u32, token: *mut *mut c_void) -> i32;
+        fn GetTokenInformation(
+            token: *mut c_void,
+            class: u32,
+            info: *mut c_void,
+            info_len: u32,
+            needed: *mut u32,
+        ) -> i32;
+        fn GetSidSubAuthorityCount(sid: *mut c_void) -> *mut u8;
+        fn GetSidSubAuthority(sid: *mut c_void, index: u32) -> *mut u32;
+    }
+
+    /// Mức toàn vẹn của một tiến trình: RID cuối trong SID nhãn bắt buộc của token.
+    ///
+    /// # Safety
+    /// `process` là tay cầm tiến trình còn sống, có quyền `PROCESS_QUERY_LIMITED_INFORMATION`.
+    unsafe fn integrity_of(process: *mut c_void) -> Option<u32> {
+        const TOKEN_QUERY: u32 = 0x0008;
+        const TOKEN_INTEGRITY_LEVEL: u32 = 25;
+        let mut token = std::ptr::null_mut();
+        // SAFETY: `token` là con trỏ ra hợp lệ; tay cầm trả về được đóng ngay dưới đây.
+        if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 || token.is_null() {
+            return None;
+        }
+        // `TOKEN_MANDATORY_LABEL` (con trỏ SID + cờ) và chính SID (tối đa 68 byte) nằm gọn trong 128 byte;
+        // mảng `u64` để đầu bộ đệm căn đúng cho con trỏ.
+        let mut label = [0u64; 16];
+        let mut needed = 0u32;
+        // SAFETY: bộ đệm ghi được đúng `size_of_val` byte; hàm không ghi quá cỡ đã khai.
+        let read = GetTokenInformation(
+            token,
+            TOKEN_INTEGRITY_LEVEL,
+            label.as_mut_ptr().cast(),
+            std::mem::size_of_val(&label) as u32,
+            &mut needed,
+        );
+        let _ = CloseHandle(token);
+        if read == 0 {
+            return None;
+        }
+        // SAFETY: khi thành công, trường đầu của bộ đệm là con trỏ tới SID nằm ngay trong bộ đệm ấy;
+        // hai hàm SID trả con trỏ vào chính SID đó, còn sống vì `label` chưa rời phạm vi.
+        let sid = *label.as_ptr().cast::<*mut c_void>();
+        if sid.is_null() {
+            return None;
+        }
+        let count = GetSidSubAuthorityCount(sid);
+        if count.is_null() || *count == 0 {
+            return None;
+        }
+        let rid = GetSidSubAuthority(sid, u32::from(*count) - 1);
+        (!rid.is_null()).then(|| *rid)
+    }
+
+    /// Mức toàn vẹn của chính EnVi; không đổi suốt đời tiến trình nên chỉ đọc một lần.
+    pub fn own_integrity() -> Option<u32> {
+        static OWN: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+        // SAFETY: `GetCurrentProcess` trả tay cầm giả luôn hợp lệ, không cần đóng.
+        *OWN.get_or_init(|| unsafe { integrity_of(GetCurrentProcess()) })
+    }
+
+    /// Mức toàn vẹn của tiến trình sở hữu cửa sổ; `None` khi Windows không cho đọc.
+    pub fn window_integrity(hwnd: u64) -> Option<u32> {
+        const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+        if hwnd == 0 {
+            return None;
+        }
+        // SAFETY: `pid` là con trỏ ra hợp lệ; tay cầm tiến trình được kiểm rỗng và đóng trong hàm này.
+        unsafe {
+            let mut pid = 0u32;
+            let _ = GetWindowThreadProcessId(hwnd as usize as *mut c_void, &mut pid);
+            if pid == 0 {
+                return None;
+            }
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if process.is_null() {
+                return None;
+            }
+            let level = integrity_of(process);
+            let _ = CloseHandle(process);
+            level
+        }
     }
 
     pub fn probe_focused_password_style(foreground_hwnd: u64) -> bool {
@@ -104,10 +209,23 @@ fn is_edit_class(class_name: &str) -> bool {
 pub struct WinHostStubProbe;
 
 impl WinOsProbe for WinHostStubProbe {
-    fn elevation_state(&self, _foreground_hwnd: u64) -> WinElevationState {
-        // Không tự chặn gõ tiếng Việt bằng cách đoán qua `OpenProcess` (dễ lỗi trên Chrome sandbox,
-        // Edge và ứng dụng bảo vệ của Windows 11 dù `SendInput` vẫn chạy tốt).
-        WinElevationState::SameIntegrity
+    /// Rà soát 02/01/2027: hàm này từng luôn trả `SameIntegrity` nên chốt UIPI là mã chết. Nay đọc
+    /// mức toàn vẹn thật của hai tiến trình; không đọc được thì vẫn coi là cùng mức, vì đoán "bị chặn"
+    /// qua việc `OpenProcess` thất bại từng làm mất tiếng Việt trong hộp cát trình duyệt.
+    /// UNVERIFIED_ON_HOST: mới kiểm biên dịch cho Windows và hàm so mức `elevation_from_integrity`.
+    fn elevation_state(&self, foreground_hwnd: u64) -> WinElevationState {
+        #[cfg(target_os = "windows")]
+        {
+            elevation_from_integrity(
+                win_probe_ffi::own_integrity(),
+                win_probe_ffi::window_integrity(foreground_hwnd),
+            )
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = foreground_hwnd;
+            WinElevationState::SameIntegrity
+        }
     }
 
     #[allow(unsafe_code)]

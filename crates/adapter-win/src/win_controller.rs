@@ -169,6 +169,8 @@ pub struct WinSession<P: WinOsProbe = WinHostStubProbe> {
     focus: FocusContext,
     active_hwnd: u64,
     tsf_available: bool,
+    /// Mức quyền của cửa sổ đang gõ so với EnVi, hỏi một lần lúc đổi cửa sổ (rà soát 02/01/2027).
+    elevation: WinElevationState,
     next_seq: u64,
     /// Focus có thể vừa sang ô khác (Tab, Enter, Esc, click): kiểm ô mật khẩu ở phím kế tiếp.
     recheck_secure: bool,
@@ -192,6 +194,7 @@ impl<P: WinOsProbe> WinSession<P> {
             focus: FocusContext::default(),
             active_hwnd: 0,
             tsf_available: true,
+            elevation: WinElevationState::SameIntegrity,
             next_seq: 1,
             recheck_secure: false,
             typing_log: envi_runtime::TypingRecorder::default(),
@@ -256,6 +259,8 @@ impl<P: WinOsProbe> WinSession<P> {
         self.focus.focus_epoch = self.focus.focus_epoch.saturating_add(1);
         self.active_hwnd = info.hwnd;
         self.tsf_available = info.tsf_available;
+        // Mức quyền của một tiến trình không đổi trong lúc nó chạy: hỏi ở đây thay vì ở mỗi phím.
+        self.elevation = self.probe.elevation_state(info.hwnd);
         self.focus.app_id = info.process_name.clone();
         self.focus.class_name = info.class_name.clone();
         self.focus.is_secure_input = self.probe.is_password_control(info.hwnd, &info.class_name);
@@ -274,10 +279,9 @@ impl<P: WinOsProbe> WinSession<P> {
 
     /// Process a Win32 key-down event.
     pub fn handle_key(&mut self, ev: &WinKeyEvent) -> WinDirective {
-        // UIPI / Elevation guard: if not inside TSF and foreground window is elevated, never drop/hang keys.
-        if !self.tsf_available
-            && self.probe.elevation_state(self.active_hwnd) == WinElevationState::BlockedByUipi
-        {
+        // Chốt UIPI: cửa sổ đích quyền cao hơn thì `SendInput` của EnVi bị Windows bỏ, nên để phím
+        // thật đi nguyên thay vì nuốt phím rồi chèn không tới nơi.
+        if !self.tsf_available && self.elevation == WinElevationState::BlockedByUipi {
             self.engine.reset_word();
             return WinDirective::UipiElevatedPassThrough {
                 hwnd: self.active_hwnd,
