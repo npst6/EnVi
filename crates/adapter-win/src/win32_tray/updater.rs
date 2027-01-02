@@ -205,18 +205,6 @@ fn pending_update_tag() -> String {
     UPDATE_TAG.lock().map(|t| t.clone()).unwrap_or_default()
 }
 
-fn write_update_log(line: &str) {
-    if let Some(dir) = win_config_path().as_ref().and_then(|p| p.parent()) {
-        let secs = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
-        let _ = std::fs::write(
-            dir.join("update.log"),
-            format!("unix={secs} EnVi v{} {line}\n", env!("CARGO_PKG_VERSION")),
-        );
-    }
-}
-
 /// Tải dữ liệu nhị phân HTTPS qua WinHTTP gốc (không gọi `powershell.exe`, không kéo CLR .NET,
 /// tự theo chuyển hướng HTTPS 302 của GitHub Releases).
 fn winhttp_get_bytes(host: &str, path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
@@ -370,51 +358,80 @@ fn can_attempt_auto_install() -> bool {
     crate::win_os::should_attempt_auto_install(fails, now_unix_secs().saturating_sub(last_fail))
 }
 
-fn check_for_update(manual: bool) {
-    LAST_UPDATE_CHECK_SECS.store(now_unix_secs(), Ordering::Relaxed);
-    match winhttp_get_bytes_with_headers(
+/// Hỏi GitHub thẻ mới nhất rồi xem đã đủ tệp băm + chữ ký để mời cập nhật chưa.
+/// Trả về thẻ, kết luận, và lý do khi chưa kiểm được chữ ký; `Err` khi không hỏi được GitHub.
+fn look_for_newer_release() -> Result<(String, crate::host_policy::UpdateVerdict, String), String> {
+    let raw = winhttp_get_bytes_with_headers(
         "github.com",
         "/npst6/EnVi/releases/latest",
         64 * 1024,
         Some("Accept: application/json\r\n"),
-    ) {
-        Ok(raw) => {
-            let body = String::from_utf8_lossy(&raw);
-            let tag = extract_json_tag_name(&body);
-            let mut has_setup = false;
-            if envi_runtime::parse_semver_tag(&tag).is_some()
-                && envi_runtime::is_newer_version(&tag, env!("CARGO_PKG_VERSION"))
-            {
-                // Chỉ mời cập nhật khi đã có đủ SHA256SUMS.txt chứa EnVi-Setup.exe và SHA256SUMS.sig (64 byte).
-                let base = format!("/npst6/EnVi/releases/download/{tag}");
-                if let (Ok(sums), Ok(sig)) = (
-                    winhttp_get_https("github.com", &format!("{base}/SHA256SUMS.txt"), 64 * 1024),
-                    winhttp_get_bytes("github.com", &format!("{base}/SHA256SUMS.sig"), 4 * 1024),
-                ) {
-                    has_setup = sums.contains("EnVi-Setup.exe") && sig.len() == 64;
+    )?;
+    let tag = extract_json_tag_name(&String::from_utf8_lossy(&raw));
+    // Trang lỗi hay JSON lạ không có thẻ là "không kiểm được", không phải "đang ở bản mới nhất".
+    if envi_runtime::parse_semver_tag(&tag).is_none() {
+        return Err(format!("phản hồi không có thẻ phiên bản hợp lệ ({tag:?})"));
+    }
+    let newer = envi_runtime::is_newer_version(&tag, env!("CARGO_PKG_VERSION"));
+    let (mut lists_installer, mut signature_len, mut why) = (None, None, String::new());
+    if newer {
+        // Chỉ mời cập nhật khi đã có đủ SHA256SUMS.txt chứa EnVi-Setup.exe và SHA256SUMS.sig (64 byte).
+        let base = format!("/npst6/EnVi/releases/download/{tag}");
+        match winhttp_get_https("github.com", &format!("{base}/SHA256SUMS.txt"), 64 * 1024) {
+            Ok(sums) => lists_installer = Some(sums.contains("EnVi-Setup.exe")),
+            Err(e) => why = format!("SHA256SUMS.txt: {e}"),
+        }
+        match winhttp_get_bytes("github.com", &format!("{base}/SHA256SUMS.sig"), 4 * 1024) {
+            Ok(sig) => signature_len = Some(sig.len()),
+            Err(e) => why = format!("{why} SHA256SUMS.sig: {e}"),
+        }
+        if why.is_empty() {
+            why = "tệp băm chưa ghi bộ cài hoặc chữ ký sai cỡ".to_owned();
+        }
+    }
+    let verdict = crate::host_policy::update_verdict(newer, lists_installer, signature_len);
+    Ok((tag, verdict, why))
+}
+
+fn check_for_update(manual: bool) {
+    use crate::host_policy::UpdateVerdict;
+    LAST_UPDATE_CHECK_SECS.store(now_unix_secs(), Ordering::Relaxed);
+    match look_for_newer_release() {
+        Ok((tag, UpdateVerdict::Ready, _)) => {
+            if let Ok(mut t) = UPDATE_TAG.lock() {
+                if *t != tag {
+                    UPDATE_FAIL_COUNT.store(0, Ordering::Relaxed);
+                    LAST_UPDATE_FAIL_SECS.store(0, Ordering::Relaxed);
                 }
+                t.clone_from(&tag);
             }
-            if has_setup {
-                if let Ok(mut t) = UPDATE_TAG.lock() {
-                    if *t != tag {
-                        UPDATE_FAIL_COUNT.store(0, Ordering::Relaxed);
-                        LAST_UPDATE_FAIL_SECS.store(0, Ordering::Relaxed);
-                    }
-                    *t = tag.clone();
-                }
-                write_update_log(&format!("có bản mới {tag}"));
-                if manual {
-                    start_update_install(false);
-                }
-            } else {
-                write_update_log("đang ở bản mới nhất");
-                if manual {
-                    tell(&format!(
-                        "{} (v{})",
-                        tr("Đang ở bản mới nhất", "Up to date"),
-                        env!("CARGO_PKG_VERSION")
-                    ));
-                }
+            write_update_log(&format!("có bản mới {tag}"));
+            if manual {
+                start_update_install(false);
+            }
+        }
+        Ok((_, UpdateVerdict::UpToDate, _)) => {
+            write_update_log("đang ở bản mới nhất");
+            if manual {
+                tell(&format!(
+                    "{} (v{})",
+                    tr("Đang ở bản mới nhất", "Up to date"),
+                    env!("CARGO_PKG_VERSION")
+                ));
+            }
+        }
+        // Rà soát 02/01/2027: nhánh này từng rơi vào "Đang ở bản mới nhất" dù đã thấy thẻ mới hơn.
+        Ok((tag, UpdateVerdict::NewerButUnverified, why)) => {
+            write_update_log(&format!("LỖI kiểm tra: có bản mới {tag} nhưng chưa kiểm được chữ ký ({why})"));
+            if manual {
+                tell(&format!(
+                    "{} {tag}. {}",
+                    tr("Có bản mới", "A newer version exists:"),
+                    tr(
+                        "Chưa tải được tệp chữ ký để kiểm, hãy thử lại sau.",
+                        "Its signature files could not be fetched yet. Please try again later."
+                    )
+                ));
             }
         }
         Err(e) => {
@@ -472,6 +489,7 @@ fn spawn_update_checker() {
                 if crate::win_os::should_trim_working_set(idle_ms()) {
                     settings::trim_working_set();
                 }
+                // Nhịp kiểm nền là 30 phút (1 800 giây), không phải 6 giờ như chú thích cũ từng ghi.
                 std::thread::sleep(std::time::Duration::from_secs(1_800));
             }
         });
@@ -599,16 +617,6 @@ fn download_and_apply_portable_zip(
     Ok(cur_exe.to_string_lossy().into_owned())
 }
 
-/// Không bật thông báo Windows làm phiền: chỉ hiện chữ nhỏ trong Cài đặt nếu đang mở.
-fn notify(text: &str) {
-    let _ = settings::show_status(text);
-}
-
-/// Trả lời thao tác của người dùng: chỉ hiện ngay trong cửa sổ Cài đặt khi đang mở (0 balloon).
-fn tell(text: &str) {
-    let _ = settings::show_status(text);
-}
-
 fn spawn_manual_check() {
     let _ = std::thread::Builder::new()
         .name("envi-update-check-now".to_owned())
@@ -668,21 +676,6 @@ fn download_and_verify_installer(tag: &str) -> Result<String, String> {
     std::fs::write(&exe_path, &exe_bytes)
         .map_err(|e| format!("{}: {e}", tr("không ghi được bộ cài", "could not save installer")))?;
     Ok(exe_path.to_string_lossy().into_owned())
-}
-
-/// Thời gian từ lần bấm phím hay chuột gần nhất.
-fn idle_ms() -> u32 {
-    let mut info = LASTINPUTINFO {
-        cb_size: std::mem::size_of::<LASTINPUTINFO>() as u32,
-        dw_time: 0,
-    };
-    // SAFETY: info là con trỏ ra hợp lệ, cb_size đúng kích thước; GetTickCount không nhận tham số.
-    unsafe {
-        if GetLastInputInfo(&mut info) == 0 {
-            return 0;
-        }
-        GetTickCount().wrapping_sub(info.dw_time)
-    }
 }
 
 /// Tải, kiểm chữ ký rồi chạy bộ cài. `quiet`: máy tự làm nên hỏng thì chỉ ghi nhật ký.

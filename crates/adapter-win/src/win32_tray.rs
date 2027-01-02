@@ -51,6 +51,7 @@ mod win32_impl {
 
     include!("win32_tray/ffi.rs");
     include!("win32_tray/updater.rs");
+    include!("win32_tray/update_log.rs");
     include!("win32_tray/updater_dict.rs");
     include!("win32_tray/clipboard.rs");
     include!("win32_tray/background.rs");

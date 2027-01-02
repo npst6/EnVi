@@ -538,7 +538,7 @@ pub fn run() {
         let _ = SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
 
-        // Kiểm tra cập nhật nền mỗi 6 giờ khi bật `autoUpdate` và tự cài lúc máy rảnh >= 5 giây.
+        // Kiểm tra cập nhật nền mỗi 30 phút khi bật `autoUpdate` và tự cài lúc máy rảnh >= 5 giây.
         TRAY_HWND_G.store(hwnd as usize, Ordering::Relaxed);
         crate::win32_focus::start(write_update_log);
         spawn_keep_warm();
