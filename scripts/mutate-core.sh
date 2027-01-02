@@ -56,6 +56,13 @@ PY
     fi
 }
 
+# Script sửa thẳng tệp nguồn rồi trả lại. Cây làm việc phải sạch để lỡ bị ngắt giữa chừng (mất điện,
+# kill -9) vẫn lấy lại được bằng git, không lẫn đột biến vào thay đổi đang dở (02/01/2027).
+if [ -n "$(git status --porcelain -- crates/core-ime/src)" ]; then
+    echo "FAIL: crates/core-ime/src có thay đổi chưa commit — commit hoặc stash trước khi chạy đột biến." >&2
+    exit 1
+fi
+
 echo "==> Running baseline cargo test -p core-ime (fast invariant suite)..."
 if ! cargo test --quiet -p core-ime --lib --test core_tests --test adversarial_tests --test all_lessons_regression_tests; then
     echo "FAIL: Baseline cargo test -p core-ime FAILED — aborting mutation run." >&2
@@ -71,4 +78,5 @@ test_mutant "crates/core-ime/src/smart_restore.rs" "smart_restore_multi_syllable
 test_mutant "crates/core-ime/src/smart_restore.rs" "smart_restore_valid_vn_protection" "if is_valid_vietnamese_syllable(rendered) {" "if false && is_valid_vietnamese_syllable(rendered) {"
 test_mutant "crates/core-ime/src/autocorrect.rs" "autocorrect_case_preserve_guard" "if is_vn_upper(template) {" "if false && is_vn_upper(template) {"
 
-echo "PASS: 7/7 critical invariants killed (100% mutation kill rate)."
+# Đây là 7 đột biến chọn tay ở các chốt quan trọng, không phải tỉ lệ diệt đột biến của cả lõi.
+echo "PASS: 7/7 hand-picked guard mutants killed (narrow set, not a whole-core mutation score)."

@@ -16,7 +16,7 @@ jobs:
   update-readme:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           ref: main
@@ -26,6 +26,14 @@ jobs:
 
       - name: Đồng bộ README.md, CITATION.cff, Cargo.toml, Info.plist và website
         run: python3 scripts/update-readme.py
+
+      # Bot đẩy thẳng lên main và lần đẩy bằng GITHUB_TOKEN không kích hoạt CI, nên phải tự kiểm ở đây
+      # trước khi đẩy (02/01/2027).
+      - name: Kiểm lại các cổng tĩnh trước khi đẩy
+        run: |
+          python3 scripts/check-layout.py
+          python3 scripts/check-lessons-guard.py
+          cargo metadata --format-version 1 --locked > /dev/null
 
       - name: Tự động commit bằng tiếng Việt nếu có thay đổi
         run: |

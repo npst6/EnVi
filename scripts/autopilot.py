@@ -4,7 +4,7 @@
 """EnVi Autopilot — Self-Healing, Adversarial Deep Audit & Roadmap Generator.
 
 Usage:
-  python3 scripts/autopilot.py --audit-only   # Deep 14-shield scan + regenerate OPTIMIZATION_PROPOSALS.md
+  python3 scripts/autopilot.py --audit-only   # Deep 14-shield scan, read-only
   python3 scripts/autopilot.py --fix          # Auto-heal (fmt, BOM, cache, README/proposals) + 14-shield scan + 10-gate verify.sh
 """
 
@@ -18,6 +18,9 @@ import re
 import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from version_targets import version_targets  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -73,32 +76,7 @@ def auto_heal() -> list[str]:
 
     # 1b. Single-source version & URL sync from Cargo.toml across all platform manifests
     ver = read_version()
-    ver_targets = [
-        ("docs/index.html", r'"softwareVersion":\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'"softwareVersion": "{ver}"'),
-        ("docs/index.html", r'EnVi v[0-9]+\.[0-9]+\.[0-9]+', f'EnVi v{ver}'),
-        ("docs/index.html", r'envi_wasm\.wasm\?v=[0-9]+\.[0-9]+\.[0-9]+', f'envi_wasm.wasm?v={ver}'),
-        ("docs/index.html", r'\(v[0-9]+\.[0-9]+\.[0-9]+\)', f'(v{ver})'),
-        ("docs/index.html", r'Phiên bản mới nhất: v[0-9]+\.[0-9]+\.[0-9]+', f'Phiên bản mới nhất: v{ver}'),
-        ("docs/index.html", r'Latest release: v[0-9]+\.[0-9]+\.[0-9]+', f'Latest release: v{ver}'),
-        ("macos/EnViMenuBarApp/Info.plist", r'<key>CFBundleShortVersionString</key>\s*<string>[0-9]+\.[0-9]+\.[0-9]+</string>', f'<key>CFBundleShortVersionString</key>\n    <string>{ver}</string>'),
-        ("packaging/macos/ev.rb", r'version\s+"[0-9]+\.[0-9]+\.[0-9]+"', f'version "{ver}"'),
-        ("packaging/windows/EnVi.iss", r'#define ENVI_VERSION "[0-9]+\.[0-9]+\.[0-9]+"', f'#define ENVI_VERSION "{ver}"'),
-        ("packaging/windows/AppxManifest.xml", r'(?<!\w)Version="[0-9]+\.[0-9]+\.[0-9]+\.0"', f'Version="{ver}.0"'),
-        ("packaging/windows/scoop/envi.json", r'"version":\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'"version": "{ver}"'),
-        ("packaging/windows/scoop/envi.json", r'/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/', f'/releases/download/v{ver}/'),
-        ("packaging/windows/winget/npst6.EnVi.yaml", r'PackageVersion:\s*[0-9]+\.[0-9]+\.[0-9]+', f'PackageVersion: {ver}'),
-        ("packaging/windows/winget/npst6.EnVi.yaml", r'/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/', f'/releases/download/v{ver}/'),
-        ("packaging/linux/PKGBUILD", r'^pkgver=[0-9]+\.[0-9]+\.[0-9]+', f'pkgver={ver}'),
-        ("packaging/linux/build_deb.sh", r'VERSION="[0-9]+\.[0-9]+\.[0-9]+"', f'VERSION="{ver}"'),
-        ("packaging/linux/ev.xml", r'<version>[0-9]+\.[0-9]+\.[0-9]+</version>', f'<version>{ver}</version>'),
-        ("packaging/linux/ev.xml", r'https://npst6\.github\.io/VnKey/', 'https://npst6.github.io/EnVi/'),
-        ("packaging/linux/ibus-engine-ev", r'"[0-9]+\.[0-9]+\.[0-9]+",\s*\n(\s*"MIT)', f'"{ver}",\n\\1'),
-        ("packaging/linux/ev_settings_data.py", r'^VERSION = "[0-9]+\.[0-9]+\.[0-9]+"', f'VERSION = "{ver}"'),
-        ("packaging/linux/io.github.npst6.EV.metainfo.xml", r'release version="[0-9]+\.[0-9]+\.[0-9]+"', f'release version="{ver}"'),
-        ("packaging/linux/snapcraft.yaml", r'version:\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'version: "{ver}"'),
-        ("packaging/android/build.gradle.kts", r'versionName\s*=\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'versionName = "{ver}"'),
-        ("packaging/ios/EnViOnboardingViewController.swift", r'\?\?\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'?? "{ver}"'),
-    ]
+    ver_targets = version_targets(ver)
     synced = 0
     for rel, pat, repl in ver_targets:
         p = ROOT / rel
@@ -244,7 +222,7 @@ def write_proposals(metrics: dict[str, str], shields: list[tuple[str, bool, str]
 
 | Chỉ số | Giá trị đo thực tế | Ngưỡng chuẩn |
 |---|---|---|
-| Phiên bản hiện tại | `v{metrics['version']}` | Đồng bộ 16 manifest |
+| Phiên bản hiện tại | `v{metrics['version']}` | Đồng bộ qua `scripts/version_targets.py` |
 | Lá chắn tình huống xấu (Adversarial Shields) | **{passed}/{total} PASS** | 14/14 (100%) |
 | Số bài học chống tái diễn (`docs/guides/LESSONS.md`) | `{metrics['lessons']}` bài học | Tăng dần, 0 tái diễn |
 | Số tệp nguồn Rust (`crates/`) | `{metrics['rust_files']}` tệp | 0 `unwrap`/`panic` |
@@ -275,13 +253,16 @@ Xem `docs/guides/TASKS.md` (bảng việc duy nhất).
 def main() -> int:
     parser = argparse.ArgumentParser(description="EnVi Autopilot self-healing & deep audit engine")
     parser.add_argument("--fix", action="store_true", help="Auto-heal formatting, BOM, caches, docs, and run 10-gate verify.sh")
-    parser.add_argument("--audit-only", action="store_true", help="Run adversarial 14-shield audit and regenerate OPTIMIZATION_PROPOSALS.md")
+    parser.add_argument("--audit-only", action="store_true", help="Run adversarial 14-shield audit without writing any file")
     args = parser.parse_args()
 
     heal_actions = auto_heal() if args.fix else []
     shields, findings = adversarial_shield_audit()
     metrics = measure_metrics()
-    write_proposals(metrics, shields, findings, heal_actions)
+    # --audit-only chỉ đọc (02/01/2027): trước đây mỗi lần kiểm lại ghi đè OPTIMIZATION_PROPOSALS.md
+    # làm cây làm việc bẩn. Báo cáo chỉ được ghi khi chạy --fix.
+    if not args.audit_only:
+        write_proposals(metrics, shields, findings, heal_actions)
 
     passed = sum(1 for _, ok, _ in shields if ok)
     print(f"EnVi Autopilot v{metrics['version']}: {passed}/{len(shields)} adversarial shields PASS, {len(findings)} findings.")

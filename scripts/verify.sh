@@ -77,8 +77,8 @@ cargo fmt --all -- --check
 
 # Gom toàn bộ các cổng không phụ thuộc build Rust (4..10 + Python) chạy song song ở nền.
 run_static_gates() {
-    if grep -rnE '\.(unwrap|expect)\(|panic!\(' crates/*/src/; then
-        echo "FAIL: Found forbidden unwrap/expect/panic in crates/*/src/"
+    if grep -rnE '\.(unwrap|expect)\(|panic!\(|unreachable!\(|todo!\(|unimplemented!\(' crates/*/src/; then
+        echo "FAIL: Found forbidden unwrap/expect/panic/unreachable/todo in crates/*/src/"
         return 1
     fi
     if grep -rnE 'reqwest|hyper|tokio|ureq|curl|telemetry|sentry' Cargo.toml crates/*/Cargo.toml; then
@@ -89,9 +89,11 @@ run_static_gates() {
     python3 packaging/linux/ev_updater.py --self-test >/dev/null
     python3 packaging/linux/fcitx5/fcitx5_envi_bridge.py --self-test >/dev/null
     python3 scripts/promote-release.py --self-test >/dev/null
+    python3 scripts/release_fast.py --self-test >/dev/null
     python3 packaging/linux/test_linux_unit.py >/dev/null
     python3 packaging/linux/test_linux_ibus_unit.py >/dev/null
-    python3 -m py_compile packaging/linux/ibus-engine-ev packaging/linux/ev-settings \
+    python3 -m py_compile scripts/version_targets.py scripts/bench-guard.py scripts/release.py \
+        packaging/linux/ibus-engine-ev packaging/linux/ev-settings \
         packaging/linux/ev_settings_data.py packaging/linux/ev_settings_gtk.py \
         packaging/linux/ev_updater.py packaging/linux/test_linux_unit.py \
         packaging/linux/test_linux_ibus_unit.py \
@@ -131,16 +133,8 @@ run_static_gates() {
         return 1
     fi
     python3 scripts/check-layout.py >/dev/null
-    python3 - <<'PY'
-import pathlib, sys
-en_sz = pathlib.Path("crates/core-ime/src/en_dict.bin").stat().st_size
-vn_sz = pathlib.Path("crates/core-ime/src/vn_dict.bin").stat().st_size
-wasm_sz = pathlib.Path("docs/envi_wasm.wasm").stat().st_size
-if en_sz + vn_sz > 300 * 1024:
-    sys.exit(f"FAIL: Dictionary blobs too large ({en_sz + vn_sz} > 300 KB)")
-if wasm_sz > 450 * 1024:
-    sys.exit(f"FAIL: docs/envi_wasm.wasm too large ({wasm_sz} > 450 KB)")
-PY
+    # Ngân sách dung lượng từ điển và WASM có một nguồn duy nhất là bench-guard.py (02/01/2027).
+    python3 scripts/bench-guard.py --sizes-only >/dev/null
     python3 scripts/check-lessons-guard.py
 }
 

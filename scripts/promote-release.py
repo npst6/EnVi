@@ -61,6 +61,41 @@ def wrong_hashes(sums_text: str, digests: dict[str, str]) -> list[str]:
     return sorted(name for name, digest in digests.items() if listed.get(name) != digest.lower())
 
 
+# Gói của trình quản lý gói (Homebrew, AUR, winget) trước 02/01/2027 ghi "không kiểm" hoặc chuỗi giữ
+# chỗ. SHA chỉ có sau khi CI dựng xong, nên bước nâng bản ổn định là nơi điền: lúc này tệp đã được
+# kiểm chữ ký và đã gõ thật. Từ lúc nâng số phiên bản tới lúc nâng bản ổn định, gói trỏ vào bản thử
+# với SHA cũ nên cài sẽ báo sai mã, đúng ý: bản thử không dành cho người dùng thường.
+PACKAGING = ("packaging/macos/ev.rb", "packaging/linux/PKGBUILD", "packaging/windows/winget/npst6.EnVi.yaml")
+CASK_SHA = re.compile(r'^(\s*)sha256 (?::no_check|arm:\s*"[0-9a-f]{64}",\s*intel:\s*"[0-9a-f]{64}")[ \t]*\n', re.M)
+
+
+def packaging_with_hashes(sums_text: str, texts: dict[str, str]) -> dict[str, str]:
+    """Trả về nội dung mới của các tệp đóng gói có SHA-256 thật; tệp thiếu mã thì giữ nguyên."""
+    listed = {}
+    for line in sums_text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
+            listed[parts[1].lstrip("*")] = parts[0].lower()
+    out = dict(texts)
+    arm, intel = listed.get("EnVi-macos-arm64.dmg"), listed.get("EnVi-macos-x86_64.dmg")
+    if arm and intel and "packaging/macos/ev.rb" in out:
+        out["packaging/macos/ev.rb"] = CASK_SHA.sub(
+            lambda m: f'{m.group(1)}sha256 arm: "{arm}", intel: "{intel}"\n', out["packaging/macos/ev.rb"], count=1
+        )
+    pkg = out.get("packaging/linux/PKGBUILD")
+    if pkg is not None:
+        for arch, name in (("x86_64", "EnVi-linux-x86_64.tar.gz"), ("aarch64", "EnVi-linux-aarch64.tar.gz")):
+            if name in listed:
+                pkg = re.sub(rf"^sha256sums_{arch}=\('[^']*'\)", f"sha256sums_{arch}=('{listed[name]}')", pkg, flags=re.M)
+        out["packaging/linux/PKGBUILD"] = pkg
+    setup = listed.get("EnVi-Setup.exe")
+    if setup and "packaging/windows/winget/npst6.EnVi.yaml" in out:
+        out["packaging/windows/winget/npst6.EnVi.yaml"] = re.sub(
+            r"InstallerSha256: \S+", f"InstallerSha256: {setup.upper()}", out["packaging/windows/winget/npst6.EnVi.yaml"]
+        )
+    return out
+
+
 def public_key_pem(update_rs: str) -> str:
     found = re.search(r"UPDATE_PUBLIC_KEY:\s*\[u8;\s*32\]\s*=\s*\[(.*?)\];", update_rs, re.S)
     if found is None:
@@ -93,6 +128,24 @@ def self_test() -> None:
         pass
     else:
         raise AssertionError("thiếu khóa mà không báo")
+    before = {
+        "packaging/macos/ev.rb": '  version "1.0.0"\n  sha256 :no_check\n\n  url "x"\n',
+        "packaging/linux/PKGBUILD": "sha256sums_x86_64=('SKIP')\nsha256sums_aarch64=('SKIP')\n",
+        "packaging/windows/winget/npst6.EnVi.yaml": "    InstallerSha256: REPLACE_WITH_RELEASE_SHA256\n" * 2,
+    }
+    names = ("EnVi-macos-arm64.dmg", "EnVi-macos-x86_64.dmg", "EnVi-linux-x86_64.tar.gz", "EnVi-Setup.exe")
+    h = {n: hashlib.sha256(n.encode()).hexdigest() for n in names}
+    after = packaging_with_hashes("".join(f"{d}  {n}\n" for n, d in h.items()), before)
+    cask = after["packaging/macos/ev.rb"]
+    assert ":no_check" not in cask and h["EnVi-macos-arm64.dmg"] in cask and h["EnVi-macos-x86_64.dmg"] in cask
+    assert f"sha256sums_x86_64=('{h['EnVi-linux-x86_64.tar.gz']}')" in after["packaging/linux/PKGBUILD"]
+    # Không có tệp aarch64 trong SHA256SUMS thì không bịa mã.
+    assert "sha256sums_aarch64=('SKIP')" in after["packaging/linux/PKGBUILD"]
+    assert after["packaging/windows/winget/npst6.EnVi.yaml"].count(h["EnVi-Setup.exe"].upper()) == 2
+    # Chạy lại với mã mới thì mã cũ được thay, không chồng thêm dòng.
+    again = packaging_with_hashes("".join(f"{'0' * 64}  {n}\n" for n in h), after)["packaging/macos/ev.rb"]
+    assert again.count("sha256") == 1 and "0" * 64 in again and again.endswith('\n\n  url "x"\n')
+    assert packaging_with_hashes("", before) == before
     print("PROMOTE_SELF_TEST_OK")
 
 
@@ -161,11 +214,19 @@ def main() -> int:
         if bad:
             sys.stderr.write(f"DỪNG: SHA-256 không khớp: {', '.join(bad)}\n")
             return 1
+        sums_text = sums.decode("utf-8", "replace")
 
     done = run(gh, "release", "edit", tag, "--repo", REPO, "--prerelease=false", "--latest")
     if done.returncode != 0:
         sys.stderr.write(done.stderr.decode("utf-8", "replace"))
         return 1
+    present = {rel: (ROOT / rel).read_text(encoding="utf-8") for rel in PACKAGING if (ROOT / rel).exists()}
+    filled = packaging_with_hashes(sums_text, present)
+    changed = [rel for rel in present if filled[rel] != present[rel]]
+    for rel in changed:
+        (ROOT / rel).write_text(filled[rel], encoding="utf-8")
+    if changed:
+        print(f"Đã điền SHA-256 thật vào: {', '.join(changed)} — hãy commit các tệp này.")
     print(f"PROMOTE_OK: {tag} là bản ổn định (đã gõ thật: {args[2]}); tự cập nhật sẽ lấy bản này.")
     return 0
 

@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; font-src 'self'; base-uri 'none'; form-action 'none';" />
   <title>EnVi — Bộ gõ Tiếng Việt viết bằng Rust cho macOS, Windows, Linux</title>
-  <meta name="description" content="EnVi — Bộ gõ Tiếng Việt mã nguồn mở viết bằng Rust cho macOS, Windows, Linux. Siêu nhẹ ~1 MB, 100% offline, không quảng cáo, hỗ trợ Telex/VNI/VIQR, tương thích mượt Remote Desktop và Smart Restore 198.261 từ." />
+  <meta name="description" content="EnVi — Bộ gõ Tiếng Việt mã nguồn mở viết bằng Rust cho macOS, Windows, Linux. Siêu nhẹ ~1 MB, lõi gõ ngoại tuyến, không quảng cáo, hỗ trợ Telex/VNI/VIQR, tương thích mượt Remote Desktop và Smart Restore 198.261 từ." />
   <meta name="keywords" content="EnVi, bộ gõ EnVi, tải EnVi, bộ gõ tiếng Việt, bộ gõ tiếng Việt macOS, bộ gõ tiếng Việt Windows, bộ gõ tiếng Việt Linux, bộ gõ tiếng Việt Rust, Telex, VNI, VIQR, Vietnamese IME, Vietnamese input method, bộ gõ nhẹ, bộ gõ offline" />
   <meta name="author" content="Nguyen Phuc Son Tung" />
   <meta name="google-site-verification" content="rhVdv1vi81wdAhA-nOg9SUPg_DA45KtefZGVa6woR-I" />
@@ -20,13 +20,13 @@
   <meta property="og:url" content="https://npst6.github.io/EnVi/" />
   <meta property="og:site_name" content="EnVi — Bộ gõ Tiếng Việt" />
   <meta property="og:title" content="EnVi — Bộ gõ Tiếng Việt viết bằng Rust (macOS · Windows · Linux)" />
-  <meta property="og:description" content="Siêu nhẹ ~1 MB, 100% offline, độ trễ dưới 50µs, từ điển 198.261 từ, tương thích mượt trên mọi nền tảng và phiên điều khiển từ xa. Tải miễn phí mã nguồn mở." />
+  <meta property="og:description" content="Siêu nhẹ ~1 MB, lõi gõ ngoại tuyến, độ trễ dưới 50µs, từ điển hơn 180.000 từ, tương thích mượt trên mọi nền tảng và phiên điều khiển từ xa. Tải miễn phí mã nguồn mở." />
   <meta property="og:image" content="https://npst6.github.io/EnVi/favicon.png" />
   <meta property="og:locale" content="vi_VN" />
   <meta property="og:locale:alternate" content="en_US" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="EnVi — Bộ gõ Tiếng Việt viết bằng Rust" />
-  <meta name="twitter:description" content="Siêu nhẹ ~1 MB, 100% offline, Telex/VNI/VIQR, Smart Restore 197.394 từ cho macOS, Windows & Linux." />
+  <meta name="twitter:description" content="Siêu nhẹ ~1 MB, lõi gõ ngoại tuyến, Telex/VNI/VIQR, Smart Restore hơn 180.000 từ cho macOS, Windows & Linux." />
   <meta name="twitter:image" content="https://npst6.github.io/EnVi/favicon.png" />
   <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)" />
@@ -45,7 +45,7 @@
     "inLanguage": ["vi", "en"],
     "isAccessibleForFree": true,
     "license": "https://github.com/npst6/EnVi/blob/main/LICENSE-MIT",
-    "description": "Bộ gõ Tiếng Việt đa nền tảng viết bằng Rust: siêu nhẹ ~1 MB, 100% offline, Telex/VNI/VIQR, Smart Restore 198.261 từ và tương thích mượt mọi phiên điều khiển từ xa.",
+    "description": "Bộ gõ Tiếng Việt đa nền tảng viết bằng Rust: siêu nhẹ ~1 MB, lõi gõ ngoại tuyến, Telex/VNI/VIQR, Smart Restore hơn 180.000 từ và tương thích mượt mọi phiên điều khiển từ xa.",
     "author": { "@type": "Person", "name": "Nguyen Phuc Son Tung" },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "VND" }
   }
@@ -60,7 +60,7 @@
         "name": "EnVi là gì?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "EnVi là bộ gõ tiếng Việt mã nguồn mở viết bằng Rust cho macOS, Windows và Linux. Ứng dụng siêu nhẹ dưới 1 MB, chạy 100% offline, hỗ trợ Telex, VNI, VIQR và Smart Restore 198.261 từ."
+          "text": "EnVi là bộ gõ tiếng Việt mã nguồn mở viết bằng Rust cho macOS, Windows và Linux. Ứng dụng siêu nhẹ dưới 1 MB, lõi gõ chạy ngoại tuyến (tự cập nhật tắt được), hỗ trợ Telex, VNI, VIQR và Smart Restore hơn 180.000 từ."
         }
       },
       {
@@ -877,11 +877,11 @@
     <section class="hero">
       <img class="hero-icon" src="favicon.png" alt="EnVi App Icon" />
       <div>
-        <span class="badge"><span class="dot"></span><span>EnVi v1.0.86 · Rust · 100% Offline</span></span>
+        <span class="badge"><span class="dot"></span><span>EnVi v1.0.86 · Rust · Offline core</span></span>
       </div>
       <h1 id="hero-title">Gõ tiếng Việt.<br />Nhanh, chuẩn, siêu nhẹ.</h1>
       <p class="hero-sub" data-i18n="hero_sub">
-        Bộ gõ tiếng Việt mã nguồn mở cho macOS, Windows &amp; Linux — gõ mượt trong mọi ứng dụng, thông minh và 100% ngoại tuyến.
+        Bộ gõ tiếng Việt mã nguồn mở cho macOS, Windows &amp; Linux — gõ mượt trong mọi ứng dụng, thông minh, lõi gõ ngoại tuyến.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" id="hero-dl-btn" href="https://github.com/npst6/EnVi/releases/latest/download/EnVi-macos-arm64.dmg" rel="noopener noreferrer">Tải EnVi cho macOS</a>
@@ -1016,14 +1016,14 @@
         </div>
 
         <div class="card">
-          <div class="metric ok">100% Offline</div>
+          <div class="metric ok">Offline core</div>
           <h3 data-i18n="c2_h">Riêng tư tuyệt đối, 0 Telemetry</h3>
           <p data-i18n="c2_p">Không thư viện mạng, tự nhường ở ô mật khẩu, sao lưu nguyên tử <code>config.json.bak</code> quyền <code>0600</code>.</p>
         </div>
 
         <div class="card">
-          <div class="metric">198.261</div>
-          <h3 data-i18n="c3_h">Từ điển Anh–Việt O(1) chỉ 253 KB</h3>
+          <div class="metric">180.000+</div>
+          <h3 data-i18n="c3_h">Từ điển Anh–Việt O(1) hơn 180.000 từ</h3>
           <p data-i18n="c3_p">Smart Restore giữ nguyên từ tiếng Anh, URL, biến code và lệnh CLI; đồng thời bảo vệ chuẩn xác 21.473 âm tiết Tiếng Việt cùng Gõ tắt (Macro) đồng bộ 3 OS.</p>
         </div>
 
@@ -1177,7 +1177,7 @@
         doc_title: "EnVi — Bộ gõ Tiếng Việt viết bằng Rust cho macOS, Windows, Linux",
         nav_try: "Gõ thử", nav_dl_nav: "Tải về", nav_feat: "Tính năng", nav_adv: "Ưu điểm", nav_donate: "Ủng hộ", nav_cta: "Tải miễn phí",
         h1_a: "Gõ tiếng Việt.", h1_b: "Nhanh, chuẩn, siêu nhẹ.",
-        hero_sub: "Bộ gõ tiếng Việt mã nguồn mở cho macOS, Windows & Linux — gõ mượt trong mọi ứng dụng, thông minh và 100% ngoại tuyến.",
+        hero_sub: "Bộ gõ tiếng Việt mã nguồn mở cho macOS, Windows & Linux — gõ mượt trong mọi ứng dụng, thông minh, lõi gõ ngoại tuyến.",
         cta_try: "Gõ thử trực tiếp", demo_title: "Gõ thử trực tiếp (Rust WebAssembly)",
         demo_ph: "Gõ thử ngay: xin chaof, hoawjc, dduwocj, nguyeenx, uuw, useState…",
         t_new: "Dấu mới", t_old: "Dấu cũ", btn_clear: "Xóa", try_hint: "Thử nhanh:",
@@ -1193,7 +1193,7 @@
         c1_p: "Viết 100% bằng Rust an toàn bộ nhớ, tự thích ứng Apple Silicon / Intel / Low Power Mode, giữ phím mượt trong game (WASD) và phản hồi tức thì dưới 50ms.",
         c2_h: "Riêng tư tuyệt đối, 0 Telemetry",
         c2_p: "Không thư viện mạng, tự nhường ở ô mật khẩu, sao lưu nguyên tử config.json.bak quyền 0600.",
-        c3_h: "Từ điển Anh–Việt O(1) chỉ 253 KB",
+        c3_h: "Từ điển Anh–Việt O(1) hơn 180.000 từ",
         c3_p: "Smart Restore giữ nguyên từ tiếng Anh, URL, biến code và lệnh CLI; đồng thời bảo vệ chuẩn xác 21.473 âm tiết tiếng Việt cùng Gõ tắt (Macro) đồng bộ 3 OS.",
         c4_h: "Mượt mà trên mọi phiên điều khiển từ xa",
         c4_p: "Tự nhận diện Chrome Remote Desktop, RustDesk, AnyDesk, TeamViewer, RDP, noVNC trên macOS, Windows, Linux & Android để nhường quyền 0ms, không bao giờ kẹt chữ.",
@@ -1209,7 +1209,7 @@
         doc_title: "EnVi — Cross-Platform Vietnamese Input Method Written in Rust",
         nav_try: "Playground", nav_dl_nav: "Download", nav_feat: "Features", nav_adv: "Advantages", nav_donate: "Donate", nav_cta: "Free Download",
         h1_a: "Vietnamese Input.", h1_b: "Fast, pure, effortless.",
-        hero_sub: "Open-source Vietnamese IME for macOS, Windows & Linux — fast, natural, and 100% offline in every app.",
+        hero_sub: "Open-source Vietnamese IME for macOS, Windows & Linux — fast, natural, with an offline typing core in every app.",
         cta_try: "Try Live Demo", demo_title: "Live Playground (Rust WebAssembly)",
         demo_ph: "Type to test: xin chaof, hoawjc, dduwocj, nguyeenx, uuw, useState…",
         t_new: "Modern Tone", t_old: "Classic Tone", btn_clear: "Clear", try_hint: "Quick try:",
@@ -1223,9 +1223,9 @@
         f_eye: "Features & Security", f_h2: "Engineered for zero glitches.",
         c1_h: "Ultra-light, hardware-adaptive speed",
         c1_p: "100% memory-safe Rust core tuned for Apple Silicon, Intel, and Low Power Mode — with game WASD auto-repeat bypass and a 50ms AX anti-freeze timeout.",
-        c2_h: "100% Offline, Zero Telemetry",
+        c2_h: "Offline Typing Core, Zero Telemetry",
         c2_p: "Zero network crates, typing is left untouched in password fields, and atomic 0600 config.json.bak recovery.",
-        c3_h: "198,261-Word O(1) Dictionary in 253 KB",
+        c3_h: "180,000+ Word O(1) Dictionary",
         c3_p: "Smart Restore preserves English, URLs, and code while protecting 21,473 Vietnamese syllables plus synced Macros across all 3 OSes.",
         c4_h: "Automatic 4-OS Remote Desktop Shield",
         c4_p: "Auto-detects Chrome Remote Desktop, RustDesk, AnyDesk, TeamViewer, RDP, and noVNC across macOS, Windows, Linux & Android for 0ms handoff.",

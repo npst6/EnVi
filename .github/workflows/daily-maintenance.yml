@@ -15,7 +15,7 @@ jobs:
     name: Kiểm toán, lập kế hoạch bảo trì & báo cáo hằng ngày
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Kiểm tra sức khỏe kho mã, liên kết phát hành và tổng hợp kế hoạch hằng ngày
         env:
           GH_TOKEN: ${{ github.token }}

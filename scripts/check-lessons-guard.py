@@ -11,7 +11,41 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+LINE_COMMENT = {".rs": "//", ".swift": "//", ".kt": "//", ".kts": "//", ".cpp": "//", ".iss": ";"}
+
+
+def code_only(text: str, rel: str) -> str:
+    """Bỏ các dòng chỉ là chú thích, để một chốt không còn được thỏa chỉ bằng chữ trong comment.
+
+    Rà soát 02/01/2027: mọi chốt đều là phép dò chuỗi con trên cả tệp, nên xóa mã mà để lại một dòng
+    chú thích nhắc tên hàm thì chốt vẫn xanh. Tệp không có đuôi (script Python, shell) dùng dấu "#".
+    """
+    prefix = LINE_COMMENT.get(pathlib.PurePath(rel).suffix, "#")
+
+    def is_comment(line: str) -> bool:
+        body = line.lstrip()
+        if not body.startswith(prefix):
+            return False
+        rest = body[len(prefix):]
+        # "## Tiêu đề" trong chuỗi Markdown nhiều dòng của Python không phải chú thích.
+        return rest == "" or rest[0] in " \t!/"
+
+    return "\n".join(line for line in text.splitlines() if not is_comment(line))
+
+
+def self_test() -> None:
+    rust = "// leave_vietnamese_layout(fg) đã bỏ\nfn other() {}\n"
+    assert "leave_vietnamese_layout" not in code_only(rust, "a/hook.rs")
+    assert "fn other" in code_only(rust, "a/hook.rs")
+    py = "# self._send(x)\nvalue = 1  # self._send(y)\n## Tiêu đề\n"
+    kept = code_only(py, "packaging/linux/ibus-engine-ev")
+    assert "self._send(x)" not in kept and "value = 1" in kept and "## Tiêu đề" in kept
+    yml = "    # prerelease: true\n    prerelease: false\n"
+    assert "prerelease: true" not in code_only(yml, ".github/workflows/release.yml")
+
+
 def main() -> int:
+    self_test()
     lessons = ROOT / "docs/guides/LESSONS.md"
     if not lessons.exists() or len(lessons.read_text(encoding="utf-8").splitlines()) < 15:
         sys.stderr.write("FAIL: docs/guides/LESSONS.md missing or truncated\n")
@@ -146,9 +180,9 @@ def main() -> int:
         (".github/workflows/ci.yml", "runs-on: macos-15-intel", "CI macOS job uses macos-15-intel pool to avoid 15-minute macos-15 arm64 queue cancellations"),
     ]
     for rel, needle, label in checks:
-        txt = (ROOT / rel).read_text(encoding="utf-8")
+        txt = code_only((ROOT / rel).read_text(encoding="utf-8"), rel)
         if needle not in txt:
-            sys.stderr.write(f"FAIL: Anti-regression guard missing '{needle}' ({label}) in {rel}\n")
+            sys.stderr.write(f"FAIL: Anti-regression guard missing '{needle}' ({label}) in {rel} (comments do not count)\n")
             return 1
 
     # Chốt chống tái phát cảnh báo Markdown (MD022/MD034/MD038) ngoại tuyến không cần Node.

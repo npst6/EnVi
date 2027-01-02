@@ -17,7 +17,7 @@ JUNK = (".bak", ".orig", ".rej", ".tmp", ".log", ".swp", ".pyc", ".DS_Store")
 SOURCE = (".rs", ".swift", ".py", ".sh", ".ps1", ".kt", ".cpp")
 MAX_LINES = 800
 # Tệp lớn có từ trước: chỉ được nhỏ đi. Kế hoạch tách nằm ở docs/guides/TASKS.md.
-# Nơi chứa số phiên bản phát hành; tệp nào ghi số này phải có trong khâu đồng bộ của autopilot.py.
+# Nơi chứa số phiên bản phát hành; tệp nào ghi số này phải có trong scripts/version_targets.py.
 VERSIONED_DIRS = ("packaging/", "macos/", "scripts/")
 CEILING: dict[str, int] = {}
 
@@ -46,7 +46,7 @@ def unsynced_versions(files: list[str], read, version: str, sync_script: str) ->
     """Bản 1.0.36 dừng giữa chừng vì một tệp Linux mới ghi số phiên bản mà khâu đồng bộ không biết."""
     literal = re.compile(rf"""["'>]{re.escape(version)}(\.0)?["'<]""")
     return [
-        f"{f}: ghi số phiên bản {version} nhưng chưa có trong ver_targets của scripts/autopilot.py"
+        f"{f}: ghi số phiên bản {version} nhưng chưa có trong scripts/version_targets.py"
         for f in files
         if f.startswith(VERSIONED_DIRS) and literal.search(read(f)) and f'"{f}"' not in sync_script
     ]
@@ -83,7 +83,7 @@ def main() -> int:
             files,
             lambda f: (ROOT / f).read_text(encoding="utf-8", errors="ignore"),
             version.group(1),
-            (ROOT / "scripts/autopilot.py").read_text(encoding="utf-8"),
+            (ROOT / "scripts/version_targets.py").read_text(encoding="utf-8"),
         )
     for item in found:
         print(f"FAIL: {item}")

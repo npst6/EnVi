@@ -11,7 +11,7 @@ PackageName: EnVi
 PackageUrl: https://github.com/npst6/EnVi
 License: MIT OR Apache-2.0
 LicenseUrl: https://github.com/npst6/EnVi/blob/main/LICENSE-MIT
-ShortDescription: Bộ gõ tiếng Việt 100% offline viết bằng Rust, siêu nhẹ, hỗ trợ WinPE
+ShortDescription: Bộ gõ tiếng Việt viết bằng Rust, lõi gõ ngoại tuyến, siêu nhẹ, hỗ trợ WinPE
 Tags:
   - vietnamese
   - ime

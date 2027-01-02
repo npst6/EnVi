@@ -11,7 +11,7 @@ Cảm ơn bạn đã quan tâm đến **EnVi** — bộ gõ Tiếng Việt mã n
 
 ## Quy tắc cốt lõi trước khi gửi Pull Request
 
-1. **100% Offline:** không thêm bất kỳ crate mạng nào vào `crates/*/Cargo.toml`.
+1. **Lõi gõ ngoại tuyến:** không thêm bất kỳ crate mạng nào vào `crates/*/Cargo.toml`.
 2. **An toàn tuyệt đối trong lõi Rust:** không dùng `.unwrap()`, `.expect()`, `panic!()` trong `crates/*/src/**`.
 3. **Chạy đủ 10 cổng kiểm thử tự động trước khi commit:**
 

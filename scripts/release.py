@@ -78,6 +78,17 @@ def next_version(current: str, spec: str) -> str:
     sys.exit(f"Invalid version spec '{spec}' (use patch|minor|major|X.Y.Z)")
 
 
+def release_workflow_finished(gh: str, tag: str) -> bool:
+    """CI của thẻ này đã chạy xong hẳn chưa (không còn job nào có thể ghi vào release)."""
+    runs = subprocess.run(
+        [gh, "run", "list", "--repo", "npst6/EnVi", "--workflow", "release.yml", "--branch", tag,
+         "--json", "status", "--jq", ".[].status"],
+        cwd=ROOT, text=True, encoding="utf-8", errors="replace", capture_output=True, check=False,
+    )
+    states = runs.stdout.split()
+    return runs.returncode == 0 and bool(states) and all(s == "completed" for s in states)
+
+
 def main() -> int:
     if len(sys.argv) < 3:
         sys.exit('Usage: python3 scripts/release.py <patch|minor|major|X.Y.Z> "<commit message>"')
@@ -149,7 +160,7 @@ def main() -> int:
     if wasm_src.exists():
         shutil.copy2(wasm_src, ROOT / "docs" / "envi_wasm.wasm")
 
-    # 2. Chạy Autopilot (đồng bộ 16 manifest, UTF-8 BOM, fmt, README, 14 lá chắn, 10 cổng verify.sh)
+    # 2. Chạy Autopilot (đồng bộ manifest, UTF-8 BOM, fmt, README, 14 lá chắn, 10 cổng verify.sh)
     run([sys.executable, "scripts/autopilot.py", "--fix"])
 
     # 3. Run 7-mutant core invariant suite
@@ -221,7 +232,13 @@ def main() -> int:
                     capture_output=True,
                     check=False,
                 )
-                if probe.returncode == 0 and "SHA256SUMS.txt" in probe.stdout.splitlines():
+                # Một thời điểm chỉ một nơi ghi SHA256SUMS (02/01/2027): job attach-late-assets của CI
+                # cũng tải về, sửa rồi tải lên. Ghi cùng lúc thì bên ghi sau xóa mất dòng của bên kia.
+                if (
+                    probe.returncode == 0
+                    and "SHA256SUMS.txt" in probe.stdout.splitlines()
+                    and release_workflow_finished(gh, tag)
+                ):
                     sums_path = tmp_dmg_dir / "SHA256SUMS.txt"
                     run(
                         [gh, "release", "download", tag, "--repo", "npst6/EnVi", "-p", "SHA256SUMS.txt", "-D", str(tmp_dmg_dir), "--clobber"],

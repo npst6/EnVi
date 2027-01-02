@@ -22,6 +22,9 @@ import tempfile
 import time
 import zipfile
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from version_targets import version_targets  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 WORKSPACE_CRATES = (
@@ -71,31 +74,7 @@ def run(cmd: list[str], env: dict[str, str] | None = None, check: bool = True) -
 
 def sync_manifests_fast(ver: str) -> int:
     """Đồng bộ phiên bản thuần Python (~0,04s, không gọi subprocess ngoài)."""
-    targets = [
-        ("docs/index.html", r'"softwareVersion":\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'"softwareVersion": "{ver}"'),
-        ("docs/index.html", r"EnVi v[0-9]+\.[0-9]+\.[0-9]+", f"EnVi v{ver}"),
-        ("docs/index.html", r"envi_wasm\.wasm\?v=[0-9]+\.[0-9]+\.[0-9]+", f"envi_wasm.wasm?v={ver}"),
-        ("docs/index.html", r"\(v[0-9]+\.[0-9]+\.[0-9]+\)", f"(v{ver})"),
-        ("docs/index.html", r"Phiên bản mới nhất: v[0-9]+\.[0-9]+\.[0-9]+", f"Phiên bản mới nhất: v{ver}"),
-        ("docs/index.html", r"Latest release: v[0-9]+\.[0-9]+\.[0-9]+", f"Latest release: v{ver}"),
-        ("macos/EnViMenuBarApp/Info.plist", r"<key>CFBundleShortVersionString</key>\s*<string>[0-9]+\.[0-9]+\.[0-9]+</string>", f"<key>CFBundleShortVersionString</key>\n    <string>{ver}</string>"),
-        ("packaging/macos/ev.rb", r'version\s+"[0-9]+\.[0-9]+\.[0-9]+"', f'version "{ver}"'),
-        ("packaging/windows/EnVi.iss", r'#define ENVI_VERSION "[0-9]+\.[0-9]+\.[0-9]+"', f'#define ENVI_VERSION "{ver}"'),
-        ("packaging/windows/AppxManifest.xml", r'(?<!\w)Version="[0-9]+\.[0-9]+\.[0-9]+\.0"', f'Version="{ver}.0"'),
-        ("packaging/windows/scoop/envi.json", r'"version":\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'"version": "{ver}"'),
-        ("packaging/windows/scoop/envi.json", r"/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/", f"/releases/download/v{ver}/"),
-        ("packaging/windows/winget/npst6.EnVi.yaml", r"PackageVersion:\s*[0-9]+\.[0-9]+\.[0-9]+", f"PackageVersion: {ver}"),
-        ("packaging/windows/winget/npst6.EnVi.yaml", r"/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/", f"/releases/download/v{ver}/"),
-        ("packaging/linux/PKGBUILD", r"^pkgver=[0-9]+\.[0-9]+\.[0-9]+", f"pkgver={ver}"),
-        ("packaging/linux/build_deb.sh", r'VERSION="[0-9]+\.[0-9]+\.[0-9]+"', f'VERSION="{ver}"'),
-        ("packaging/linux/ev.xml", r"<version>[0-9]+\.[0-9]+\.[0-9]+</version>", f"<version>{ver}</version>"),
-        ("packaging/linux/ibus-engine-ev", r'"[0-9]+\.[0-9]+\.[0-9]+",\s*\n(\s*"MIT)', f'"{ver}",\n\\1'),
-        ("packaging/linux/ev_settings_data.py", r'^VERSION = "[0-9]+\.[0-9]+\.[0-9]+"', f'VERSION = "{ver}"'),
-        ("packaging/linux/io.github.npst6.EV.metainfo.xml", r'release version="[0-9]+\.[0-9]+\.[0-9]+"', f'release version="{ver}"'),
-        ("packaging/linux/snapcraft.yaml", r'version:\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'version: "{ver}"'),
-        ("packaging/android/build.gradle.kts", r'versionName\s*=\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'versionName = "{ver}"'),
-        ("packaging/ios/EnViOnboardingViewController.swift", r'\?\?\s*"[0-9]+\.[0-9]+\.[0-9]+"', f'?? "{ver}"'),
-    ]
+    targets = version_targets(ver)
     by_file: dict[str, list[tuple[str, str]]] = {}
     for rel, pat, repl in targets:
         by_file.setdefault(rel, []).append((pat, repl))
@@ -131,7 +110,7 @@ def sync_manifests_fast(ver: str) -> int:
 
 
 def build_windows_warm(target_dir: pathlib.Path) -> pathlib.Path:
-    """Dựng bản opt-level=z (~430 KB zip) trước khi đổi version Cargo.toml để giữ cache nóng (~0,05s)."""
+    """Dựng bản opt-level=z (~430 KB zip) từ cache ngoài repo."""
     env = os.environ.copy()
     env["CARGO_TARGET_DIR"] = str(target_dir)
     run(["cargo", "build", "--release", "--offline", "-q", "-p", "adapter-win", "--bin", "EnVi"], env=env)
@@ -152,13 +131,71 @@ def make_zip(exe: pathlib.Path, stage: pathlib.Path) -> pathlib.Path:
     return zip_path
 
 
+def run_verify() -> None:
+    """Chạy bộ kiểm nhanh trước khi đẩy; hỏng thì dừng phát hành."""
+    if os.name == "nt":
+        run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/verify.ps1"])
+    else:
+        run(["bash", "scripts/verify.sh", "--fast"])
+
+
+def prepare_release(cargo: pathlib.Path, new_ver: str, sync, verify, build):
+    """Nâng phiên bản, kiểm, rồi mới dựng exe. Hỏng ở bước nào thì trả Cargo.toml về như cũ.
+
+    Trước 02/01/2027 exe được dựng trước khi nâng phiên bản nên mang số cũ, và không có bước kiểm nào.
+    """
+    old = cargo.read_text(encoding="utf-8")
+    cargo.write_text(
+        re.sub(r'^(version\s*=\s*")\d+\.\d+\.\d+(")', rf"\g<1>{new_ver}\g<2>", old, count=1, flags=re.M),
+        encoding="utf-8",
+    )
+    try:
+        sync(new_ver)
+        verify()
+        return build()
+    except BaseException:
+        cargo.write_text(old, encoding="utf-8")
+        raise
+
+
+def self_test() -> int:
+    with tempfile.TemporaryDirectory(prefix="envi-fast-test-") as tmp:
+        cargo = pathlib.Path(tmp) / "Cargo.toml"
+        cargo.write_text('[workspace.package]\nversion = "1.2.3"\n', encoding="utf-8")
+        order: list[str] = []
+
+        def build() -> str:
+            order.append("build")
+            return cargo.read_text(encoding="utf-8")
+
+        seen = prepare_release(cargo, "1.2.4", lambda v: order.append("sync"), lambda: order.append("verify"), build)
+        assert order == ["sync", "verify", "build"], order
+        assert 'version = "1.2.4"' in seen, "exe phải được dựng sau khi nâng phiên bản"
+
+        def broken_verify() -> None:
+            raise RuntimeError("verify đỏ")
+
+        built: list[str] = []
+        try:
+            prepare_release(cargo, "1.2.5", lambda v: None, broken_verify, lambda: built.append("build"))
+        except RuntimeError:
+            pass
+        assert not built, "verify đỏ thì không được dựng"
+        assert 'version = "1.2.4"' in cargo.read_text(encoding="utf-8"), "verify đỏ phải trả lại phiên bản cũ"
+    print("RELEASE_FAST_SELF_TEST_OK")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Phát hành siêu tốc EnVi ~5 giây trên Windows.")
     ap.add_argument("spec", nargs="?", help="patch | minor | major | X.Y.Z")
     ap.add_argument("message", nargs="?", help="Mô tả commit tiếng Việt")
     ap.add_argument("--warm", action="store_true", help="Nạp sẵn cache build ngoài repo")
     ap.add_argument("--dry-run", action="store_true", help="Chỉ build + nén thử để đo thời gian")
+    ap.add_argument("--self-test", action="store_true", help="Tự kiểm thứ tự nâng phiên bản, kiểm, dựng")
     args = ap.parse_args()
+    if args.self_test:
+        return self_test()
 
     t0 = time.monotonic()
     tdir = cache_dir()
@@ -198,20 +235,19 @@ def main() -> int:
     if branch != "main":
         sys.exit(f"Chỉ phát hành từ nhánh `main` (hiện tại: `{branch}`).")
 
-    # 1. Build từ cache nóng TRƯỚC khi đổi version Cargo.toml (~0,05s, giữ bản opt-level=z ~430 KB zip;
-    #    CI sẽ tự dựng lại đúng chuỗi version + đủ 3 HĐH + chữ ký Ed25519 sau ~90s).
+    # 1. Nâng phiên bản + đồng bộ manifest, chạy bộ kiểm nhanh, rồi mới dựng exe để exe mang đúng số mới.
     with tempfile.TemporaryDirectory(prefix="envi-fast-rel-") as tmp:
-        exe = build_windows_warm(tdir)
+        try:
+            exe = prepare_release(cargo, new_ver, sync_manifests_fast, run_verify, lambda: build_windows_warm(tdir))
+        except BaseException:
+            # Cây làm việc sạch trước khi chạy nên trả mọi manifest đã đồng bộ về như cũ.
+            run(["git", "checkout", "--", "."], check=False)
+            raise
         zip_path = make_zip(exe, pathlib.Path(tmp))
         t_build = time.monotonic() - t0
 
-        # 2. Nâng phiên bản + đồng bộ 22 manifest & Cargo.lock thuần Python (~0,04s) + push nguyên tử.
+        # 2. Commit + push nguyên tử.
         t_git0 = time.monotonic()
-        cargo.write_text(
-            re.sub(r'^(version\s*=\s*")\d+\.\d+\.\d+(")', rf"\g<1>{new_ver}\g<2>", txt, count=1, flags=re.M),
-            encoding="utf-8",
-        )
-        sync_manifests_fast(new_ver)
         run(["git", "add", "-A"])
         run(["git", "commit", "-q", "-m", f"Phát hành EnVi {tag} ({args.message})"])
         run(["git", "tag", "-a", tag, "-m", f"EnVi {tag}"])

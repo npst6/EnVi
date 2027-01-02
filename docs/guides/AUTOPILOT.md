@@ -41,7 +41,7 @@ Trước mọi thay đổi, tự phản biện qua **12 tình huống xấu th�
 
 ### Vòng 5 — Tiêu chuẩn Bảo mật & Riêng tư Tuyệt đối
 
-- **100% Offline:** 0 crate mạng/telemetry trong toàn bộ Rust workspace; `#![forbid(unsafe_code)]` ở lõi; 0 `unwrap`/`expect`/`panic!`.
+- **Lõi gõ ngoại tuyến:** 0 crate mạng/telemetry trong toàn bộ Rust workspace; `#![forbid(unsafe_code)]` ở lõi; 0 `unwrap`/`expect`/`panic!`.
 - **Chuỗi cung ứng sạch:** Mọi bộ cài & auto-updater ép **TLS 1.2+** và xác thực **SHA-256** trước khi giải nén/ghi đè (không có nhánh tải fallback thiếu SHA-256).
 - **Quyền tệp tối thiểu:** `0600` cho `config.json`, `config.json.bak`, `envi-diagnostics.json`; nhật ký chẩn đoán `RedactedRingBuffer` che toàn bộ ký tự đã gõ thành `'*'`.
 

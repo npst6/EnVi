@@ -1,6 +1,6 @@
 {
     "version": "1.0.86",
-    "description": "Bộ gõ tiếng Việt 100% offline viết bằng Rust (Telex, VNI, VIQR, siêu nhẹ dưới 1 MB, hỗ trợ WinPE)",
+    "description": "Bộ gõ tiếng Việt viết bằng Rust, lõi gõ ngoại tuyến (Telex, VNI, VIQR, siêu nhẹ dưới 1 MB, hỗ trợ WinPE)",
     "homepage": "https://npst6.github.io/EnVi/",
     "license": "MIT OR Apache-2.0",
     "architecture": {

@@ -7,7 +7,7 @@ Mọi thay đổi mã nguồn, giao diện, bộ cài hoặc phát hành trên *
 Một tính năng chỉ được gọi là **XONG** khi đồng thời thỏa mãn:
 
 1. Có bài kiểm thử thất bại trước khi sửa (**Red-Before-Fix**) và xanh sau khi sửa.
-2. Qua trọn bộ **8 cổng tự động** của `./scripts/verify.sh` và **100% mutation kill** của `./scripts/mutate-core.sh`.
+2. Qua trọn bộ **10 cổng tự động** của `./scripts/verify.sh` và mọi đột biến chọn tay của `./scripts/mutate-core.sh` đều bị bắt.
 3. Chạy được thực tế cho người dùng cuối (có icon, có lối tắt, tự khởi chạy, không thoát ngầm) — nếu chưa chạy tay trên máy thật của OS đích thì **bắt buộc ghi rõ `UNVERIFIED_ON_HOST`**.
 
 ## 2. Luật Không Bỏ Sót Đa Nền Tảng (3-OS Parity Gate)
