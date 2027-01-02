@@ -1,25 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
-"""Bộ kiểm thử đơn vị toàn diện (0 phụ thuộc ngoài) cho 3 mô-đun Python Linux:
-`ibus-engine-ev`, `ev_updater.py`, và `ev_settings_data.py`.
+"""Bộ kiểm thử đơn vị (0 phụ thuộc ngoài) cho cầu nối IBus `ibus-engine-ev`.
 
 Chạy được trên cả macOS lẫn Linux không cần GTK/IBus thật nhờ lớp giả lập `gi.repository`."""
 
 from __future__ import annotations
 
-import base64
 import contextlib
-import hashlib
-import io
 import json
 import os
 import pathlib
-import select
-import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import types
 import unittest
@@ -28,9 +21,6 @@ from unittest import mock
 LINUX_DIR = pathlib.Path(__file__).resolve().parent
 if str(LINUX_DIR) not in sys.path:
     sys.path.insert(0, str(LINUX_DIR))
-
-import ev_settings_data as cfg  # noqa: E402
-import ev_updater as upd  # noqa: E402
 
 
 def _load_ibus_module() -> dict:

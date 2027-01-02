@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
-"""Bộ kiểm thử đơn vị toàn diện (0 phụ thuộc ngoài) cho 3 mô-đun Python Linux:
-`ibus-engine-ev`, `ev_updater.py`, và `ev_settings_data.py`.
+"""Bộ kiểm thử đơn vị (0 phụ thuộc ngoài) cho `ev_settings_data.py` và `ev_updater.py`.
 
-Chạy được trên cả macOS lẫn Linux không cần GTK/IBus thật nhờ lớp giả lập `gi.repository`."""
+Cầu nối IBus kiểm ở `test_linux_ibus_unit.py`, nơi giữ lớp giả lập `gi.repository` duy nhất
+(rà soát 02/01/2027: tệp này từng mang một bản chép không dùng tới)."""
 
 from __future__ import annotations
 
@@ -12,15 +12,10 @@ import base64
 import hashlib
 import io
 import json
-import os
 import pathlib
-import select
-import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
-import types
 import unittest
 from unittest import mock
 
@@ -30,114 +25,6 @@ if str(LINUX_DIR) not in sys.path:
 
 import ev_settings_data as cfg  # noqa: E402
 import ev_updater as upd  # noqa: E402
-
-
-def _load_ibus_module() -> dict:
-    """Nạp tệp `ibus-engine-ev` (không có đuôi .py) vào namespace độc lập để kiểm thử."""
-    ibus_path = LINUX_DIR / "ibus-engine-ev"
-    ns: dict = {"__name__": "__envi_ibus_test__", "__file__": str(ibus_path)}
-    exec(compile(ibus_path.read_text(encoding="utf-8"), str(ibus_path), "exec"), ns)
-    return ns
-
-
-def _make_fake_gi():
-    """Tạo cặp mô-đun giả lập `gi` và `gi.repository` (IBus, GLib, GObject, Atspi)."""
-    gi_mod = types.ModuleType("gi")
-    gi_mod.require_version = lambda _name, _ver: None  # type: ignore[attr-defined]
-
-    repo_mod = types.ModuleType("gi.repository")
-    idle_callbacks: list = []
-
-    class FakeGLib:
-        @staticmethod
-        def idle_add(fn, *args):
-            idle_callbacks.append((fn, args))
-            return len(idle_callbacks)
-
-        class MainLoop:
-            def run(self): pass
-            def quit(self): pass
-
-    class FakeGObject:
-        @staticmethod
-        def type_from_name(name): return name
-
-    class FakeText:
-        def __init__(self, s: str): self._s = s
-        def get_text(self) -> str: return self._s
-        @classmethod
-        def new_from_string(cls, s: str) -> "FakeText": return cls(s)
-
-    class FakeEngine:
-        def __init__(self) -> None:
-            self.client_capabilities = 0
-            self.committed: list[str] = []
-            self.preedits: list[tuple[str, int, bool]] = []
-            self.hidden_count = 0
-            self.deleted_surrounding: list[tuple[int, int]] = []
-            self._surrounding = ("", 0, 0)
-            self.destroyed = False
-
-        def commit_text(self, text_obj) -> None: self.committed.append(text_obj.get_text())
-        def update_preedit_text(self, text_obj, cursor_pos: int, visible: bool) -> None:
-            self.preedits.append((text_obj.get_text(), cursor_pos, visible))
-        def hide_preedit_text(self) -> None: self.hidden_count += 1
-        def get_surrounding_text(self):
-            txt, cur, anc = self._surrounding
-            return FakeText(txt), cur, anc
-        def delete_surrounding_text(self, offset: int, nchars: int) -> None:
-            self.deleted_surrounding.append((offset, nchars))
-        def do_destroy(self) -> None: self.destroyed = True
-        def do_set_surrounding_text(self, text_obj, cursor_pos: int, anchor_pos: int) -> None:
-            self._surrounding = (text_obj.get_text(), cursor_pos, anchor_pos)
-
-    class FakeModifierType:
-        RELEASE_MASK, CONTROL_MASK, SHIFT_MASK, MOD1_MASK, SUPER_MASK = (1 << 30, 1 << 2, 1 << 0, 1 << 3, 1 << 26)
-
-    class FakeInputPurpose:
-        FREE_FORM, PASSWORD, PIN = 0, 5, 6
-
-    class FakeCapabilite:
-        SURROUNDING_TEXT = 1 << 5
-
-    class _NoopObj:
-        @classmethod
-        def new(cls, *_a): return cls()
-        def get_connection(self): return object()
-        def connect(self, *_a): pass
-        def request_name(self, *_a): pass
-        def register_component(self, *_a): pass
-        def add_engine(self, *_a): pass
-
-    class FakeIBus:
-        Engine, Text, ModifierType, InputPurpose, Capabilite = FakeEngine, FakeText, FakeModifierType, FakeInputPurpose, FakeCapabilite
-        Bus = Factory = Component = EngineDesc = _NoopObj
-        KEY_Control_L, KEY_Control_R, KEY_Shift_L, KEY_Shift_R = 0xFFE3, 0xFFE4, 0xFFE1, 0xFFE2
-        KEY_BackSpace, KEY_space, KEY_Return, KEY_KP_Enter = 0xFF08, 0x0020, 0xFF0D, 0xFF8D
-        @staticmethod
-        def init(): pass
-        @staticmethod
-        def keyval_to_unicode(keyval: int) -> str:
-            return chr(keyval) if 0x20 <= keyval <= 0x10FFFF else ""
-
-    class FakeAtspi:
-        class StateType:
-            ACTIVE = 1
-        class Role:
-            DOCUMENT_WEB, FRAME = 90, 22
-        _desktop = None
-        _timeouts: list[tuple[int, int]] = []
-        @classmethod
-        def set_timeout(cls, a: int, b: int) -> None: cls._timeouts.append((a, b))
-        @classmethod
-        def get_desktop(cls, _idx: int): return cls._desktop
-
-    repo_mod.GLib = FakeGLib  # type: ignore[attr-defined]
-    repo_mod.GObject = FakeGObject  # type: ignore[attr-defined]
-    repo_mod.IBus = FakeIBus  # type: ignore[attr-defined]
-    repo_mod.Atspi = FakeAtspi  # type: ignore[attr-defined]
-    gi_mod.repository = repo_mod  # type: ignore[attr-defined]
-    return gi_mod, repo_mod, FakeIBus, FakeAtspi, idle_callbacks
 
 
 class TestSettingsData(unittest.TestCase):
