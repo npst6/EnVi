@@ -13,6 +13,7 @@
 
 pub mod ffi;
 pub mod password_state;
+pub mod self_test;
 #[cfg_attr(not(target_os = "windows"), allow(dead_code, unused_imports))]
 mod settings;
 #[cfg(target_os = "windows")]

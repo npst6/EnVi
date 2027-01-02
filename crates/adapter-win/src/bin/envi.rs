@@ -4,14 +4,12 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-//! `EnVi.exe`: Standalone Windows companion / self-test / IPC host for `adapter-win`.
+//! `EnVi.exe`: bộ gõ chạy ở khay hệ thống Windows (`WH_KEYBOARD_LL` + `SendInput`) và lệnh tự kiểm.
 //!
 //! Usage:
 //! - `EnVi.exe --version`   -> prints version & license
-//! - `EnVi.exe --self-test` -> verifies Telex/VNI/RDP/UIPI/SmartRestore invariants locally
-
-use adapter_win::{WinDirective, WinFocusInfo, WinKeyEvent, WinSession};
-use ime_protocol::{KeyModifiers, LayoutConfig};
+//! - `EnVi.exe --self-test` -> phát lại "vieetj " qua đường `LegacySendInput` / `SafeCommitUnicode` /
+//!   nhường phiên từ xa; thoát mã 1 nếu một ca hỏng
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -28,37 +26,19 @@ fn main() {
         return;
     }
 
-    let mut session = WinSession::new(LayoutConfig::default());
-    let _ = session.on_focus_changed(&WinFocusInfo {
-        hwnd: 1,
-        process_name: "notepad.exe".to_owned(),
-        class_name: "RichEditD2DPT".to_owned(),
-        tsf_available: true,
-    });
-
-    let mut last = String::new();
-    for (i, ch) in "vieetj".chars().enumerate() {
-        let dir = session.handle_key(&WinKeyEvent {
-            scan_code: 0,
-            virtual_key: 0,
-            unicode_char: Some(ch),
-            modifiers: KeyModifiers::default(),
-            timestamp_ms: (i as u64 + 1) * 10,
-            rtt_ms: 2,
-            is_synthetic: false,
-        });
-        if let WinDirective::TsfUpdateComposition { text, .. } = dir {
-            last = text;
-        }
-    }
-
-    if last == "việt" {
-        println!(
-            "EnVi v{} ready (WH_KEYBOARD_LL hook, 100% offline core, self-test: PASS [vieetj -> {last}]).",
+    // Rà soát 02/01/2027: tự kiểm đúng đường bản phát hành dùng (bộ bắt phím + SendInput), và thoát
+    // mã khác 0 khi hỏng để bộ cài và CI nhìn thấy.
+    match adapter_win::self_test::run() {
+        Ok(summary) => println!(
+            "EnVi v{} self-test: PASS (WH_KEYBOARD_LL + SendInput, 100% offline core) [{summary}]",
             env!("CARGO_PKG_VERSION")
-        );
-    } else {
-        eprintln!("EnVi self-test failed: expected 'việt', got '{last}'");
-        std::process::exit(1);
+        ),
+        Err(why) => {
+            eprintln!(
+                "EnVi v{} self-test: FAILED [{why}]",
+                env!("CARGO_PKG_VERSION")
+            );
+            std::process::exit(1);
+        }
     }
 }
