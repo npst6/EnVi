@@ -6,7 +6,12 @@ import Foundation
 import Security
 
 /// Gõ tắt và danh sách ứng dụng có thể chứa địa chỉ, số tài khoản, thói quen dùng máy: mã hóa AES-GCM
-/// trên đĩa. Chìa khóa nằm ở tệp riêng chỉ chủ máy đọc được, nên chép mỗi tệp cài đặt đi thì không đọc được.
+/// trên đĩa. Chìa khóa nằm ở tệp riêng (`settings.key`, quyền 0600) cùng thư mục với tệp cài đặt.
+///
+/// Nói cho đúng mức bảo vệ (rà soát 02/01/2027): lớp này chỉ chặn việc đọc lướt hoặc lộ riêng tệp
+/// `config.json` (gửi nhầm tệp, dán vào báo lỗi, đồng bộ từng tệp). Nó KHÔNG chặn được phần mềm chạy dưới
+/// cùng tài khoản hay người chép cả thư mục, vì chìa nằm ngay bên cạnh. Lấy được chìa khóa thì mới mã hóa;
+/// chưa lấy được thì phần mới ghi bằng chữ thường (xem `StoredPrivateSettings.encode`).
 ///
 /// Trước đây chìa khóa ở Keychain. App chưa ký bằng tài khoản Apple Developer nên Keychain coi mỗi bản
 /// dựng là app lạ và hỏi lại sau mọi lần cập nhật (chủ dự án chốt chuyển ra tệp ngày 25/12/2026).
@@ -113,14 +118,19 @@ struct PrivateSettings: Codable, Equatable {
     var bypassApps: [String] = []
     var appInputStates: [String: Bool] = [:] {
         didSet {
-            if appInputStates.count > maxRememberedAppStates {
-                let excess = appInputStates.count - maxRememberedAppStates
-                for key in appInputStates.keys.sorted().prefix(excess) {
-                    appInputStates.removeValue(forKey: key)
-                }
-            }
+            // App vừa thêm hoặc vừa đổi trạng thái là app dùng gần nhất: đưa xuống cuối hàng.
+            let touched = appInputStates.keys.filter { oldValue[$0] != appInputStates[$0] }.sorted()
+            appStateOrder = appStateOrder.filter { appInputStates[$0] != nil && !touched.contains($0) } + touched
+            let excess = appInputStates.count - maxRememberedAppStates
+            guard excess > 0 else { return }
+            // Trước 02/01/2027 bỏ theo bảng chữ cái, nên app tên bắt đầu bằng "a…" vừa nhớ xong đã bị quên.
+            let evicted = Array(appStateOrder.prefix(excess))
+            appStateOrder.removeFirst(evicted.count)
+            for key in evicted { appInputStates.removeValue(forKey: key) }
         }
     }
+    /// Các app trong `appInputStates`, app nhớ lâu nhất đứng đầu. `Dictionary` không giữ thứ tự nên phải ghi riêng.
+    private(set) var appStateOrder: [String] = []
 
     var isEmpty: Bool { self == PrivateSettings() }
 
@@ -130,13 +140,27 @@ struct PrivateSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         macros = try c.decodeIfPresent([String: String].self, forKey: .macros) ?? [:]
         bypassApps = try c.decodeIfPresent([String].self, forKey: .bypassApps) ?? []
-        appInputStates = try c.decodeIfPresent([String: Bool].self, forKey: .appInputStates) ?? [:]
+        let states = try c.decodeIfPresent([String: Bool].self, forKey: .appInputStates) ?? [:]
+        let savedOrder = try c.decodeIfPresent([String].self, forKey: .appStateOrder) ?? []
+        // Trong `init` bộ theo dõi `didSet` không chạy nên dựng thứ tự tại đây. App chưa có trong thứ tự
+        // (tệp của bản trước) coi là cũ nhất.
+        var known = Set<String>()
+        let ordered = savedOrder.filter { states[$0] != nil && known.insert($0).inserted }
+        let order = states.keys.filter { !known.contains($0) }.sorted() + ordered
+        let kept = order.suffix(maxRememberedAppStates)
+        appInputStates = states.filter { kept.contains($0.key) }
+        appStateOrder = Array(kept)
     }
 
     /// Giữ những gì đang có, chỉ bù phần thiếu.
     mutating func fill(from other: PrivateSettings) {
         macros.merge(other.macros) { current, _ in current }
+        let mine = appStateOrder
         appInputStates.merge(other.appInputStates) { current, _ in current }
+        // Phần bù vào giữ thứ tự cũ-mới của chính nó và xếp trước (cũ hơn) phần đang có.
+        let wanted = other.appStateOrder.filter { !mine.contains($0) } + mine
+        let present = wanted.filter { appInputStates[$0] != nil }
+        appStateOrder = appStateOrder.filter { !present.contains($0) } + present
         bypassApps += other.bypassApps.filter { !bypassApps.contains($0) }
     }
 }

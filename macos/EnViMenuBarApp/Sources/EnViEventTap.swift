@@ -10,7 +10,7 @@ import Darwin
 extension EnViMenuBarAppDelegate {
     func startEventTap(promptIfUntrusted: Bool) {
         // Đã có tap đang hoạt động thì không khởi tạo chồng luồng thứ hai.
-        guard self.eventTap == nil else { return }
+        guard self.eventTap == nil, !isReconnectingTap else { return }
         // Áp thời hạn AX cho mọi phần tử: trình duyệt đơ không được treo menu khi đọc tiêu đề.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.05)
         if promptIfUntrusted {
@@ -73,9 +73,19 @@ extension EnViMenuBarAppDelegate {
             CFRunLoopAddSource(rl, source, .commonModes)
             CGEvent.tapEnable(tap: tap, enable: true)
             Self.makeThreadRealtime()
-            self.startListenTap(on: rl)
-            self.startKeepingWarm(on: rl, warmHandle: localWarm)
+            let ownListenTap = self.startListenTap(on: rl)
+            let ownWarmTimer = self.startKeepingWarm(on: rl, warmHandle: localWarm)
             CFRunLoopRun()
+            // Luồng tự dọn thứ nó tạo ra. Trước 02/01/2027 luồng chính dọn hộ, nên luồng vừa mở đã bị dừng
+            // thì bộ nghe phụ và bộ hẹn giờ tạo muộn bị bỏ lại.
+            if let timer = ownWarmTimer {
+                CFRunLoopTimerInvalidate(timer)
+                if self.warmTimer === timer { self.warmTimer = nil }
+            }
+            if let listen = ownListenTap {
+                CFMachPortInvalidate(listen)
+                if self.listenTap === listen { self.listenTap = nil }
+            }
         }
         thread.name = "io.github.npst6.ev.event-tap"
         thread.qualityOfService = .userInteractive
@@ -128,21 +138,13 @@ extension EnViMenuBarAppDelegate {
     }
 
     /// Ghi lý do bộ gõ đổi trạng thái để lần ra lỗi chập chờn. Chỉ thời điểm, lý do, mã app:
-    /// KHÔNG ghi phím hay chữ đã gõ. Nằm trên máy, tự xóa khi quá 200 KB.
+    /// KHÔNG ghi phím hay chữ đã gõ. Nằm trên máy; quá 200 KB thì chỉ giữ nửa mới nhất.
     func logEvent(_ reason: String) {
         let app = readTapState().activeBundleId
         eventLogQueue.async {
             let url = EnViMenuConfig.fileURL.deletingLastPathComponent().appendingPathComponent("events.log")
             let line = Data("\(ISO8601DateFormatter().string(from: Date())) \(reason) \(app)\n".utf8)
-            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) }
-            let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
-            if let size = size, size < 200_000, let file = try? FileHandle(forWritingTo: url) {
-                _ = try? file.seekToEnd()
-                try? file.write(contentsOf: line)
-                try? file.close()
-            } else {
-                try? line.write(to: url)
-            }
+            EventLogFile.append(line, to: url)
         }
     }
 
@@ -191,7 +193,8 @@ extension EnViMenuBarAppDelegate {
 
     /// Nhật ký 25/12/2026: macOS ngắt bộ bắt phím mà không gửi báo, bộ canh 3 giây để lọt cả câu chữ
     /// thô. Bộ nghe này chỉ xem, không chặn phím, nên phím đầu tiên lọt qua là bật lại được ngay.
-    func startListenTap(on loop: CFRunLoop?) {
+    @discardableResult
+    func startListenTap(on loop: CFRunLoop?) -> CFMachPort? {
         let tap = CGEvent.tapCreate(
             tap: .cgAnnotatedSessionEventTap,
             place: .tailAppendEventTap,
@@ -209,10 +212,11 @@ extension EnViMenuBarAppDelegate {
             },
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         )
-        guard let tap = tap else { return }
+        guard let tap = tap else { return nil }
         listenTap = tap
         CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0), .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
+        return tap
     }
 
     /// Chỉ gọi trên luồng bắt phím (0 Mach IPC: dùng bản chụp `isTrusted` từ luồng chính).
@@ -228,7 +232,8 @@ extension EnViMenuBarAppDelegate {
     /// Máy thiếu RAM thì macOS đẩy app ít chạy ra ổ cứng; phím kế tiếp phải chờ nạp lại. Đo 25/12/2026:
     /// 20,2 / 21,2 MB của EnVi nằm ngoài RAM lúc người dùng gõ ra chữ thô. Mỗi 2 giây gõ thử một câu
     /// cố định trên bộ lõi phụ, ngay luồng bắt phím, để đường xử lý phím không bị đẩy ra.
-    func startKeepingWarm(on loop: CFRunLoop?, warmHandle: OpaquePointer?) {
+    @discardableResult
+    func startKeepingWarm(on loop: CFRunLoop?, warmHandle: OpaquePointer?) -> CFRunLoopTimer? {
         if let h = warmHandle { envi_mac_set_legacy_mode(h, 1) }
         let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent() + 2, 2, 0, 0) { [weak self] _ in
             guard let self = self else { return }
@@ -248,6 +253,7 @@ extension EnViMenuBarAppDelegate {
         CFRunLoopTimerSetTolerance(timer, 1)
         self.warmTimer = timer
         CFRunLoopAddTimer(loop, timer, .commonModes)
+        return timer
     }
 
     /// macOS chờ quá hạn thì tự thả phím gốc ra; lúc đó còn chèn chữ là thành "tốtoos".
@@ -366,9 +372,15 @@ extension EnViMenuBarAppDelegate {
             }
         }
 
-        // Check customizable global toggle hotkey (zero String compare on hot path)
-        let isKeyE = (keyCode == 14) || scalar == 101 || scalar == 69 // kVK_ANSI_E or 'e'/'E' (AZERTY/Dvorak/Colemak)
-        let isKeyZ = (keyCode == 6) || scalar == 122 || scalar == 90  // kVK_ANSI_Z or 'z'/'Z' (AZERTY/Dvorak/Colemak)
+        // Phím chữ của phím tắt: hỏi ký tự gõ ra trước, vị trí phím sau (xem `HotkeyMatch`, 02/01/2027).
+        let isKeyE = HotkeyMatch.isLetter(
+            101, keyCode: keyCode, produced: rawScalar, isCtrl: isCtrl, isOpt: isOpt,
+            layoutKeyCode: snap.hotkeyKeyCodeE, ansiKeyCode: 14
+        )
+        let isKeyZ = HotkeyMatch.isLetter(
+            122, keyCode: keyCode, produced: rawScalar, isCtrl: isCtrl, isOpt: isOpt,
+            layoutKeyCode: snap.hotkeyKeyCodeZ, ansiKeyCode: 6
+        )
         let matchedHotkey: Bool = switch snap.toggleHotkeyKind {
         case .optZ: isOpt && !isCtrl && !isShift && !isCmd && isKeyZ
         case .ctrlShiftE: isCtrl && isShift && !isOpt && !isCmd && isKeyE
@@ -519,7 +531,7 @@ extension EnViMenuBarAppDelegate {
             if useRemoteClipboard {
                 // Gửi Backspace ngay trong tap (0 usleep), còn dán Clipboard tạm + Enter/Tab/Left chạy tuần tự trên Main Thread.
                 if res.backspaces > 0 {
-                    injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: "", isLowPower: snap.isLowPower, clearingSuggestion: clearing)
+                    injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: "", clearingSuggestion: clearing)
                 }
                 let trailingKey: CGKeyCode? = isTrailingNav ? CGKeyCode(code) : nil
                 DispatchQueue.main.async { [weak self] in
@@ -527,7 +539,7 @@ extension EnViMenuBarAppDelegate {
                 }
                 return nil
             } else {
-                injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: text, isLowPower: snap.isLowPower, clearingSuggestion: clearing)
+                injectBackspacesAndText(proxy: proxy, backspaces: res.backspaces, text: text, clearingSuggestion: clearing)
                 if cursorLeft > 0, let src = eventSource {
                     for _ in 0..<min(cursorLeft, 64) {
                         if let dn = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: true),

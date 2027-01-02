@@ -7,6 +7,7 @@ import Darwin
 import Foundation
 
 /// Cấu hình người dùng trên macOS: lưu nguyên tử với quyền `0600` và mã hóa AES-GCM phần riêng tư.
+/// Chìa khóa nằm cạnh tệp này, nên lớp mã hóa chỉ chống đọc lướt / lộ riêng một tệp (xem `SecretBox`).
 struct EnViMenuConfig: Codable {
     var method: UInt8 = 0 // 0=Telex, 1=VNI, 2=VIQR
     var modernTone: UInt8 = 1

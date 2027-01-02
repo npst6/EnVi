@@ -82,6 +82,43 @@ enum Runner {
         if SettingsModel.parseMacros("# ghi chú\n" + SettingsModel.formatMacros(macros)) != macros {
             failures.insert("xuất rồi nhập lại gõ tắt bị khác")
         }
+        // 02/01/2027: tệp nhập có từ tắt sai dạng thì phải loại ra và kể tên, không nhận rồi gõ không ra.
+        let mixed = SettingsModel.splitImported([
+            "vn": "Việt Nam", "địa-chỉ": "12 Phố Thử", "a.b": "x", String(repeating: "k", count: 33): "dài", "HN2": "Hà Nội",
+        ])
+        if mixed.accepted != ["vn": "Việt Nam", "HN2": "Hà Nội"] { failures.insert("nhập gõ tắt: nhận sai \(mixed.accepted.keys.sorted())") }
+        if mixed.rejected != ["a.b", String(repeating: "k", count: 33), "địa-chỉ"] { failures.insert("nhập gõ tắt: loại sai \(mixed.rejected)") }
+        if SettingsModel.shortList(["a", "b", "c"], limit: 2) != "a, b… (+1)" || SettingsModel.shortList(["a"]) != "a" {
+            failures.insert("danh sách rút gọn sai")
+        }
+        // 02/01/2027: chấm trạng thái phải theo tình trạng thật của bộ bắt phím.
+        let statuses: [(Bool, Bool, Bool, Bool, EngineStatus)] = [
+            (true, true, true, false, .active), (false, true, true, false, .needsAccessibility),
+            (true, false, false, false, .notCapturing), (true, true, false, false, .notCapturing),
+            (true, true, true, true, .keyboardHeld), (false, false, false, true, .needsAccessibility),
+        ]
+        for (trusted, installed, enabled, held, want) in statuses
+        where EngineStatus.from(isTrusted: trusted, isTapInstalled: installed, isTapEnabled: enabled, isKeyboardHeld: held) != want {
+            failures.insert("trạng thái bộ bắt phím sai: \(trusted) \(installed) \(enabled) \(held) phải là \(want)")
+        }
+        // Cây trợ năng của SwiftUI chỉ dựng khi có trình đọc màn hình, nên kiểm qua trạng thái của cửa sổ và
+        // chữ của từng trạng thái; thêm thư mục ảnh thì chụp lại để xem tận mắt.
+        for status in [EngineStatus.active, .needsAccessibility, .notCapturing, .keyboardHeld] {
+            let english = status.label { _, en in en }
+            if english.isEmpty || hasVietnamese(english) { failures.insert("trạng thái \(status): bản tiếng Anh sai '\(english)'") }
+            if !hasVietnamese(status.label { vi, _ in vi }) { failures.insert("trạng thái \(status): thiếu bản tiếng Việt") }
+        }
+        for (status, lang) in [(EngineStatus.keyboardHeld, "en"), (.notCapturing, "vi")] {
+            let controller = EnViPreferencesWindowController(state: state(lang, 1), onApply: { _ in })
+            controller.setEngineStatus(status)
+            if controller.engineStatus != status { failures.insert("cửa sổ không nhận trạng thái \(status)") }
+            guard let shots, let window = controller.window else { continue }
+            window.orderBack(nil)
+            window.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+            save(window, "\(shots)/trang-thai-\(lang).png")
+            window.close()
+        }
         failures.sorted().forEach { print("FAIL \($0)") }
         if !failures.isEmpty { exit(1) }
         print("SETTINGS_OK")

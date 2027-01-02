@@ -1,6 +1,134 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# --- Kiểm bản mới có chạy được không; không thì lùi về bản cũ (rà soát 02/01/2027) ---
+# Trước đây EnVi.app.prev bị xóa ngay sau `codesign --verify`. Bản mới ký đúng mà mở lên là sập thì máy
+# mất bộ gõ và không còn bản cũ để lùi. Nay giữ bản cũ tới khi bản mới sống ổn định vài giây.
+HEALTH_STABLE_SECS="${ENVI_HEALTH_STABLE_SECS:-5}"
+HEALTH_LIMIT_SECS="${ENVI_HEALTH_LIMIT_SECS:-40}"
+HEALTH_TICK="${ENVI_HEALTH_TICK:-1}"
+
+envi_running_pid() { pgrep -u "$(id -u)" -x EnVi 2>/dev/null | head -n 1 || true; }
+envi_open_app() { open -g "$1" 2>/dev/null || true; }
+envi_stop_app() { pkill -x EnVi 2>/dev/null || true; }
+
+# Đạt khi CÙNG một tiến trình EnVi sống liền HEALTH_STABLE_SECS nhịp. App sập rồi được mở lại thì đổi
+# pid và đếm lại từ đầu, nên bản cứ mở là sập không bao giờ đạt.
+# Mở ngay sau khi thay tệp có lúc bị macOS từ chối (lỗi -600, gặp 25/12): chưa thấy tiến trình thì mở lại.
+envi_wait_healthy() {
+    local app="$1" elapsed=0 stable=0 pid="" last=""
+    while [ "$elapsed" -lt "$HEALTH_LIMIT_SECS" ]; do
+        sleep "$HEALTH_TICK"
+        elapsed=$((elapsed + 1))
+        pid="$(envi_running_pid)"
+        if [ -z "$pid" ]; then
+            stable=0
+            envi_open_app "$app"
+        elif [ "$pid" = "$last" ]; then
+            stable=$((stable + 1))
+            if [ "$stable" -ge "$HEALTH_STABLE_SECS" ]; then
+                return 0
+            fi
+        else
+            stable=0
+        fi
+        last="$pid"
+    done
+    return 1
+}
+
+# Trả 0 nếu đã đưa bản cũ về chỗ và mở lại; 1 nếu không có bản cũ để lùi (lần cài đầu), khi đó giữ nguyên.
+envi_rollback() {
+    local app="$1" prev="$2"
+    if [ ! -d "$prev" ]; then
+        return 1
+    fi
+    envi_stop_app
+    rm -rf "$app"
+    mv "$prev" "$app"
+    envi_open_app "$app"
+    return 0
+}
+
+# Chạy: bash scripts/install-macos.sh --self-test  (không đụng tới /Applications, không mở app nào).
+envi_self_test() {
+    local dir fails=0
+    dir="$(mktemp -d)"
+    HEALTH_TICK=0
+    HEALTH_STABLE_SECS=3
+    HEALTH_LIMIT_SECS=12
+    envi_open_app() { echo open >> "$dir/opened"; }
+    envi_stop_app() { echo stop >> "$dir/stopped"; }
+    # Mỗi lần hỏi lấy dòng kế tiếp của kịch bản ("-" là không có tiến trình); hết thì lặp lại dòng cuối.
+    envi_running_pid() {
+        local n line
+        n=$(( $(cat "$dir/tick" 2>/dev/null || echo 0) + 1 ))
+        echo "$n" > "$dir/tick"
+        line="$(sed -n "${n}p" "$dir/script")"
+        if [ -z "$line" ]; then line="$(tail -n 1 "$dir/script")"; fi
+        if [ "$line" != "-" ]; then echo "$line"; fi
+    }
+    expect() {
+        local name="$1" want="$2" got=0
+        shift 2
+        rm -f "$dir/tick"
+        "$@" || got=$?
+        if [ "$got" -ne "$want" ]; then
+            echo "FAIL $name: got $got, want $want" >&2
+            fails=$((fails + 1))
+        fi
+    }
+
+    printf '100\n' > "$dir/script"
+    expect "app song on dinh" 0 envi_wait_healthy "$dir/App"
+    printf -- '-\n-\n200\n' > "$dir/script"
+    expect "app mo cham van dat" 0 envi_wait_healthy "$dir/App"
+    printf -- '-\n' > "$dir/script"
+    rm -f "$dir/opened"
+    expect "app khong mo duoc" 1 envi_wait_healthy "$dir/App"
+    if [ ! -s "$dir/opened" ]; then echo "FAIL khong thu mo lai app" >&2; fails=$((fails + 1)); fi
+    seq 1 40 > "$dir/script"
+    expect "app sap lien tuc (doi pid moi nhip)" 1 envi_wait_healthy "$dir/App"
+    printf -- '7\n7\n-\n8\n8\n-\n9\n9\n-\n' > "$dir/script"
+    expect "app song 2 nhip roi sap" 1 envi_wait_healthy "$dir/App"
+
+    mkdir -p "$dir/App" "$dir/App.prev"
+    echo new > "$dir/App/ban"
+    echo old > "$dir/App.prev/ban"
+    expect "lui ve ban cu" 0 envi_rollback "$dir/App" "$dir/App.prev"
+    if [ "$(cat "$dir/App/ban" 2>/dev/null)" != "old" ] || [ -e "$dir/App.prev" ] || [ ! -s "$dir/stopped" ]; then
+        echo "FAIL lui ve ban cu: tep khong ve dung cho" >&2
+        fails=$((fails + 1))
+    fi
+    echo new > "$dir/App/ban"
+    expect "khong co ban cu de lui" 1 envi_rollback "$dir/App" "$dir/App.prev"
+    if [ "$(cat "$dir/App/ban" 2>/dev/null)" != "new" ]; then
+        echo "FAIL khong co ban cu ma van xoa ban moi" >&2
+        fails=$((fails + 1))
+    fi
+    # Chốt thứ tự trong chính tệp này: từ lúc chép bản mới tới lúc kiểm xong không được xóa bản cũ.
+    if ! awk '
+        /cp -R "\$MOUNT_POINT\/EnVi.app"/ { copied = 1 }
+        /^if envi_wait_healthy / { checked = 1 }
+        copied && !checked && /rm -rf "\/Applications\/EnVi.app.prev"/ { early = 1 }
+        END { exit (early || !checked) ? 1 : 0 }
+    ' "$0"; then
+        echo "FAIL ban cu bi xoa truoc khi kiem ban moi chay duoc" >&2
+        fails=$((fails + 1))
+    fi
+    rm -rf "$dir"
+    if [ "$fails" -ne 0 ]; then
+        echo "INSTALL_MACOS_SELFTEST_FAILED $fails" >&2
+        return 1
+    fi
+    echo "INSTALL_MACOS_SELFTEST_OK"
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+    envi_self_test
+    exit $?
+fi
+
 REPO="npst6/EnVi"
 ARCH="$(uname -m)"
 if [ "$ARCH" = "x86_64" ]; then
@@ -190,7 +318,7 @@ if ! cp -R "$MOUNT_POINT/EnVi.app" "/Applications/EnVi.app" || ! codesign --veri
     open -g "/Applications/EnVi.app" 2>/dev/null || true
     exit 1
 fi
-rm -rf "/Applications/EnVi.app.prev"
+# EnVi.app.prev còn giữ tới khi bản mới chạy ổn định (xem cuối tệp).
 # Gỡ cờ quarantine & provenance (macOS Sequoia 15+) sau khi đã xác thực Ed25519 + SHA-256 + codesign
 # để lần mở đầu không bao giờ bị Gatekeeper báo "damaged / Move to Trash".
 xattr -dr com.apple.quarantine "/Applications/EnVi.app" 2>/dev/null || true
@@ -236,12 +364,16 @@ EOF
 fi
 
 echo "==> Launching EnVi.app quietly in the menu bar (look for 'V' in your top-right menu bar)..."
-# Mở ngay sau khi thay tệp có lúc bị macOS từ chối (lỗi -600, gặp 25/12): thử lại, không để máy mất bộ gõ.
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-    sleep 1
-    pgrep -u "$(id -u)" -x EnVi >/dev/null 2>&1 && break
-    open -g "/Applications/EnVi.app" 2>/dev/null || true
-done
+if envi_wait_healthy "/Applications/EnVi.app"; then
+    rm -rf "/Applications/EnVi.app.prev"
+else
+    if envi_rollback "/Applications/EnVi.app" "/Applications/EnVi.app.prev"; then
+        echo "ERROR: The new EnVi.app did not stay running — rolled back to the previous version." >&2
+    else
+        echo "ERROR: EnVi.app did not stay running and there is no previous version to roll back to." >&2
+    fi
+    exit 1
+fi
 
 echo ""
 echo "Installed & launched /Applications/EnVi.app (auto-start after reboot enabled)."
