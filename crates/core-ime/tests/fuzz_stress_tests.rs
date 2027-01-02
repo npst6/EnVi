@@ -36,8 +36,14 @@ fn fuzz_stress_engine_never_panics_across_21000_mutated_events() {
         'c', 'p', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ' ', '\x08', '\x1b', '\n', '.',
         ',', '/', '-', 'A', 'W', 'D', 'Đ', 'ư', 'ơ',
     ];
-    let focus = FocusContext::default();
     for (m_idx, method) in methods.into_iter().enumerate() {
+        // Ô nhập phải cùng focus_epoch với sự kiện, nếu lệch thì lõi bỏ ngay ở bước kiểm epoch và
+        // VNI/VIQR không hề được thử (rà soát 02/01/2027).
+        let focus = FocusContext {
+            focus_epoch: (m_idx + 1) as u64,
+            ..FocusContext::default()
+        };
+        let mut composed = 0u32;
         let mut engine = EnViEngine::new(LayoutConfig {
             method,
             tone_placement: TonePlacement::Modern,
@@ -71,7 +77,12 @@ fn fuzz_stress_engine_never_panics_across_21000_mutated_events() {
                 is_synthetic: false,
             };
             let _ = engine.process_event(&focus, &ev);
+            composed += u32::from(!engine.current_rendered().is_ascii());
         }
+        assert!(
+            composed > 0,
+            "{method:?}: lõi không ra chữ Việt nào ({composed})"
+        );
     }
 }
 

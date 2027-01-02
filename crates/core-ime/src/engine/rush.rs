@@ -211,6 +211,52 @@ impl EnViEngine {
         self.emit_legacy_replace_text(event, &shown, wanted)
     }
 
+    /// "anh/chij", "Anh-Vieetj", "TP.DDaf" (02/01/2027): dấu nối sau một từ không dấu khóa cả cụm
+    /// về chữ thô để bảo vệ URL, email, mã và "e-sim". Tới ranh giới từ mới xét lại từng phần sau
+    /// dấu nối: phần nào gõ ra đúng một âm tiết Việt có dấu mà không phải từ tiếng Anh thì bỏ dấu.
+    /// Dấu chấm chỉ tính sau viết tắt chữ hoa ngắn ("TP.", "Q."), để tên miền và tên tệp giữ nguyên.
+    pub(super) fn compose_joined_words(&self) -> Option<String> {
+        let raw = self.raw_ascii.as_str();
+        if !self.reverted_raw || self.rendered != raw || raw.len() > 40 {
+            return None;
+        }
+        let mut out = String::with_capacity(raw.len() + 8);
+        let mut changed = false;
+        let mut previous = "";
+        let mut rest = raw;
+        loop {
+            let end = rest.find(['/', '-', '.']).unwrap_or(rest.len());
+            let (part, tail) = rest.split_at(end);
+            if part.is_empty() || !part.chars().all(|c| c.is_ascii_alphabetic()) {
+                return None;
+            }
+            match self.compose(part) {
+                Some(word)
+                    if !previous.is_empty()
+                        && !word.is_ascii()
+                        && word.chars().count() >= 2
+                        && !looks_english(part, &word) =>
+                {
+                    out.push_str(&word);
+                    changed = true;
+                }
+                _ => out.push_str(part),
+            }
+            let Some(joiner) = tail.chars().next() else {
+                break;
+            };
+            let short_capital =
+                part.len() <= 3 && part.starts_with(|c: char| c.is_ascii_uppercase());
+            if joiner == '.' && !short_capital {
+                return None;
+            }
+            out.push(joiner);
+            previous = part;
+            rest = &tail[1..];
+        }
+        changed.then_some(out)
+    }
+
     /// Bản lõi nhẹ 0 cấp phát bộ đệm cho `rush.rs` thử tách từ dính trên đường nóng.
     fn new_scratch(config: LayoutConfig) -> Self {
         Self {
@@ -227,7 +273,8 @@ impl EnViEngine {
             touching: None,
             resume: None,
             sentence: Sentence::Inside,
-            bypassed_apps: BTreeSet::new(),
+            bypassed_apps: Vec::new(),
+            undone_by_user: false,
             never_accent_words: BTreeSet::new(),
             revert_counts: BTreeMap::new(),
             learned_never_accent: BTreeSet::new(),
@@ -342,6 +389,13 @@ fn bare(word: &str) -> String {
             decompose_vowel(c).map_or(c, |(base, _, _)| compose_vowel(base, Tone::None, false))
         })
         .collect()
+}
+
+/// Phần sau dấu nối trùng một từ tiếng Anh ("and/or", "e-test") thì để nguyên chữ thô.
+fn looks_english(raw: &str, rendered: &str) -> bool {
+    is_known_word(raw)
+        || crate::smart_restore::is_english_exception_word(raw, rendered)
+        || crate::smart_restore::is_english_after_english(raw)
 }
 
 fn is_known_word(raw: &str) -> bool {

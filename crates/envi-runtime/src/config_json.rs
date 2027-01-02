@@ -15,18 +15,10 @@ fn is_safe_regular_file(path: &Path, max_bytes: u64) -> bool {
         .is_ok_and(|meta| meta.file_type().is_file() && meta.len() <= max_bytes)
 }
 
-/// Kiểm tra chuỗi JSON là đối tượng hợp lệ tối thiểu: `{}` hoặc có ít nhất một cặp khóa-giá trị cấp 1.
-/// Nhờ vậy tệp hỏng dạng `{ broken }` sẽ không được tin và sẽ rơi về `.bak`, đồng thời không đè `.bak`.
+/// Chỉ tin tệp là đúng một đối tượng JSON hợp lệ theo RFC 8259, giống bộ đọc chuẩn của phần Cài đặt.
+/// Tệp hỏng dạng `{ broken }` hay có rác sau một giá trị sẽ rơi về `.bak` và không đè `.bak`.
 fn is_valid_config_object(raw: &str) -> bool {
-    let trimmed = raw.trim_start_matches('\u{feff}').trim();
-    if !(trimmed.starts_with('{') && trimmed.ends_with('}')) {
-        return false;
-    }
-    let inner = trimmed
-        .get(1..trimmed.len().saturating_sub(1))
-        .map(str::trim)
-        .unwrap_or("");
-    inner.is_empty() || !top_level_entries(trimmed).is_empty()
+    crate::json_strict::is_strict_json_object(raw.trim_start_matches('\u{feff}'))
 }
 
 /// Tạo tệp tạm mới độc quyền (`create_new(true)`, quyền `0600` trên Unix) để chống tấn công symlink
@@ -535,6 +527,15 @@ fn parse_json_quoted(raw: &str, start: usize) -> Option<(String, usize)> {
                     out.push('\n');
                     i += 1;
                 }
+                // `\b` và `\f` là ký tự điều khiển, không phải chữ "b", "f".
+                b'b' => {
+                    out.push('\x08');
+                    i += 1;
+                }
+                b'f' => {
+                    out.push('\x0c');
+                    i += 1;
+                }
                 b'r' => {
                     out.push('\r');
                     i += 1;
@@ -636,7 +637,14 @@ pub fn parse_json_string_map(raw: &str, key: &str) -> BTreeMap<String, String> {
             i += 1;
         }
         let Some((val, next_v)) = parse_json_quoted(v, i) else {
-            break;
+            // Giá trị không phải chuỗi (số, đối tượng): bỏ riêng mục đó, các gõ tắt phía sau vẫn đọc.
+            match json_value_end(v, i) {
+                Some(end) if end > i => {
+                    i = end;
+                    continue;
+                }
+                _ => break,
+            }
         };
         i = next_v;
         if !k.trim().is_empty() {

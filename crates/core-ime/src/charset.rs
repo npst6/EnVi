@@ -139,6 +139,8 @@ const TCVN3_TABLE: [(char, char); 74] = [
 ];
 
 /// Chuyển văn bản Unicode (NFC hoặc NFD) tiếng Việt sang mã TCVN3 (ABC), gồm cả tiêu đề in hoa.
+/// TCVN3 không có mã riêng cho nguyên âm hoa mang dấu thanh ("Á", "Ế"): chữ hoa là do phông ".VnTimeH"
+/// vẽ ra. Vì vậy các chữ này dùng mã chữ thường, chiều ngược lại không lấy lại được chữ hoa.
 #[must_use]
 pub fn unicode_to_tcvn3(input: &str) -> String {
     let nfc = normalize_vietnamese_nfd_to_nfc(input);

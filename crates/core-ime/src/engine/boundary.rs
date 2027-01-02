@@ -35,8 +35,17 @@ impl EnViEngine {
         let allow_macro = !matches!(event.key, KeyCode::Enter | KeyCode::Tab);
         let macro_hit = allow_macro
             .then(|| {
+                // Khóa có dấu ("đc") chỉ khớp với chữ đã ra trên màn hình, không khớp phím thô "ddc".
                 self.dictionary
                     .lookup_smart_case_with_cursor(&self.raw_ascii)
+                    .or_else(|| {
+                        (!self.rendered.is_ascii())
+                            .then(|| {
+                                self.dictionary
+                                    .lookup_smart_case_with_cursor(&self.rendered)
+                            })
+                            .flatten()
+                    })
             })
             .flatten();
         let expanded_macro = macro_hit.is_some();
@@ -65,7 +74,13 @@ impl EnViEngine {
                 }
             }
         }
-        if final_text == self.rendered {
+        let joined = (!expanded_macro && !self.config.macros_only)
+            .then(|| self.compose_joined_words())
+            .flatten();
+        let was_joined = joined.is_some();
+        if let Some(text) = joined {
+            final_text = text;
+        } else if final_text == self.rendered {
             // Bỏ dấu giữa chừng ("sorry", "worry") vẫn còn chữ méo thì cũng trả về; chữ đã thô mà là
             // một từ khác ("of" gõ bằng "off") thì để nguyên.
             let may_restore = !self.reverted_raw
@@ -100,7 +115,7 @@ impl EnViEngine {
         }
 
         let prev = self.rendered.clone();
-        if self.reverted_raw && !expanded_macro && !self.config.macros_only {
+        if self.undone_by_user && !expanded_macro && !self.config.macros_only && !was_joined {
             self.record_auto_learn_revert(&final_text);
         }
         // Không âm tiết Việt nào kết thúc bằng "ươ": `thuowr` là "thuở", không phải "thưở".

@@ -112,7 +112,11 @@ pub struct EnViEngine {
     touching: Option<String>,
     /// Có giá trị khi vừa nhớ lại một từ đã bị dấu cách sửa; dùng ở phím chữ kế tiếp.
     resume: Option<(String, bool)>,
-    bypassed_apps: BTreeSet<String>,
+    /// Ứng dụng đã tự nhường, cũ nhất đứng đầu; có trần để phiên chạy lâu không phình bộ nhớ.
+    bypassed_apps: Vec<String>,
+    /// Từ đang gõ đã bị chính người dùng bỏ dấu (gõ lặp phím dấu, phím hoàn tác), khác với lần EnVi
+    /// tự trả về chữ thô. Chỉ loại này mới được tính vào tự học (02/01/2027).
+    undone_by_user: bool,
     /// Danh sách từ ngoại lệ của riêng người dùng (chữ thường): không bao giờ đặt dấu.
     never_accent_words: BTreeSet<String>,
     /// Bộ đếm cục bộ số lần hoàn tác dấu cho từng từ ASCII (tự học offline khi đạt ≥ 3 lần).
@@ -145,7 +149,8 @@ impl EnViEngine {
             touching: None,
             resume: None,
             sentence: Sentence::Inside,
-            bypassed_apps: BTreeSet::new(),
+            bypassed_apps: Vec::new(),
+            undone_by_user: false,
             never_accent_words: BTreeSet::new(),
             revert_counts: BTreeMap::new(),
             learned_never_accent: BTreeSet::new(),
@@ -204,9 +209,33 @@ impl EnViEngine {
         key
     }
 
+    /// Trần số ứng dụng tự nhường được nhớ trong một phiên.
+    pub const MAX_BYPASSED_APPS: usize = 64;
+
     #[must_use]
     pub fn is_app_bypassed(&self, focus: &FocusContext) -> bool {
         self.bypassed_apps.contains(&Self::app_profile_key(focus))
+    }
+
+    #[must_use]
+    pub fn bypassed_app_count(&self) -> usize {
+        self.bypassed_apps.len()
+    }
+
+    /// Bỏ nhường cho ứng dụng đang có tiêu điểm (người dùng bật lại tiếng Việt cho nó).
+    pub fn clear_app_bypass(&mut self, focus: &FocusContext) -> bool {
+        let key = Self::app_profile_key(focus);
+        let before = self.bypassed_apps.len();
+        self.bypassed_apps.retain(|app| *app != key);
+        self.bypassed_apps.len() != before
+    }
+
+    fn remember_bypassed_app(&mut self, key: String) {
+        self.bypassed_apps.retain(|app| *app != key);
+        if self.bypassed_apps.len() >= Self::MAX_BYPASSED_APPS {
+            self.bypassed_apps.remove(0);
+        }
+        self.bypassed_apps.push(key);
     }
 
     /// Ghi nhận tín hiệu xung đột từ OS/trình soạn thảo; tự động nhường theo cặp `app_id + class_name`
@@ -239,7 +268,7 @@ impl EnViEngine {
             ConflictSignal::PreeditOverlap
             | ConflictSignal::DuplicateChar
             | ConflictSignal::SwallowedTone => {
-                self.bypassed_apps.insert(Self::app_profile_key(focus));
+                self.remember_bypassed_app(Self::app_profile_key(focus));
                 ImeAction::YieldToApp {
                     app_id: focus.app_id.clone(),
                     class_name: focus.class_name.clone(),
@@ -309,6 +338,9 @@ impl EnViEngine {
         zeroize_string(&mut self.raw_ascii);
         zeroize_string(&mut self.rendered);
         self.reverted_raw = false;
+        self.undone_by_user = false;
+        // Chặn phím đến trễ chỉ tính trong một từ: lớp hệ điều hành và ca kiểm đều đánh số lại
+        // sau ranh giới từ, giữ số cũ sẽ nuốt phím thật.
         self.last_seq = 0;
     }
 
@@ -436,7 +468,13 @@ impl EnViEngine {
             None => self.dispatch(focus, event),
         };
         // Gán sau khi xử lý: `reset_word` bên trong (Enter, từ mới) không được xóa mất trạng thái câu.
-        self.sentence = next;
+        // Dấu "." vừa thành dấu nặng của VIQR ("chi." ra "chị") thì không phải hết câu.
+        let dot_was_a_tone = event.key == KeyCode::Char('.') && !self.rendered.ends_with('.');
+        self.sentence = if dot_was_a_tone && !self.rendered.is_empty() {
+            Sentence::Inside
+        } else {
+            next
+        };
         let starts_word = self.raw_ascii.len() == 1;
         self.pace.tick(event.key, event.timestamp_ms, starts_word);
         action
@@ -523,6 +561,7 @@ impl EnViEngine {
         let prev = self.rendered.clone();
         self.rendered = self.raw_ascii.clone();
         self.reverted_raw = true;
+        self.undone_by_user = true;
         self.push_snapshot();
         self.emit_delta(focus, event, &prev)
     }
@@ -537,6 +576,9 @@ impl EnViEngine {
         let is_ascii_connector = self.rendered.is_ascii()
             && !self.rendered.is_empty()
             && matches!(ch, '.' | ':' | '/' | '_' | '@' | '-')
+            // VIQR: "." sau từ chưa có dấu là dấu nặng ("ho.c" ra "học"); tên miền và tên tệp vẫn
+            // được trả về chữ thô ở bước khôi phục tiếng Anh.
+            && !(is_viqr_mod && ch == '.')
             && self.dictionary.lookup(&self.raw_ascii).is_none();
 
         if !ch.is_ascii_alphanumeric() && !is_viqr_mod && !is_telex_bracket && !is_ascii_connector {
@@ -648,6 +690,7 @@ impl EnViEngine {
             let mut skip_smart_restore = false;
             let before_key = self.rendered.clone();
             let transformed = self.apply_key_to_rendered(ch, &mut skip_smart_restore);
+            self.undone_by_user |= transformed && self.reverted_raw;
             // "việt" xóa "t" rồi gõ lại "tj" theo thói quen: dấu còn sẵn, phím này là muốn có dấu chứ
             // không phải bỏ dấu, nếu không ra "viêtj" (25/12). Bấm thêm lần nữa thì vẫn bỏ được.
             let lost_stroke = |c: char, plain: char| {

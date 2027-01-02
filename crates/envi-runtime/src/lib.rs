@@ -28,6 +28,9 @@ pub use hotkey::ToggleHotkey;
 mod interface;
 pub use interface::{Appearance, UiLanguage};
 
+mod json_strict;
+pub use json_strict::is_strict_json_object;
+
 mod recorder;
 pub use recorder::{
     prune_typing_reports, typing_report_expired, TypingRecorder, TYPING_REPORT_MAX_AGE_SECS,

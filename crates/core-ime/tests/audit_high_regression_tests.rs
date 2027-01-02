@@ -478,3 +478,51 @@ fn uppercase_vietnamese_heading_keeps_single_vowel_words() {
         );
     }
 }
+
+#[test]
+fn vietnamese_words_joined_by_slash_hyphen_or_abbreviation_dot_get_their_marks() {
+    // Rà soát 02/01/2027: dấu nối sau một từ không dấu khóa cả cụm về chữ thô, nên "anh/chij"
+    // không bao giờ ra "anh/chị". URL, email, mã và từ tiếng Anh có gạch nối phải giữ nguyên.
+    let marked = [
+        ("anh/chij ", "anh/chị "),
+        ("nam/nuwx ", "nam/nữ "),
+        ("con/chasu ", "con/cháu "),
+        ("Anh-Vieetj ", "Anh-Việt "),
+        ("TP.DDaf ", "TP.Đà "),
+        ("Q.Taan ", "Q.Tân "),
+        ("anh/chij/em ", "anh/chị/em "),
+    ];
+    let untouched = [
+        "e-sim ",
+        "e-test ",
+        "check-in ",
+        "km/h ",
+        "and/or ",
+        "src/main.rs ",
+        "https://a.vn/chij ",
+        "a@b.vn ",
+        "user_name ",
+        "file.txt ",
+        "google.com/nuwx ",
+        "v.v. ",
+        "3g/4g ",
+    ];
+    for mode in [CommitMode::LegacyInject, CommitMode::Composition] {
+        for (typed, want) in marked {
+            let mut engine = EnViEngine::new(LayoutConfig::default());
+            assert_eq!(
+                type_sequence(&mut engine, typed, mode),
+                want,
+                "mode={mode:?} typed={typed:?}"
+            );
+        }
+        for typed in untouched {
+            let mut engine = EnViEngine::new(LayoutConfig::default());
+            assert_eq!(
+                type_sequence(&mut engine, typed, mode),
+                typed,
+                "mode={mode:?} typed={typed:?}"
+            );
+        }
+    }
+}
