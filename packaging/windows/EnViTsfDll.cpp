@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
 
+// THỬ NGHIỆM, CHƯA PHÁT HÀNH (ghi rõ ngày 02/01/2027 sau đợt rà soát):
+// - Tệp này KHÔNG nằm trong bộ cài: EnVi.iss không đóng gói DLL nào, không có bước regsvr32 hay
+//   ITfInputProcessorProfiles::Register, nên Windows không biết tới text service này.
+// - CI chỉ biên dịch thử (cl /c) để tệp không mục nát; chưa từng liên kết thành DLL và chạy.
+// - Đường gõ đang phát hành là EnVi.exe: bắt phím bằng WH_KEYBOARD_LL, gửi chữ bằng SendInput.
+// - UNVERIFIED_ON_HOST: chưa chạy trên máy Windows thật. Giữ lại làm điểm xuất phát nếu sau này làm TSF.
+//
 // EnViTsfDll.cpp — Windows TSF ITfTextInputProcessorEx + ITfKeyEventSink COM host for `adapter-win`.
 // Compile on Windows with MSVC (Win32 SDK 10.0.19041+) linking `adapter_win.dll.lib`, `ole32.lib`, `uuid.lib`.
 #include <windows.h>

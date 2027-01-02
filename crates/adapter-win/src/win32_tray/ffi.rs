@@ -43,35 +43,6 @@ const NIF_TIP: u32 = 0x0000_0004;
 
 const IDI_APPLICATION: *const u16 = 32512usize as *const u16;
 
-const IDM_TOGGLE: usize = 1001;
-const IDM_TELEX: usize = 1002;
-const IDM_VNI: usize = 1003;
-const IDM_VIQR: usize = 1004;
-const IDM_SETTINGS: usize = 1005;
-const IDM_EXIT: usize = 1006;
-const IDM_ELEVATE: usize = 1007;
-const IDM_RELOAD: usize = 1008;
-const IDM_DIAG: usize = 1009;
-const IDM_CLIP_TCVN3: usize = 1010;
-const IDM_CLIP_TO_UNI: usize = 1011;
-const IDM_CLIP_VNI: usize = 1012;
-const IDM_UPDATE_NOW: usize = 1015;
-const IDM_CHECK_UPDATE: usize = 1016;
-const IDM_CLIP_VNI_TO_UNI: usize = 1017;
-const IDM_CLIP_STRIP: usize = 1018;
-const IDM_CLIP_UPPER: usize = 1019;
-const IDM_CLIP_LOWER: usize = 1020;
-const IDM_CLIP_TITLE: usize = 1021;
-const IDM_CLIP_INVERT: usize = 1022;
-const IDM_CLIP_AUTO_UNI: usize = 1023;
-const IDM_TOGGLE_ALL: usize = 1025;
-const IDM_SAVE_TYPING: usize = 1026;
-/// Yêu cầu luồng cửa sổ cập nhật biểu tượng khay ngoài `WH_KEYBOARD_LL` (0 RPC trên đường nóng).
-const IDM_SYNC_TRAY: usize = 1027;
-/// Bật/tắt bỏ qua ứng dụng đang đứng trước ngay từ Menu nhanh ở khay hệ thống.
-const IDM_TOGGLE_BYPASS_APP: usize = 1028;
-/// Hiện huy hiệu nổi `V`/`E` thoáng qua 0,7 giây ngoài luồng `WH_KEYBOARD_LL`.
-const IDM_HUD_FLASH: usize = 1029;
 const SW_SHOWNORMAL: i32 = 1;
 const CF_UNICODETEXT: u32 = 13;
 const GMEM_MOVEABLE: u32 = 0x0002;
@@ -476,6 +447,8 @@ struct HostState {
     pending_ctrl_shift: bool,
     per_app_enabled: BTreeMap<String, bool>,
     accent_color: u8,
+    /// Sáng / tối của huy hiệu V-E và menu khay; giữ trong RAM để mỗi lần đổi V/E không đọc đĩa.
+    appearance: envi_runtime::Appearance,
 }
 
 fn is_ctrl_or_shift_vk(vk: u32) -> bool {

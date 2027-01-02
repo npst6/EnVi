@@ -15,8 +15,20 @@ pub enum WinElevationState {
     BlockedByUipi,
 }
 
+/// So mức toàn vẹn (RID cuối của nhãn bắt buộc: 0x1000 thấp, 0x2000 thường, 0x3000 cao, 0x4000 hệ thống)
+/// của EnVi với cửa sổ đích. Chỉ báo bị chặn khi BIẾT CHẮC cửa sổ đích cao hơn; `None` là không đọc
+/// được (hộp cát trình duyệt, tiến trình được bảo vệ) và không được đoán thành "bị chặn".
+#[must_use]
+pub fn elevation_from_integrity(own: Option<u32>, target: Option<u32>) -> WinElevationState {
+    match (own, target) {
+        (Some(own), Some(target)) if target > own => WinElevationState::BlockedByUipi,
+        _ => WinElevationState::SameIntegrity,
+    }
+}
+
 /// Giao diện trừu tượng dò OS giúp toàn bộ chính sách Windows kiểm thử đơn vị được trên mọi máy.
 pub trait WinOsProbe: std::fmt::Debug {
+    /// `WinSession` chỉ hỏi một lần mỗi khi đổi cửa sổ, không hỏi ở mỗi phím.
     fn elevation_state(&self, foreground_hwnd: u64) -> WinElevationState;
     fn clipboard_sequence_number(&self) -> u32;
     fn is_password_control(&self, foreground_hwnd: u64, class_name: &str) -> bool;
@@ -48,6 +60,99 @@ mod win_probe_ffi {
         fn GetClassNameW(hwnd: *mut c_void, lp_class_name: *mut u16, n_max_count: i32) -> i32;
         fn GetWindowThreadProcessId(hwnd: *mut c_void, lpdw_process_id: *mut u32) -> u32;
         fn GetGUIThreadInfo(id_thread: u32, lpgui: *mut GUITHREADINFO) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn OpenProcess(access: u32, inherit_handle: i32, pid: u32) -> *mut c_void;
+        fn GetCurrentProcess() -> *mut c_void;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn OpenProcessToken(process: *mut c_void, access: u32, token: *mut *mut c_void) -> i32;
+        fn GetTokenInformation(
+            token: *mut c_void,
+            class: u32,
+            info: *mut c_void,
+            info_len: u32,
+            needed: *mut u32,
+        ) -> i32;
+        fn GetSidSubAuthorityCount(sid: *mut c_void) -> *mut u8;
+        fn GetSidSubAuthority(sid: *mut c_void, index: u32) -> *mut u32;
+    }
+
+    /// Mức toàn vẹn của một tiến trình: RID cuối trong SID nhãn bắt buộc của token.
+    ///
+    /// # Safety
+    /// `process` là tay cầm tiến trình còn sống, có quyền `PROCESS_QUERY_LIMITED_INFORMATION`.
+    unsafe fn integrity_of(process: *mut c_void) -> Option<u32> {
+        const TOKEN_QUERY: u32 = 0x0008;
+        const TOKEN_INTEGRITY_LEVEL: u32 = 25;
+        let mut token = std::ptr::null_mut();
+        // SAFETY: `token` là con trỏ ra hợp lệ; tay cầm trả về được đóng ngay dưới đây.
+        if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 || token.is_null() {
+            return None;
+        }
+        // `TOKEN_MANDATORY_LABEL` (con trỏ SID + cờ) và chính SID (tối đa 68 byte) nằm gọn trong 128 byte;
+        // mảng `u64` để đầu bộ đệm căn đúng cho con trỏ.
+        let mut label = [0u64; 16];
+        let mut needed = 0u32;
+        // SAFETY: bộ đệm ghi được đúng `size_of_val` byte; hàm không ghi quá cỡ đã khai.
+        let read = GetTokenInformation(
+            token,
+            TOKEN_INTEGRITY_LEVEL,
+            label.as_mut_ptr().cast(),
+            std::mem::size_of_val(&label) as u32,
+            &mut needed,
+        );
+        let _ = CloseHandle(token);
+        if read == 0 {
+            return None;
+        }
+        // SAFETY: khi thành công, trường đầu của bộ đệm là con trỏ tới SID nằm ngay trong bộ đệm ấy;
+        // hai hàm SID trả con trỏ vào chính SID đó, còn sống vì `label` chưa rời phạm vi.
+        let sid = *label.as_ptr().cast::<*mut c_void>();
+        if sid.is_null() {
+            return None;
+        }
+        let count = GetSidSubAuthorityCount(sid);
+        if count.is_null() || *count == 0 {
+            return None;
+        }
+        let rid = GetSidSubAuthority(sid, u32::from(*count) - 1);
+        (!rid.is_null()).then(|| *rid)
+    }
+
+    /// Mức toàn vẹn của chính EnVi; không đổi suốt đời tiến trình nên chỉ đọc một lần.
+    pub fn own_integrity() -> Option<u32> {
+        static OWN: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+        // SAFETY: `GetCurrentProcess` trả tay cầm giả luôn hợp lệ, không cần đóng.
+        *OWN.get_or_init(|| unsafe { integrity_of(GetCurrentProcess()) })
+    }
+
+    /// Mức toàn vẹn của tiến trình sở hữu cửa sổ; `None` khi Windows không cho đọc.
+    pub fn window_integrity(hwnd: u64) -> Option<u32> {
+        const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+        if hwnd == 0 {
+            return None;
+        }
+        // SAFETY: `pid` là con trỏ ra hợp lệ; tay cầm tiến trình được kiểm rỗng và đóng trong hàm này.
+        unsafe {
+            let mut pid = 0u32;
+            let _ = GetWindowThreadProcessId(hwnd as usize as *mut c_void, &mut pid);
+            if pid == 0 {
+                return None;
+            }
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if process.is_null() {
+                return None;
+            }
+            let level = integrity_of(process);
+            let _ = CloseHandle(process);
+            level
+        }
     }
 
     pub fn probe_focused_password_style(foreground_hwnd: u64) -> bool {
@@ -104,10 +209,23 @@ fn is_edit_class(class_name: &str) -> bool {
 pub struct WinHostStubProbe;
 
 impl WinOsProbe for WinHostStubProbe {
-    fn elevation_state(&self, _foreground_hwnd: u64) -> WinElevationState {
-        // Không tự chặn gõ tiếng Việt bằng cách đoán qua `OpenProcess` (dễ lỗi trên Chrome sandbox,
-        // Edge và ứng dụng bảo vệ của Windows 11 dù `SendInput` vẫn chạy tốt).
-        WinElevationState::SameIntegrity
+    /// Rà soát 02/01/2027: hàm này từng luôn trả `SameIntegrity` nên chốt UIPI là mã chết. Nay đọc
+    /// mức toàn vẹn thật của hai tiến trình; không đọc được thì vẫn coi là cùng mức, vì đoán "bị chặn"
+    /// qua việc `OpenProcess` thất bại từng làm mất tiếng Việt trong hộp cát trình duyệt.
+    /// UNVERIFIED_ON_HOST: mới kiểm biên dịch cho Windows và hàm so mức `elevation_from_integrity`.
+    fn elevation_state(&self, foreground_hwnd: u64) -> WinElevationState {
+        #[cfg(target_os = "windows")]
+        {
+            elevation_from_integrity(
+                win_probe_ffi::own_integrity(),
+                win_probe_ffi::window_integrity(foreground_hwnd),
+            )
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = foreground_hwnd;
+            WinElevationState::SameIntegrity
+        }
     }
 
     #[allow(unsafe_code)]
@@ -222,14 +340,18 @@ pub const fn should_check_update_on_open(auto_update: bool, busy: bool, elapsed_
     auto_update && !busy && elapsed_secs >= 60
 }
 
+/// Ranh giới "đang dùng máy" / "máy rảnh". Hai hàm dưới đây dùng chung một mốc vì giữ ấm RAM và ép
+/// trả RAM chống nhau: mốc lệch nhau thì có khoảng thời gian cả hai cùng chạy.
+const IDLE_LIMIT_MS: u32 = 60_000;
+
 /// Chỉ ép trả working set khi người dùng đã rảnh ít nhất 60 giây để tránh page fault lúc đang gõ.
 pub const fn should_trim_working_set(idle_ms: u32) -> bool {
-    idle_ms >= 60_000
+    idle_ms >= IDLE_LIMIT_MS
 }
 
 /// Ngủ các tác vụ bảo trì nền (giữ ấm RAM, quét bộ gõ đối thủ) khi máy đã rảnh >= 60 giây để tiết kiệm pin.
 pub const fn should_run_background_maintenance(idle_ms: u32) -> bool {
-    idle_ms < 60_000
+    idle_ms < IDLE_LIMIT_MS
 }
 
 /// Lùi nhịp cài đặt tự động khi thất bại liên tiếp (10 phút -> 30 phút -> dừng ở lần thứ 3 cho tới khi đổi bản).
@@ -271,6 +393,17 @@ pub fn resolve_config_path(
     appdata.map(|a| a.join("EV").join("config.json"))
 }
 
+/// Đường dẫn `config.json` của bản đang chạy. Khay và cửa sổ Cài đặt cùng gọi hàm này: trước đợt rà
+/// soát 02/01/2027 mỗi bên tự ghép đường dẫn, lệch nhau là bên này ghi một tệp, bên kia đọc tệp khác.
+#[must_use]
+pub fn host_config_path() -> Option<std::path::PathBuf> {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
+    let roaming = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
+    resolve_config_path(exe_dir.as_deref(), roaming.as_deref())
+}
+
 /// Phím giữ lì thật chỉ tính khi phím đến từ bàn phím vật lý (`LLKHF_INJECTED == 0`) và không phải `VK_PACKET`.
 /// Phím bơm qua mạng từ Chrome Remote Desktop / RustDesk / AnyDesk / RDP (`flags & 0x10 != 0`) thường thiếu
 /// hoặc lệch thứ tự `WM_KEYUP`; tuyệt đối không coi là phím giữ lì hay `KeyPress::Slip` kẻo nuốt mất `ee/dd/oo/aa`.
@@ -289,6 +422,18 @@ pub const fn is_remote_foreground(
     is_remote_browser_tab: bool,
 ) -> bool {
     is_native_remote_proc || is_remote_browser_tab
+}
+
+/// Tên tiến trình đưa cho `WinSession` khi đổi cửa sổ. Tab điều khiển từ xa trong trình duyệt mang tên
+/// tiến trình của trình duyệt (`chrome.exe`), nên phải đổi sang một tên mà `is_remote_win_process`
+/// nhận ra, nếu không phiên sẽ coi là app thường và bỏ dấu chồng lên bộ gõ của máy kia.
+#[must_use]
+pub fn remote_session_process_name(proc_name: &str, is_remote_browser_tab: bool) -> &str {
+    if is_remote_browser_tab {
+        "chrome.remotedesktop.exe"
+    } else {
+        proc_name
+    }
 }
 
 /// Khi máy điều khiển đã gửi sẵn ký tự Unicode có dấu qua `VK_PACKET` (`ế`, `đ`, `ư`...),
@@ -467,12 +612,26 @@ mod tests {
         ));
     }
 
+    /// Rà soát 02/01/2027: hai ca cũ chỉ chép lại phép so `>= 60_000` của mã nguồn. Điều cần giữ là
+    /// giữ ấm RAM và ép trả RAM không bao giờ cùng chạy, và lúc đang gõ thì không trả RAM.
     #[test]
-    fn working_set_trim_requires_60s_idle() {
+    fn keeping_ram_warm_and_trimming_ram_never_happen_at_the_same_idle_time() {
+        for idle_ms in [0, 1, 5_000, 59_999, 60_000, 60_001, 300_000, u32::MAX] {
+            assert_ne!(
+                super::should_run_background_maintenance(idle_ms),
+                super::should_trim_working_set(idle_ms),
+                "rảnh {idle_ms} ms"
+            );
+        }
+        // Vừa bấm phím: giữ ấm, không trả RAM (phím kế không được dính page fault).
+        assert!(super::should_run_background_maintenance(0));
         assert!(!super::should_trim_working_set(0));
-        assert!(!super::should_trim_working_set(59_999));
+        // Mốc chủ dự án chọn là đúng 60 giây rảnh: trước mốc còn giữ ấm, từ mốc trở đi thì trả RAM.
+        assert!(super::should_run_background_maintenance(59_999));
         assert!(super::should_trim_working_set(60_000));
-        assert!(super::should_trim_working_set(300_000));
+        // Rảnh lâu: ngừng việc nền để tiết kiệm pin và trả RAM.
+        assert!(!super::should_run_background_maintenance(600_000));
+        assert!(super::should_trim_working_set(600_000));
     }
 
     #[test]
@@ -486,13 +645,6 @@ mod tests {
     }
 
     #[test]
-    fn background_maintenance_pauses_when_idle() {
-        assert!(super::should_run_background_maintenance(0));
-        assert!(super::should_run_background_maintenance(59_999));
-        assert!(!super::should_run_background_maintenance(60_000));
-    }
-
-    #[test]
     fn remote_injected_keys_never_trigger_physical_held_repeat() {
         // Phím thật giữ lì (LLKHF_INJECTED = 0) thì báo held repeat;
         // phím bơm từ Remote Desktop (LLKHF_INJECTED = 0x10) tuyệt đối không bị nuốt chữ đúp `ee/dd/oo/aa`.
@@ -502,12 +654,40 @@ mod tests {
         assert!(!super::is_physical_held_repeat(0xE7, 0x00, true));
     }
 
+    /// Rà soát 02/01/2027: ca cũ chỉ kiểm `a || b`. Điều cần giữ: cửa sổ nào bộ bắt phím coi là phiên từ
+    /// xa thì `WinSession` cũng phải coi là phiên từ xa (mặc định nhường hết cho bộ gõ máy kia), kể cả
+    /// tab điều khiển từ xa nằm trong một trình duyệt có tên tiến trình bình thường.
     #[test]
-    fn native_remote_apps_and_remote_tabs_both_mark_remote_foreground() {
-        assert!(super::is_remote_foreground(true, false));
-        assert!(super::is_remote_foreground(false, true));
-        assert!(super::is_remote_foreground(true, true));
-        assert!(!super::is_remote_foreground(false, false));
+    fn what_the_hook_calls_a_remote_window_the_session_also_treats_as_remote() {
+        use ime_protocol::{CommitMode, LayoutConfig};
+        for (proc_name, remote_tab) in [
+            ("mstsc.exe", false),
+            ("rustdesk-1.3.exe", false),
+            ("chrome.exe", true),
+            ("msedge.exe", true),
+            ("chrome.exe", false),
+            ("notepad.exe", false),
+        ] {
+            let hook_says_remote =
+                super::is_remote_foreground(crate::is_remote_win_process(proc_name), remote_tab);
+            let mut session = crate::WinSession::new(LayoutConfig::default());
+            let _ = session.on_focus_changed(&crate::WinFocusInfo {
+                hwnd: 1,
+                process_name: super::remote_session_process_name(proc_name, remote_tab).to_owned(),
+                class_name: "Chrome_WidgetWin_1".to_owned(),
+                tsf_available: false,
+            });
+            let expected = if hook_says_remote {
+                CommitMode::PassThrough
+            } else {
+                CommitMode::LegacyInject
+            };
+            assert_eq!(
+                session.active_commit_mode(),
+                expected,
+                "{proc_name} tab từ xa={remote_tab}"
+            );
+        }
     }
 
     #[test]

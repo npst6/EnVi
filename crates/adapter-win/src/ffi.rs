@@ -5,6 +5,10 @@
 #![allow(unsafe_code)]
 
 //! Cầu nối C-ABI chống panic cho TSF COM DLL C++/WinRT trên Windows (`envi_win.h`).
+//!
+//! THỬ NGHIỆM, CHƯA PHÁT HÀNH (ghi rõ ngày 02/01/2027): không có DLL nào gọi các hàm này trong bộ cài;
+//! bản phát hành chỉ có `EnVi.exe`: bắt phím bằng `WH_KEYBOARD_LL`, gửi chữ bằng `SendInput`.
+//! `UNVERIFIED_ON_HOST`: chưa từng chạy trong một TSF text service thật.
 
 use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};

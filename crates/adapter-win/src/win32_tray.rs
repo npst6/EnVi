@@ -35,6 +35,7 @@ mod win32_impl {
     use ime_protocol::{InputMethod, KeyModifiers, LayoutConfig};
 
     use crate::settings::{self, tr};
+    use crate::tray_cmd::*;
     use crate::win32_secret;
     use crate::win_controller::{WinDirective, WinFocusInfo, WinKeyEvent, WinSession};
 
@@ -51,10 +52,13 @@ mod win32_impl {
 
     include!("win32_tray/ffi.rs");
     include!("win32_tray/updater.rs");
+    include!("win32_tray/update_log.rs");
     include!("win32_tray/updater_dict.rs");
     include!("win32_tray/clipboard.rs");
+    include!("win32_tray/background.rs");
     include!("win32_tray/tray_helpers.rs");
     include!("win32_tray/hook_helpers.rs");
     include!("win32_tray/hook.rs");
+    include!("win32_tray/focus_events.rs");
     include!("win32_tray/window.rs");
 }

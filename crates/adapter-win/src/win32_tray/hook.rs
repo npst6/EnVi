@@ -37,15 +37,20 @@ fn is_mod_down_tracked(vk: i32, now_ms: u32) -> bool {
     })
 }
 
+/// Hàm gọi ngược `WH_KEYBOARD_LL`. Chỉ đọc `l_param` sau khi kiểm `code >= 0` và khác rỗng; mọi
+/// xử lý nằm trong `catch_unwind`; các lời gọi `CallNextHookEx` chuyển nguyên tham số Windows đưa vào.
 unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: isize) -> isize {
     hook_heartbeat();
     if code < 0 || l_param == 0 {
+        // SAFETY: chuyển tiếp nguyên ba tham số nhận từ Windows.
         return CallNextHookEx(ptr::null_mut(), code, w_param, l_param);
     }
     // Track physical key releases so real fast double-taps (`ee`, `dd`, `aa`, `oo`, `uu`)
     // are NEVER confused with held-key auto-repeat (games WASD / held Backspace).
     if w_param == WM_KEYUP || w_param == WM_SYSKEYUP {
         let _ = catch_unwind(AssertUnwindSafe(|| {
+            // SAFETY: `code >= 0` và `l_param != 0` đã kiểm ở trên nên đây là `KBDLLHOOKSTRUCT` hợp lệ,
+            // sống suốt lời gọi hook này.
             let kb = unsafe { &*(l_param as *const KBDLLHOOKSTRUCT) };
             if kb.dw_extra_info != synthetic_tag() && (kb.vk_code as usize) < 256 {
                 let is_cs_up = is_ctrl_or_shift_vk(kb.vk_code);
@@ -81,6 +86,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             return false;
         }
         // Máy đơ cứng khiến sự kiện phím bị trễ >800 ms: bỏ qua không chèn xóa lùi để không làm lệch chữ.
+        // SAFETY: `GetTickCount` không nhận tham số.
         if crate::win_os::is_stale_key_event(unsafe { GetTickCount() }, kb.time) {
             HOST.with(|cell| {
                 if let Ok(mut guard) = cell.try_borrow_mut() {
@@ -246,6 +252,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             return false;
         }
 
+        // SAFETY: `GetForegroundWindow` không nhận tham số; HWND rỗng được các hàm đọc tên xử lý.
         let fg = unsafe { GetForegroundWindow() };
         let fg_id = fg as usize as u64;
 
@@ -324,16 +331,15 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             );
             if hwnd_changed || is_remote != st.last_fg_remote {
                 st.last_fg_remote = is_remote;
-                let effective_proc = if is_remote_tab {
-                    "chrome.remotedesktop.exe".to_owned()
-                } else {
-                    st.last_proc_name.clone()
-                };
+                let effective_proc =
+                    crate::win_os::remote_session_process_name(&st.last_proc_name, is_remote_tab)
+                        .to_owned();
                 let class_name = foreground_class_name(fg);
                 let _ = st.session.on_focus_changed(&WinFocusInfo {
                     hwnd: fg_id,
                     process_name: effective_proc,
                     class_name,
+                    // Bản phát hành không có TSF text service: mọi chữ đi qua `SendInput`.
                     tsf_available: false,
                 });
             }
@@ -350,7 +356,8 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             if matches!(kb.vk_code as u16, VK_TAB | VK_RETURN) || hwnd_changed {
                 crate::win32_focus::check_again();
             }
-            if crate::win32_focus::is_password() {
+            // Ô mật khẩu, hoặc vừa đổi ô mà chưa biết có phải ô mật khẩu không (rà soát 02/01/2027).
+            if crate::win32_focus::must_pass_through(fg as usize, kb.time) {
                 st.session.clear_typing_log();
                 st.session.reset_word();
                 return false;
@@ -364,10 +371,13 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
 
             let mut key_state = [0u8; 256];
             let mut uni_buf = [0u16; 4];
+            // SAFETY: `GetKeyState` chỉ đọc trạng thái phím của luồng này.
             let caps_on = (unsafe { GetKeyState(VK_CAPITAL) } & 1) != 0;
             let uni_char = if kb.vk_code == VK_PACKET {
                 char::from_u32(kb.scan_code)
             } else {
+                // SAFETY: `key_state` dài đúng 256 byte và `uni_buf` đúng 4 phần tử như cỡ đã khai cho
+                // `ToUnicodeEx`; `fg` chỉ dùng để hỏi luồng sở hữu, HWND rỗng hay đã hủy cho kết quả 0.
                 let (from_to_uni, is_dead_key) = unsafe {
                     if shift {
                         key_state[VK_SHIFT as usize] |= 0x80;
@@ -461,6 +471,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             }
 
             // AltGr = Ctrl + Alt phải: nếu ra chữ ngoài ASCII thì đang gõ chữ, không phải phím tắt.
+            // SAFETY (cho hai khối `GetAsyncKeyState` bên dưới): hàm chỉ đọc trạng thái phím hệ thống.
             let altgr_text = ctrl
                 && alt
                 && unsafe { GetAsyncKeyState(VK_RMENU) } < 0
@@ -495,27 +506,10 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             let directive = st.session.handle_key(&ev);
             let learned = st.session.engine_mut().take_newly_learned_never_accent();
             if !learned.is_empty() {
-                if let Some(path) = win_config_path() {
-                    let _ = std::thread::Builder::new()
-                        .name("envi-learn-save".to_owned())
-                        .spawn(move || {
-                            let mut cfg = win32_secret::load(&path);
-                            let mut changed = false;
-                            for w in learned {
-                                if !cfg
-                                    .never_accent_words
-                                    .iter()
-                                    .any(|e| e.eq_ignore_ascii_case(&w))
-                                {
-                                    cfg.never_accent_words.push(w);
-                                    changed = true;
-                                }
-                            }
-                            if changed {
-                                let _ = win32_secret::save(&path, &cfg);
-                            }
-                        });
-                }
+                // Chỉ xếp hàng: luồng ghi cấu hình duy nhất lo đọc - sửa - ghi dưới khóa chung (02/01/2027).
+                queue_config_change(move |cfg| {
+                    win32_secret::add_new_words(&mut cfg.never_accent_words, learned)
+                });
             }
             let probe_web_sel = st.last_fg_is_browser
                 && !st.last_fg_remote
@@ -629,81 +623,7 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
     }
 }
 
-/// Bấm phím tắt ngay sau khi đổi app (chưa gõ chữ nào): lấy trạng thái của app đang đứng trước
-/// (kể cả cờ `last_fg_remote` và `last_fg_bypassed`) rồi mới đảo, tránh nuốt/nhường nhầm phím tắt.
-/// TUYỆT ĐỐI không gán `st.last_fg_hwnd` ở đây, để phím chữ đầu tiên vẫn thấy `hwnd_changed = true`
-/// và gọi `st.session.on_focus_changed(...)` đầy đủ.
-fn adopt_foreground_app(st: &mut HostState) {
-    // SAFETY: GetForegroundWindow không nhận con trỏ; HWND rỗng được xử lý ở hàm đọc tên.
-    let fg = unsafe { GetForegroundWindow() };
-    let proc_name = foreground_process_name(fg);
-    let is_browser = is_browser_process(&proc_name);
-    crate::win32_focus::watch_page(is_browser);
-    st.last_fg_is_browser = is_browser;
-    st.last_fg_bypassed = envi_runtime::is_auto_bypass_game(&proc_name)
-        || st
-            .bypass_apps
-            .iter()
-            .any(|b| b.eq_ignore_ascii_case(&proc_name));
-    st.last_fg_remote = if crate::is_remote_win_process(&proc_name) {
-        true
-    } else if is_browser {
-        let title = foreground_window_title(fg);
-        envi_runtime::title_is_remote_session(&title)
-            || envi_runtime::title_matches_remote_host(&title, &st.remote_hosts)
-            || crate::win32_focus::page_is_remote(fg as usize).unwrap_or(false)
-    } else {
-        false
-    };
-    if !proc_name.is_empty() && proc_name != st.last_proc_name {
-        st.vietnamese_enabled = envi_runtime::vietnamese_for_app(
-            st.per_app_enabled.get(&proc_name).copied(),
-            st.default_enabled,
-        );
-        st.last_proc_name = proc_name;
-    }
-}
-
-/// Công tắc trong Cài đặt: đổi cho mọi app. Không lưu lại, để mở máy lên luôn gõ được tiếng Việt.
-fn flip_for_all_apps(st: &mut HostState) {
-    st.default_enabled = !st.default_enabled;
-    st.per_app_enabled.clear();
-    st.vietnamese_enabled = st.default_enabled;
-    st.session.reset_word();
-    settings::show_enabled(st.default_enabled);
-    sound_the_switch(st.default_enabled);
-    update_tray_tip(st);
-}
-
-fn sound_the_switch(vietnamese: bool) {
-    if TOGGLE_SOUND.load(Ordering::Relaxed) {
-        crate::win32_sound::play(vietnamese);
-    }
-}
-
-/// Ghi đoạn vừa gõ ra tệp trên máy, chỉ khi người dùng chủ động bấm. Không gửi đi đâu.
-fn save_typing_report(st: &mut HostState) -> bool {
-    let report = st.session.take_typing_report();
-    let Some(dir) = win_config_path().and_then(|p| Some(p.parent()?.join("loi-go"))) else {
-        return false;
-    };
-    if report.is_empty() || std::fs::create_dir_all(&dir).is_err() {
-        return false;
-    }
-    let seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let body = format!(
-        "EnVi {} | {} | method={:?} smartRestore={} autoCorrect={}\n{report}",
-        env!("CARGO_PKG_VERSION"),
-        st.last_proc_name,
-        st.method,
-        st.current_cfg.smart_restore,
-        st.current_cfg.auto_correct,
-    );
-    std::fs::write(dir.join(format!("loi-{seconds}.txt")), body).is_ok()
-}
-
+/// Hàm gọi ngược của đồng hồ 3 giây: không nhận con trỏ nào cần đọc, việc cài lại hook nằm trong `catch_unwind`.
 unsafe extern "system" fn hook_watchdog(_: *mut c_void, _: u32, _: usize, _: u32) {
     let mut info = LASTINPUTINFO {
         cb_size: std::mem::size_of::<LASTINPUTINFO>() as u32,
@@ -717,80 +637,32 @@ unsafe extern "system" fn hook_watchdog(_: *mut c_void, _: u32, _: usize, _: u32
     }
 }
 
-/// Đổi cửa sổ (kể cả bằng chuột) thì nạp trạng thái của app đó, để bật/tắt từ khay ghi đúng app.
-unsafe extern "system" fn on_foreground_changed(
-    _: *mut c_void,
-    _: u32,
-    hwnd: *mut c_void,
-    _: i32,
-    _: i32,
-    _: u32,
-    _: u32,
-) {
+/// Hàm gọi ngược `WH_MOUSE_LL`: không đọc `l_param`. Rà soát 02/01/2027: nhịp tim và hai lời gọi
+/// `win32_focus` từng nằm ngoài `catch_unwind`; nay mọi việc của EnVi đều ở trong.
+unsafe extern "system" fn ll_mouse_proc(code: i32, w_param: usize, l_param: isize) -> isize {
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        // Thanh tác vụ / vùng khay không phải app người dùng đang gõ.
-        let class = foreground_class_name(hwnd);
-        if matches!(
-            class.as_str(),
-            "Shell_TrayWnd"
-                | "Shell_SecondaryTrayWnd"
-                | "NotifyIconOverflowWindow"
-                | "TopLevelWindowForOverflowXamlIsland"
-        ) {
+        mouse_heartbeat();
+        if code < 0
+            || !(w_param == WM_LBUTTONDOWN || w_param == WM_LBUTTONUP || w_param == WM_RBUTTONDOWN)
+        {
             return;
         }
-        HOST.with(|cell| {
-            if let Ok(mut guard) = cell.try_borrow_mut() {
-                if let Some(st) = guard.as_mut() {
-                    crate::win32_focus::check_again();
-                    let before = st.vietnamese_enabled;
-                    // Win+L, UAC: KEYUP rơi vào màn hình bảo mật, không để phím bị coi là đang giữ.
-                    st.key_is_down = [false; 256];
-                    adopt_foreground_app(st);
-                    if st.vietnamese_enabled != before {
-                        post_tray_sync(st.hwnd);
-                    }
-                }
-            }
-        });
-    }));
-}
-
-unsafe extern "system" fn on_focus_changed(
-    _: *mut c_void,
-    _: u32,
-    _: *mut c_void,
-    _: i32,
-    _: i32,
-    _: u32,
-    _: u32,
-) {
-    crate::win32_focus::check_again();
-}
-
-unsafe extern "system" fn ll_mouse_proc(code: i32, w_param: usize, l_param: isize) -> isize {
-    mouse_heartbeat();
-    if code >= 0
-        && (w_param == WM_LBUTTONDOWN || w_param == WM_LBUTTONUP || w_param == WM_RBUTTONDOWN)
-    {
         crate::win32_focus::clear_caret_text();
         // Chỉ đọc lại chữ trước con trỏ khi nhấp đặt con trỏ; lúc thả chuột (`WM_LBUTTONUP`)
         // có thể vừa kéo bôi đen xong nên chỉ xóa sạch bộ đệm để tránh lệch pha khi xóa/gõ đè.
         if w_param != WM_LBUTTONUP {
             crate::win32_focus::check_again();
         }
-        let _ = catch_unwind(AssertUnwindSafe(|| {
-            HOST.with(|cell| {
-                if let Ok(mut guard) = cell.try_borrow_mut() {
-                    if let Some(st) = guard.as_mut() {
-                        st.pending_ctrl_shift = false;
-                        st.session.reset_word();
-                        st.last_title_check_ms = 0;
-                    }
+        HOST.with(|cell| {
+            if let Ok(mut guard) = cell.try_borrow_mut() {
+                if let Some(st) = guard.as_mut() {
+                    st.pending_ctrl_shift = false;
+                    st.session.reset_word();
+                    st.last_title_check_ms = 0;
                 }
-            });
-        }));
-    }
+            }
+        });
+    }));
+    // SAFETY: chuyển tiếp nguyên ba tham số nhận từ Windows.
     CallNextHookEx(ptr::null_mut(), code, w_param, l_param)
 }
-

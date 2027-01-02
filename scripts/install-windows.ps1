@@ -177,6 +177,7 @@ $ExePath = Join-Path $InstallDir "EnVi.exe"
 if (-not (Test-Path $ExePath)) {
     throw "Incomplete archive: missing EnVi.exe inside verified $Archive."
 }
+$SelfTestFailed = $false
 if (Test-Path $ExePath) {
     $WshShell = New-Object -ComObject WScript.Shell
     foreach ($lnkPath in @(
@@ -213,7 +214,13 @@ if (Test-Path $ExePath) {
         }
     }
 
+    # Rà soát 02/01/2027: mã thoát của tự kiểm từng bị bỏ qua, bản hỏng vẫn báo "Installed & Running".
+    # UNVERIFIED_ON_HOST: chưa chạy lại trên máy Windows thật sau khi sửa.
     & $ExePath --self-test
+    if ($LASTEXITCODE -ne 0) {
+        $SelfTestFailed = $true
+        Write-Warning "EnVi self-test FAILED (exit code $LASTEXITCODE). See the line above for the failing case."
+    }
     if (-not $AdminTaskRegistered) {
         Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "EnVi" -Value "`"$ExePath`""
         Write-Host "==> Registered auto-start with Windows (HKCU Run)"
@@ -225,7 +232,11 @@ if (Test-Path $ExePath) {
 }
 
 Write-Host ""
-Write-Host "Installed & Running EnVi -> $InstallDir"
+if ($SelfTestFailed) {
+    Write-Warning "EnVi was installed to $InstallDir but its self-test FAILED: Vietnamese typing may be wrong on this machine. Please report it at https://github.com/npst6/EnVi/issues"
+} else {
+    Write-Host "Installed & Running EnVi -> $InstallDir"
+}
 } finally {
     Remove-Item -Recurse -Force $WorkTmp -ErrorAction SilentlyContinue
 }
