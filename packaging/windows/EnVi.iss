@@ -87,6 +87,22 @@ Filename: "{app}\EnVi.exe"; Flags: nowait
 [UninstallRun]
 Filename: "taskkill.exe"; Parameters: "/IM EnVi.exe /F"; Flags: runhidden; RunOnceId: "KillEnVi"
 Filename: "schtasks.exe"; Parameters: "/delete /tn ""EnVi-AutoStart"" /f"; Flags: runhidden; RunOnceId: "DelEnViTask"
+; Rà soát 02/01/2027: gỡ cài đặt từng để lại mục tự khởi động trong khóa Run (EnVi tự ghi khi người
+; dùng bật "mở cùng Windows" mà không sửa được tác vụ quyền quản trị), nên Windows vẫn cố mở tệp đã xóa.
+; Khi nâng quyền bằng tài khoản quản trị khác, HKCU ở đây là của tài khoản đó, không phải người đang ngồi máy.
+; UNVERIFIED_ON_HOST: chưa biên dịch lại bộ cài và chưa gỡ thử trên máy Windows thật.
+Filename: "reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v EnVi /f"; Flags: runhidden; RunOnceId: "DelEnViRun"
+
+[UninstallDelete]
+; Những thứ EnVi tự tạo lúc chạy nên không nằm trong [Files] và bộ gỡ không biết để xóa:
+; bản cũ sau lần tự cập nhật, từ điển mở rộng tải về, thư mục tạm của bộ cập nhật.
+; Cấu hình và từ gõ tắt trong {userappdata}\EV vẫn do hộp hỏi ở CurUninstallStepChanged quyết định.
+Type: files; Name: "{app}\EnVi.exe.old"
+Type: files; Name: "{app}\envi.dict"
+Type: filesandordirs; Name: "{app}\updates"
+Type: filesandordirs; Name: "{localappdata}\EnVi\updates"
+Type: files; Name: "{userappdata}\EV\envi.dict"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 function InitializeSetup: Boolean;
