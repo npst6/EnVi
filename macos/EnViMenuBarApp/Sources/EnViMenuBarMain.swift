@@ -42,20 +42,38 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         var isBrowser: Bool = false
         var isRemoteBrowser: Bool = false
         var isNativeRemote: Bool = false
-        var isLowPower: Bool = false
         var isMacBuiltinVnActive: Bool = false
         /// Bản chụp trạng thái quyền Trợ năng từ luồng chính, tránh gọi `AXIsProcessTrusted()` trên `tapThread`.
         var isTrusted: Bool = true
         var ctrlShiftResetGen: UInt64 = 0
         var focusEpoch: UInt64 = 0
+        /// Mã phím của chữ Z và E trên bố cục đang dùng (luồng chính tính sẵn); `nil` là chưa biết.
+        var hotkeyKeyCodeZ: UInt16?
+        var hotkeyKeyCodeE: UInt16?
     }
 
     var statusItem: NSStatusItem?
     var handle: OpaquePointer?
     let engineLock = PriorityLock()
     let tapStateLock = PriorityLock()
+    /// Luồng chính và luồng bắt phím cùng đọc/ghi bốn mốc dưới đây. Trước 02/01/2027 chúng là biến trần nên
+    /// luồng chính gán `nil` đúng lúc luồng bắt phím đang đọc; nay chỉ chạm qua `tapStateLock`.
+    private var guardedEventTap: CFMachPort?
+    private var guardedListenTap: CFMachPort?
+    private var guardedTapRunLoop: CFRunLoop?
+    private var guardedWarmTimer: CFRunLoopTimer?
+
+    private func underTapLock<T>(_ body: () -> T) -> T {
+        tapStateLock.lock()
+        defer { tapStateLock.unlock() }
+        return body()
+    }
+
     /// Bộ nghe phụ: thấy phím lọt qua lúc bộ bắt phím chính bị macOS ngắt.
-    var listenTap: CFMachPort?
+    var listenTap: CFMachPort? {
+        get { underTapLock { guardedListenTap } }
+        set { underTapLock { guardedListenTap = newValue } }
+    }
     var tapState = TapStateSnapshot()
     /// Ô đang gõ có gợi ý tự điền hay không; dò ở đầu mỗi từ, đọc / ghi dưới `tapStateLock`.
     var suggestionField = SuggestionField.none
@@ -82,12 +100,18 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var typingWord = false
     var probedGen: UInt64 = 0
     var tapThread: Thread?
-    var tapRunLoop: CFRunLoop?
+    var tapRunLoop: CFRunLoop? {
+        get { underTapLock { guardedTapRunLoop } }
+        set { underTapLock { guardedTapRunLoop = newValue } }
+    }
     /// Bộ hẹn giờ giữ ấm RAM trên `tapRunLoop`, cần hủy trước khi dừng luồng cũ.
-    var warmTimer: CFRunLoopTimer?
+    var warmTimer: CFRunLoopTimer? {
+        get { underTapLock { guardedWarmTimer } }
+        set { underTapLock { guardedWarmTimer = newValue } }
+    }
     /// Đèn hiệu báo `tapThread` cũ đã thoát hoàn toàn, chặn 2 luồng chạy chồng khi `reconnectTap`.
     var tapExitSem: DispatchSemaphore?
-    /// Cờ chống gọi lồng `reconnectTap` trên luồng chính.
+    /// Đang dựng lại bộ bắt phím và chờ luồng cũ thoát; chỉ luồng chính đọc / ghi.
     var isReconnectingTap = false
     var latencyActivity: NSObjectProtocol?
     var cachedBadgeImages: [String: NSImage] = [:]
@@ -97,12 +121,17 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var remotePasteQueue: [(text: String, trailingKey: CGKeyCode?, cursorLeft: Int)] = []
     var remotePasteBusy = false
     var remoteClipExpectedChange: Int = -1
+    /// Số đổi của Clipboard lần gần nhất không sao lưu trọn được: chưa đổi thì khỏi đọc lại cả khối lớn.
+    var remoteClipUnsafeChange: Int = -1
     /// Thời điểm (uptime ns) nhận phím cuối cùng trên `tapThread` để ngủ timer giữ ấm sau 60 giây idle.
     var lastKeyUptimeNs: UInt64 = 0
     /// Thời điểm kiểm tra cập nhật gần nhất để tránh hỏi lặp dưới 60 giây khi mở Cài đặt.
     var lastUpdateCheckAt: Date = .distantPast
     var config: EnViMenuConfig = EnViMenuConfig.load()
-    var eventTap: CFMachPort?
+    var eventTap: CFMachPort? {
+        get { underTapLock { guardedEventTap } }
+        set { underTapLock { guardedEventTap = newValue } }
+    }
     var runLoopSource: CFRunLoopSource?
     var eventSource: CGEventSource?
     var watchdogTimer: Timer?
@@ -114,8 +143,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var wasTrusted = true
     /// Người dùng vừa tự bấm kiểm tra / cài: kết quả phải hiện ra kể cả khi cửa sổ cài đặt đóng.
     var updateNeedsAnswer = false
-    /// Mốc sớm nhất được tự thử cài lại nếu lần trước lỗi mạng (tránh khóa vĩnh viễn một bản).
-    var autoRetryAfter = Date.distantPast
+    /// Đếm lượt tự cài của bản đang chờ và mốc sớm nhất được thử lại.
+    var updateRetry = UpdateRetry()
     var autoUpdateTimer: Timer?
     /// Chỉ chạy khi thực sự có bản cập nhật chờ cài (tránh đánh thức CPU 10s/lần lúc nhàn rỗi).
     var pendingIdleUpdateTimer: Timer?
@@ -126,7 +155,9 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var isNativeRemoteCached: Bool = false
     var isBrowserCached: Bool = false
     var isBypassAppCached: Bool = false
-    var isLowPowerCached: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled
+    /// Mã phím của chữ Z / E trên bố cục bàn phím đang dùng, tính lại mỗi lần đổi nguồn nhập.
+    var layoutKeyCodeZ: UInt16?
+    var layoutKeyCodeE: UInt16?
     var isMacBuiltinVnCached: Bool = false
     var activeRemoteHostTitle: String = ""
     var knownRemoteTitles: Set<String> = []
@@ -291,7 +322,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
 
     /// Chỉ bật bộ hẹn giờ kiểm tra rảnh 10 giây/lần khi thật sự có bản mới chờ cài (tự hủy sau khi cài).
     func schedulePendingIdleUpdateTimer() {
-        guard config.autoUpdate, !pendingUpdateTag.isEmpty else {
+        // Bản đã hết lượt tự thử thì không để bộ hẹn giờ 3 giây chạy suông.
+        guard config.autoUpdate, !pendingUpdateTag.isEmpty, !updateRetry.hasGivenUp(on: pendingUpdateTag) else {
             pendingIdleUpdateTimer?.invalidate()
             pendingIdleUpdateTimer = nil
             return
@@ -431,6 +463,7 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         btn.title = ""
         btn.attributedTitle = NSAttributedString(string: "")
         let lang = config.uiLanguage
+        prefsWindow?.setEngineStatus(engineStatus)
         if eventTap == nil || !wasTrusted {
             btn.image = makeWarningStatusBadge()
             btn.imagePosition = .imageOnly
@@ -452,6 +485,17 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         btn.setAccessibilityLabel(config.vietnameseEnabled
             ? EnViL10n.t(lang, vi: "EnVi: Tiếng Việt", en: "EnVi: Vietnamese")
             : EnViL10n.t(lang, vi: "EnVi: Tiếng Anh", en: "EnVi: English"))
+    }
+
+    /// Trạng thái thật của bộ bắt phím cho dòng dưới đáy cửa sổ Cài đặt.
+    var engineStatus: EngineStatus {
+        let tap = eventTap
+        return EngineStatus.from(
+            isTrusted: AXIsProcessTrusted(),
+            isTapInstalled: tap != nil,
+            isTapEnabled: tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false,
+            isKeyboardHeld: !keyboardHolder.isEmpty
+        )
     }
 
     var keyboardHeldText: String {
@@ -529,7 +573,6 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         isReconnectingTap = true
-        defer { isReconnectingTap = false }
         if let timer = warmTimer {
             CFRunLoopTimerInvalidate(timer)
             warmTimer = nil
@@ -539,17 +582,27 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         listenTap = nil
         eventTap = nil
         runLoopSource = nil
-        // Chờ luồng cũ thoát hẳn (tối đa 250 ms) trước khi mở luồng mới để không bao giờ chạy chồng 2 tapThread.
-        let prevSem = tapExitSem
+        let oldThreadExit = tapExitSem
         tapExitSem = nil
-        if let loop = tapRunLoop {
-            tapRunLoop = nil
-            CFRunLoopStop(loop)
+        restartTapWhenOldThreadExits(oldThreadExit, attempt: 0)
+    }
+
+    /// Trước 02/01/2027 chỉ chờ luồng cũ 250 ms rồi cứ mở luồng mới, nên có lúc hai luồng bắt phím cùng chạy.
+    /// Nay luồng cũ chưa báo thoát thì chưa mở luồng mới; hỏi lại mỗi nửa giây, không chặn luồng chính.
+    /// UNVERIFIED_ON_HOST: chưa dựng được cảnh luồng cũ thoát chậm trên máy thật.
+    func restartTapWhenOldThreadExits(_ oldThreadExit: DispatchSemaphore?, attempt: Int) {
+        // Lệnh dừng gửi trước khi vòng lặp của luồng cũ kịp chạy thì bị bỏ qua, nên mỗi lượt gửi lại.
+        if let loop = tapRunLoop { CFRunLoopStop(loop) }
+        if let exit = oldThreadExit, exit.wait(timeout: .now() + (attempt == 0 ? 0.25 : 0)) == .timedOut {
+            if attempt == 4 { logEvent("luong-bat-phim-cu-chua-thoat") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.restartTapWhenOldThreadExits(exit, attempt: attempt + 1)
+            }
+            return
         }
-        if let sem = prevSem {
-            _ = sem.wait(timeout: .now() + 0.25)
-        }
+        tapRunLoop = nil
         tapThread = nil
+        isReconnectingTap = false
         startEventTap(promptIfUntrusted: false)
     }
 

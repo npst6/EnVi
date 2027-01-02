@@ -29,20 +29,6 @@ extension EnViMenuBarAppDelegate {
     @objc func selectVni() { config.method = 1; applyAndSave() }
     @objc func selectViqr() { config.method = 2; applyAndSave() }
 
-    @objc func transformClipboard(_ sender: NSMenuItem) {
-        let pb = NSPasteboard.general
-        guard let input = pb.string(forType: .string), !input.isEmpty else { return }
-        let mode = UInt8(clamping: sender.tag)
-        guard let cPtr = input.withCString({ envi_mac_convert_charset($0, mode) }) else { return }
-        defer { envi_mac_free_string(cPtr) }
-        let out = String(cString: cPtr)
-        pb.clearContents()
-        // Đánh dấu tạm thời để trình quản lý lịch sử clipboard / Universal Clipboard không lưu lại.
-        pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
-        pb.setString(out, forType: .string)
-        NSSound.beep()
-    }
-
     @objc func openAccessibilitySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
@@ -155,9 +141,6 @@ extension EnViMenuBarAppDelegate {
             DispatchQueue.main.async {
                 self.isCheckingUpdates = false
                 if let targetTag = resolvedInstallTag, self.isNewerVersion(targetTag, than: currentVer) {
-                    if self.pendingUpdateTag != targetTag {
-                        self.autoRetryAfter = .distantPast
-                    }
                     self.pendingUpdateTag = targetTag
                     self.rebuildMenu()
                     self.schedulePendingIdleUpdateTimer()
@@ -202,13 +185,29 @@ extension EnViMenuBarAppDelegate {
     }
 
     /// Tự ép cập nhật lên bản mới nhất và mở lại im lặng ngay khi người dùng ngơi tay 5 giây
-    /// (tránh để người dùng kẹt ở bản cũ tiềm ẩn lỗi). Hỏng tạm thời thì 2 phút sau thử lại.
+    /// (tránh để người dùng kẹt ở bản cũ tiềm ẩn lỗi). Hỏng thì thử lại thưa dần, mỗi bản tối đa
+    /// `UpdateRetry.maxAttempts` lượt; hết lượt thì chờ bản mới hơn hoặc người dùng tự bấm cập nhật.
     func installUpdateWhenIdle() {
-        guard config.autoUpdate, !pendingUpdateTag.isEmpty, Date() >= autoRetryAfter, !isUpdating,
+        guard config.autoUpdate, !pendingUpdateTag.isEmpty, !isUpdating,
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > 5,
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) > 5,
               isAppWritable else { return }
-        autoRetryAfter = Date().addingTimeInterval(120)
+        guard updateRetry.claim(tag: pendingUpdateTag, now: Date()) else {
+            if updateRetry.hasGivenUp(on: pendingUpdateTag), pendingIdleUpdateTimer != nil {
+                logEvent("thoi-tu-cap-nhat-\(pendingUpdateTag)")
+                schedulePendingIdleUpdateTimer()
+                reportUpdate(
+                    EnViL10n.t(
+                        config.uiLanguage,
+                        vi: "⚠ Tự cập nhật lên \(pendingUpdateTag) chưa được, bấm Cập nhật để thử lại",
+                        en: "⚠ Automatic update to \(pendingUpdateTag) kept failing, click Update to retry"
+                    ),
+                    isBusy: false,
+                    color: .systemOrange
+                )
+            }
+            return
+        }
         updateNeedsAnswer = false
         runAutoUpdateInstaller(tagName: pendingUpdateTag)
     }
@@ -513,6 +512,7 @@ extension EnViMenuBarAppDelegate {
             }
         )
         self.prefsWindow = controller
+        controller.setEngineStatus(engineStatus)
         controller.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -584,18 +584,6 @@ extension EnViMenuBarAppDelegate {
         }
     }
 
-    @objc func exportDiagnostics() {
-        engineLock.lock()
-        let ptr = handle.flatMap { envi_mac_export_diagnostics_json($0) }
-        engineLock.unlock()
-        guard let ptr = ptr else { return }
-        defer { envi_mac_free_string(ptr) }
-        let json = String(cString: ptr)
-        let outURL = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Desktop/envi-diagnostics.json")
-        try? json.write(to: outURL, atomically: true, encoding: .utf8)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: outURL.path)
-    }
-
     var launchAgentURL: URL {
         URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent("Library/LaunchAgents/io.github.npst6.EnVi.plist")
@@ -611,6 +599,11 @@ extension EnViMenuBarAppDelegate {
             config.save()
         }
         let url = launchAgentURL
+        let executable = LaunchAgent.executable(bundlePath: Bundle.main.bundlePath, executablePath: Bundle.main.executablePath)
+        let mustBootout = LaunchAgent.shouldBootout(
+            enabling: enabled,
+            runningAsJob: LaunchAgent.isRunningAsJob(xpcServiceName: ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"])
+        )
         DispatchQueue.global(qos: .utility).async {
             let fm = FileManager.default
             let legacyUrl = url.deletingLastPathComponent().appendingPathComponent("io.github.npst6.EV.plist")
@@ -620,22 +613,26 @@ extension EnViMenuBarAppDelegate {
             } else {
                 let dir = url.deletingLastPathComponent()
                 try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-                let plist: [String: Any] = [
-                    "Label": "io.github.npst6.EnVi",
-                    "ProgramArguments": ["/Applications/EnVi.app/Contents/MacOS/EnVi"],
-                    "RunAtLoad": true,
-                    "KeepAlive": ["SuccessfulExit": false],
-                ]
+                let plist = LaunchAgent.plist(executable: executable)
                 if let data = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) {
                     try? data.write(to: url, options: .atomic)
                 }
             }
+            // Bật thì không cần `bootstrap`: macOS tự nạp tệp ở lần đăng nhập sau, nạp ngay chỉ mở thêm một
+            // bản EnVi thứ hai. UNVERIFIED_ON_HOST: chưa chạy `launchctl bootout` trên máy thật.
+            if mustBootout { Self.runLaunchctl(LaunchAgent.bootoutArguments(uid: getuid())) }
         }
     }
 
-    @objc func toggleLaunchAtLogin() {
-        setLaunchAtLogin(!isLaunchAtLoginEnabled())
-        rebuildMenu()
+    /// Job chưa nạp thì `launchctl` báo lỗi, không sao: kết quả cần có là job không còn.
+    private static func runLaunchctl(_ arguments: [String]) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return }
+        process.waitUntilExit()
     }
 
     @objc func quitApp() {
@@ -654,18 +651,23 @@ extension EnViMenuBarAppDelegate {
         rebuildMenu()
     }
 
+    /// Từ nào bộ lõi không nhận (sai dạng, hết chỗ) thì ghi vào nhật ký: trước 02/01/2027 kết quả bị bỏ qua.
+    /// Từ sai dạng còn được đánh dấu ngay trong danh sách ở trang Gõ tắt.
     func loadMacrosIntoEngine() {
+        var refused: [String] = []
         engineLock.lock()
-        defer { engineLock.unlock() }
-        guard let h = handle else { return }
-        envi_mac_clear_macros(h)
-        guard config.macroEnabled else { return }
-        for (k, v) in config.macros {
-            k.withCString { kPtr in
-                v.withCString { vPtr in
-                    _ = envi_mac_add_macro(h, kPtr, vPtr)
+        if let h = handle {
+            envi_mac_clear_macros(h)
+            if config.macroEnabled {
+                for (k, v) in config.macros {
+                    let accepted = k.withCString { kPtr in v.withCString { vPtr in envi_mac_add_macro(h, kPtr, vPtr) } }
+                    if accepted != 1 { refused.append(k) }
                 }
             }
         }
+        engineLock.unlock()
+        guard !refused.isEmpty else { return }
+        // Nhật ký chỉ ghi số lượng: từ tắt có thể là thông tin riêng.
+        logEvent("go-tat-bi-tu-choi-\(refused.count)")
     }
 }

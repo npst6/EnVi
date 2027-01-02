@@ -55,7 +55,7 @@ extension EnViMenuBarAppDelegate {
         return (upper && ch >= 97 && ch <= 122) ? (ch - 32) : ch
     }
 
-    func injectBackspacesAndText(proxy: CGEventTapProxy, backspaces: Int, text: String, isLowPower: Bool, clearingSuggestion: Bool = false) {
+    func injectBackspacesAndText(proxy: CGEventTapProxy, backspaces: Int, text: String, clearingSuggestion: Bool = false) {
         // Use persistent `.privateState` source and printable non-letter keyCode `0x2A` (`kVK_ANSI_Backslash`):
         // - `0xFE` is out-of-range and dropped by WindowServer/Chromium.
         // - `0x00` (`kVK_ANSI_A`) collides during fast `a`->`f`/`r`/`s` rollover (`chào`, `vào`, `cả`, `các`).
@@ -83,7 +83,6 @@ extension EnViMenuBarAppDelegate {
         }
         // Mỗi sự kiện chỉ mang một chữ. Gói nhiều chữ thì Chromium báo phím 229 và khung dòng lệnh trong
         // các IDE đọc lại ô nhập bằng hẹn giờ: máy bận là gửi trùng ("winấnanxasuanxasu", 25/12).
-        _ = isLowPower
         for units in InjectedText.events(text) {
             let isNewline = units == [0x0A]
             let isSpace = units == [0x20]
@@ -107,6 +106,7 @@ extension EnViMenuBarAppDelegate {
     /// khi máy bị điều khiển không có bộ gõ và người dùng bật chế độ `Gõ trực tiếp`:
     /// xếp hàng tuần tự (FIFO), lưu tạm Clipboard gốc (trần 4/8 MiB), gửi tổ hợp phím vật lý `kVK_Control (0x3B)` + `V`,
     /// sau đó gửi tiếp Enter/Tab/`{cursor}` theo đúng thứ tự, rồi khôi phục Clipboard.
+    /// Clipboard không sao lưu trọn được thì không mượn nó: gõ thẳng chữ sang (xem `ClipboardBackup`).
     func commitRemoteTextViaTransientClipboard(_ text: String, trailingKey: CGKeyCode? = nil, cursorLeft: Int = 0) {
         if trailingKey == nil, cursorLeft == 0, let last = remotePasteQueue.last,
            last.trailingKey == nil, last.cursorLeft == 0 {
@@ -145,23 +145,18 @@ extension EnViMenuBarAppDelegate {
         remotePasteBusy = true
         let item = remotePasteQueue.removeFirst()
         let pb = NSPasteboard.general
+        let src = self.eventSource ?? CGEventSource(stateID: .privateState)
         if remoteClipBackup == nil {
             // Bảo toàn định dạng gốc (ảnh, file, RTF/HTML, chữ) với trần 4 MiB/kiểu & 8 MiB tổng
-            // (đồng bộ bản Windows) để không khựng khi Clipboard đang giữ ảnh/tệp lớn.
-            let maxItemBytes = 4 * 1024 * 1024
-            let maxTotalBytes = 8 * 1024 * 1024
-            var totalBytes = 0
-            var snapshot: [[NSPasteboard.PasteboardType: Data]] = []
-            for pbItem in (pb.pasteboardItems ?? []) {
-                var map: [NSPasteboard.PasteboardType: Data] = [:]
-                for t in pbItem.types {
-                    guard totalBytes < maxTotalBytes else { break }
-                    if let d = pbItem.data(forType: t), d.count <= maxItemBytes, totalBytes + d.count <= maxTotalBytes {
-                        map[t] = d
-                        totalBytes += d.count
-                    }
+            // (`ClipboardBackup.maxTotalBytes`, đồng bộ bản Windows). Vượt trần thì KHÔNG dán: xóa Clipboard
+            // rồi chỉ trả lại một phần là làm mất ảnh / tệp người dùng đang chép (02/01/2027).
+            guard pb.changeCount != remoteClipUnsafeChange, let snapshot = Self.fullSnapshot(of: pb) else {
+                if pb.changeCount != remoteClipUnsafeChange {
+                    remoteClipUnsafeChange = pb.changeCount
+                    logEvent("khong-dan-vi-clipboard-lon")
                 }
-                if !map.isEmpty { snapshot.append(map) }
+                typeRemoteItemDirectly(item, source: src)
+                return
             }
             remoteClipBackup = snapshot
         }
@@ -171,7 +166,6 @@ extension EnViMenuBarAppDelegate {
         pb.setString(item.text, forType: .string)
         remoteClipExpectedChange = pb.changeCount
 
-        let src = self.eventSource ?? CGEventSource(stateID: .privateState)
         // Gửi phím vật lý Control (0x3B) + V (0x09) để Chrome Remote Desktop / HID chuyển tiếp chính xác.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) { [weak self] in
             if let ctrlDn = CGEvent(keyboardEventSource: src, virtualKey: 0x3B, keyDown: true),
@@ -188,28 +182,66 @@ extension EnViMenuBarAppDelegate {
             }
             let followDelay: TimeInterval = (item.trailingKey != nil || item.cursorLeft > 0) ? 0.025 : 0.015
             DispatchQueue.main.asyncAfter(deadline: .now() + followDelay) { [weak self] in
-                if let tk = item.trailingKey,
-                   let dn = CGEvent(keyboardEventSource: src, virtualKey: tk, keyDown: true),
-                   let up = CGEvent(keyboardEventSource: src, virtualKey: tk, keyDown: false) {
-                    dn.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
-                    up.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
-                    dn.post(tap: .cgAnnotatedSessionEventTap)
-                    up.post(tap: .cgAnnotatedSessionEventTap)
-                }
-                if item.cursorLeft > 0 {
-                    for _ in 0..<min(item.cursorLeft, 64) {
-                        if let dn = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: true),
-                           let up = CGEvent(keyboardEventSource: src, virtualKey: 0x7B, keyDown: false) {
-                            dn.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
-                            up.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
-                            dn.post(tap: .cgAnnotatedSessionEventTap)
-                            up.post(tap: .cgAnnotatedSessionEventTap)
-                        }
-                    }
-                }
+                Self.postRemoteFollowUp(item.trailingKey, cursorLeft: item.cursorLeft, source: src)
                 self?.drainRemotePasteQueue()
             }
         }
+    }
+
+    /// Chụp toàn bộ Clipboard; `nil` nếu có phần không đọc được hoặc vượt trần. Dừng đọc ngay ở phần đầu tiên
+    /// không vừa để không kéo cả khối ảnh lớn vào RAM.
+    private static func fullSnapshot(of pasteboard: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]]? {
+        var usedBytes = 0
+        var snapshot: [[NSPasteboard.PasteboardType: Data]] = []
+        for pbItem in pasteboard.pasteboardItems ?? [] {
+            var map: [NSPasteboard.PasteboardType: Data] = [:]
+            for type in pbItem.types {
+                let data = pbItem.data(forType: type)
+                guard let data, ClipboardBackup.fits(itemBytes: data.count, usedBytes: usedBytes) else { return nil }
+                map[type] = data
+                usedBytes += data.count
+            }
+            if !map.isEmpty { snapshot.append(map) }
+        }
+        return snapshot
+    }
+
+    private static func postKey(_ key: CGKeyCode, source: CGEventSource?, unicode: [UniChar] = [], flags: CGEventFlags? = nil) {
+        var units = unicode
+        for isDown in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: isDown) else { continue }
+            if let flags { event.flags = flags }
+            event.setIntegerValueField(.eventSourceUserData, value: ENVI_SYNTHETIC_TAG)
+            if !units.isEmpty { event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: &units) }
+            event.post(tap: .cgAnnotatedSessionEventTap)
+        }
+    }
+
+    /// Enter / Tab đi sau chữ và các phím mũi tên trái đưa con trỏ về chỗ `{cursor}`.
+    private static func postRemoteFollowUp(_ trailingKey: CGKeyCode?, cursorLeft: Int, source: CGEventSource?) {
+        if let trailingKey { postKey(trailingKey, source: source) }
+        for _ in 0..<min(max(cursorLeft, 0), 64) { postKey(0x7B, source: source) }
+    }
+
+    /// Đường dự phòng khi không được mượn Clipboard: gửi từng chữ như lúc gõ ở máy này. Công cụ từ xa nào
+    /// không chuyển được ký tự Unicode thì chữ có dấu có thể sai, nhưng Clipboard của người dùng còn nguyên.
+    /// UNVERIFIED_ON_HOST: chưa thử với phiên điều khiển từ xa thật.
+    private func typeRemoteItemDirectly(
+        _ item: (text: String, trailingKey: CGKeyCode?, cursorLeft: Int), source: CGEventSource?
+    ) {
+        for units in InjectedText.events(item.text) {
+            if units == [0x0A] {
+                // Shift+Return: trong khung chat, Return trần sẽ gửi đi tin nhắn đang soạn dở.
+                Self.postKey(0x24, source: source, flags: .maskShift)
+            } else if units == [0x20] {
+                Self.postKey(0x31, source: source, flags: [])
+            } else {
+                Self.postKey(0x2A, source: source, unicode: units, flags: [])
+            }
+        }
+        Self.postRemoteFollowUp(item.trailingKey, cursorLeft: item.cursorLeft, source: source)
+        // Nhường một nhịp để hàng chờ dài không giữ luồng chính liền một mạch.
+        DispatchQueue.main.async { [weak self] in self?.drainRemotePasteQueue() }
     }
 
     static let nativeRemoteKeywords: [String] = [

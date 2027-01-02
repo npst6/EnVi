@@ -55,6 +55,11 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/RivalInputMethod.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SecretBox.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/KeyDeliveryWatch.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/HotkeyMatch.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/UpdateRetry.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/ClipboardBackup.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EventLogFile.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/LaunchAgent.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViConfig.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViEventTap.swift" \
@@ -79,6 +84,11 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/RivalInputMethod.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SecretBox.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/KeyDeliveryWatch.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/HotkeyMatch.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/UpdateRetry.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/ClipboardBackup.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EventLogFile.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/LaunchAgent.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViConfig.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViEventTap.swift" \
@@ -113,6 +123,11 @@ else
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/RivalInputMethod.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/SecretBox.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/KeyDeliveryWatch.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/HotkeyMatch.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/UpdateRetry.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/ClipboardBackup.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EventLogFile.swift" \
+        "$ROOT_DIR/macos/EnViMenuBarApp/Sources/LaunchAgent.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViConfig.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift" \
         "$ROOT_DIR/macos/EnViMenuBarApp/Sources/EnViEventTap.swift" \

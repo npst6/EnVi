@@ -42,15 +42,6 @@ extension EnViMenuBarAppDelegate {
             let frontId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? self.activeBundleId
             self.syncFocus(bundleId: frontId)
         }
-        NotificationCenter.default.addObserver(
-            forName: NSNotification.Name.NSProcessInfoPowerStateDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            guard let self = self else { return }
-            self.isLowPowerCached = ProcessInfo.processInfo.isLowPowerModeEnabled
-            self.publishTapState()
-        }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification,
             object: nil,
@@ -186,11 +177,12 @@ extension EnViMenuBarAppDelegate {
             isBrowser: isBrowserCached,
             isRemoteBrowser: isRemoteBrowserCached,
             isNativeRemote: isNativeRemoteCached,
-            isLowPower: isLowPowerCached,
             isMacBuiltinVnActive: isMacBuiltinVnCached,
             isTrusted: wasTrusted,
             ctrlShiftResetGen: ctrlShiftResetGen,
-            focusEpoch: currentFocusEpoch
+            focusEpoch: currentFocusEpoch,
+            hotkeyKeyCodeZ: layoutKeyCodeZ,
+            hotkeyKeyCodeE: layoutKeyCodeE
         )
         tapState = snap
         tapStateLock.unlock()
@@ -210,6 +202,13 @@ extension EnViMenuBarAppDelegate {
     /// có đang bật không để EnVi tự động nhường (`PassThrough` 0 µs), tránh xung đột nhưng vẫn hỗ trợ
     /// mọi layout phím Latin (`kTISTypeKeyboardLayout`: ABC, US, AZERTY, QWERTZ...).
     func refreshMacInputSourceState() {
+        // Bố cục đổi thì chữ Z / E của phím tắt nằm ở phím khác (AZERTY: Z ở chỗ phím W).
+        let (keyZ, keyE) = (HotkeyMatch.currentLayoutKeyCode(for: 122), HotkeyMatch.currentLayoutKeyCode(for: 101))
+        if keyZ != layoutKeyCodeZ || keyE != layoutKeyCodeE {
+            layoutKeyCodeZ = keyZ
+            layoutKeyCodeE = keyE
+            publishTapState()
+        }
         var builtinVn = false
         if let src = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() {
             let sid: String = TISGetInputSourceProperty(src, kTISPropertyInputSourceID).map {
@@ -287,9 +286,11 @@ extension EnViMenuBarAppDelegate {
         return (false, baseTitle)
     }
 
+    /// 0 = nhường bộ gõ của máy từ xa (mặc định), 1 = soạn chữ tại máy này.
+    /// Luồng bắt phím cũng gọi hàm này qua `notifyRustFocus`, nên đọc bản chụp dưới khóa chứ không đọc
+    /// thẳng `config` của luồng chính (02/01/2027).
     func effectiveRemoteMode() -> UInt8 {
-        // 0 = PassThroughToRemote (default: yield to remote IME), 1 = LocalSafeCommit (compose locally for remote hosts without VN IME)
-        return config.remoteMode == 1 ? 1 : 0
+        readTapState().remoteMode
     }
 
     /// Con trỏ vừa nhảy chỗ: chờ app dời xong rồi đọc chữ trước nó cho bộ lõi. Đọc hai lần phải giống
@@ -322,11 +323,12 @@ extension EnViMenuBarAppDelegate {
 
     func notifyRustFocus(bundleId: String, isRemoteBrowser: Bool) {
         var newEpoch: UInt64 = 0
+        let remoteMode = effectiveRemoteMode()
         engineLock.lock()
         // Bộ lõi vừa quên: lần đọc đang dở là của chỗ cũ.
         recallRequest &+= 1
         if let h = handle {
-            envi_mac_set_remote_policy(h, effectiveRemoteMode())
+            envi_mac_set_remote_policy(h, remoteMode)
             let effectiveBundle = isRemoteBrowser ? "com.google.Chrome.remotedesktop" : bundleId
             effectiveBundle.withCString { bPtr in
                 "CGEventTap".withCString { cPtr in
@@ -389,9 +391,11 @@ extension EnViMenuBarAppDelegate {
             isRemoteBrowserCached = false
             return
         }
+        // Chụp danh sách máy từ xa ngay trên luồng chính: hàng đợi nền không được đọc `config` (02/01/2027).
+        let hosts = config.knownRemoteHosts
         remoteCheckQueue.async { [weak self] in
             guard let self = self else { return }
-            let (kind, title) = self.queryBrowserRemoteTab(pid: pid)
+            let (kind, title) = self.queryBrowserRemoteTab(pid: pid, remoteHosts: hosts)
             DispatchQueue.main.async {
                 guard self.activeBundleId == bundle else { return }
                 if kind == .unknown {
@@ -548,7 +552,7 @@ extension EnViMenuBarAppDelegate {
     }
 
     /// Chạy trên `remoteCheckQueue`.
-    func queryBrowserRemoteTab(pid: pid_t) -> (RemoteTab.Kind, String) {
+    func queryBrowserRemoteTab(pid: pid_t, remoteHosts: [String]) -> (RemoteTab.Kind, String) {
         let app = AXUIElementCreateApplication(pid)
         // Không chặn luồng chính nên chờ được lâu hơn: trang đang chiếu màn hình trả lời chậm.
         AXUIElementSetMessagingTimeout(app, 0.25)
@@ -560,7 +564,7 @@ extension EnViMenuBarAppDelegate {
         if key == lastLocalTab.key, Date().timeIntervalSince(lastLocalTab.at) < 2 { return (.local, "") }
         // Máy do người dùng tự khai thì tin tên tab; còn tên chỉ giống tên công cụ thì phải hỏi địa chỉ.
         let looksRemote = RemoteTab.isRemote(title: title)
-        let kind: RemoteTab.Kind = matchesConfiguredRemoteHost(title)
+        let kind: RemoteTab.Kind = Self.matchesConfiguredRemoteHost(title, hosts: remoteHosts)
             ? .remote
             : RemoteTab.settle(
                 RemoteTab.kind(window: window, focused: root.element(kAXFocusedUIElementAttribute)),
@@ -587,10 +591,14 @@ extension EnViMenuBarAppDelegate {
     }
 
 
+    /// Chỉ gọi trên luồng chính.
     func matchesConfiguredRemoteHost(_ title: String) -> Bool {
+        Self.matchesConfiguredRemoteHost(title, hosts: config.knownRemoteHosts)
+    }
+
+    static func matchesConfiguredRemoteHost(_ title: String, hosts: [String]) -> Bool {
         let lower = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !lower.isEmpty else { return false }
-        let hosts = config.knownRemoteHosts
         return hosts.contains { host in
             let h = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             return !h.isEmpty && lower.contains(h)
