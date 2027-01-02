@@ -393,6 +393,17 @@ pub fn resolve_config_path(
     appdata.map(|a| a.join("EV").join("config.json"))
 }
 
+/// Đường dẫn `config.json` của bản đang chạy. Khay và cửa sổ Cài đặt cùng gọi hàm này: trước đợt rà
+/// soát 02/01/2027 mỗi bên tự ghép đường dẫn, lệch nhau là bên này ghi một tệp, bên kia đọc tệp khác.
+#[must_use]
+pub fn host_config_path() -> Option<std::path::PathBuf> {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
+    let roaming = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
+    resolve_config_path(exe_dir.as_deref(), roaming.as_deref())
+}
+
 /// Phím giữ lì thật chỉ tính khi phím đến từ bàn phím vật lý (`LLKHF_INJECTED == 0`) và không phải `VK_PACKET`.
 /// Phím bơm qua mạng từ Chrome Remote Desktop / RustDesk / AnyDesk / RDP (`flags & 0x10 != 0`) thường thiếu
 /// hoặc lệch thứ tự `WM_KEYUP`; tuyệt đối không coi là phím giữ lì hay `KeyPress::Slip` kẻo nuốt mất `ee/dd/oo/aa`.

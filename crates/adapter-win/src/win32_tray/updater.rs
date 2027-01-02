@@ -16,11 +16,7 @@ struct LoadedWinConfig {
 }
 
 fn win_config_path() -> Option<std::path::PathBuf> {
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
-    let roaming = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
-    crate::win_os::resolve_config_path(exe_dir.as_deref(), roaming.as_deref())
+    crate::win_os::host_config_path()
 }
 
 /// Unified loader backed by `envi_runtime` for `%APPDATA%\EV\config.json` (with `.json.bak` recovery).

@@ -17,6 +17,8 @@ pub mod password_state;
 pub mod self_test;
 #[cfg_attr(not(target_os = "windows"), allow(dead_code, unused_imports))]
 mod settings;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+mod tray_cmd;
 #[cfg(target_os = "windows")]
 #[allow(unsafe_code)]
 mod win32_focus;

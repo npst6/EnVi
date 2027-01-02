@@ -111,26 +111,7 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                     if let Ok(mut guard) = cell.try_borrow_mut() {
                         if let Some(st) = guard.as_mut() {
                             let loaded = load_windows_config();
-        // Ưu tiên nạp từ điển mở rộng mới nhất trong `%APPDATA%\EV\envi.dict` trước bản cũ bên cạnh `EnVi.exe`.
-        for candidate in [
-            win_config_path().and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
-            std::env::current_exe()
-                .ok()
-                .and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            if std::fs::symlink_metadata(&candidate)
-                .is_ok_and(|m| m.file_type().is_file() && m.len() <= 8 * 1024 * 1024)
-            {
-                if let Ok(bytes) = std::fs::read(&candidate) {
-                    if core_ime::load_sidecar_dict_bytes(&bytes) {
-                        break;
-                    }
-                }
-            }
-        }
+                            load_sidecar_dict_from_disk();
                             st.method = loaded.cfg.method;
                             st.toggle_hotkey = loaded.toggle_hotkey;
                             st.fix_autocomplete = loaded.fix_autocomplete;
@@ -182,21 +163,6 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                 IDM_CLIP_AUTO_UNI => spawn_clipboard_conversion(hwnd, 9),
                 IDM_UPDATE_NOW => start_update_install(false),
                 IDM_CHECK_UPDATE => spawn_manual_check(),
-                IDM_DIAG => HOST.with(|cell| {
-                    if let Ok(guard) = cell.try_borrow() {
-                        if let Some(st) = guard.as_ref() {
-                            if let Ok(profile) = std::env::var("USERPROFILE") {
-                                let out_path = std::path::PathBuf::from(profile)
-                                    .join("Desktop")
-                                    .join("envi-diagnostics.json");
-                                let _ = std::fs::write(
-                                    out_path,
-                                    st.session.export_diagnostics_json(),
-                                );
-                            }
-                        }
-                    }
-                }),
                 IDM_SAVE_TYPING => {
                     let saved = HOST.with(|cell| {
                         cell.try_borrow_mut()
@@ -379,6 +345,9 @@ pub fn run() {
     unsafe {
         let _ = FreeConsole();
         enable_dpi_awareness();
+        // Tên mutex giữ nguyên tên cũ của dự án có chủ ý: đổi tên thì trong lúc tự cập nhật, bản cũ (giữ
+        // mutex tên cũ) và bản mới (tìm mutex tên mới) không thấy nhau và cùng chạy, hai bộ bắt phím
+        // cùng bỏ dấu. Chỉ được đổi khi không còn bản nào dùng tên cũ ngoài thực tế.
         let mutex_name = to_wide_null("Local\\VnKey_IME_SINGLE_INSTANCE");
         let mutex = CreateMutexW(ptr::null(), 0, mutex_name.as_ptr());
         let already_running = GetLastError() == ERROR_ALREADY_EXISTS;
@@ -464,26 +433,7 @@ pub fn run() {
         };
 
         let loaded = load_windows_config();
-        // Ưu tiên nạp từ điển mở rộng mới nhất trong `%APPDATA%\EV\envi.dict` trước bản cũ bên cạnh `EnVi.exe`.
-        for candidate in [
-            win_config_path().and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
-            std::env::current_exe()
-                .ok()
-                .and_then(|p| p.parent().map(|d| d.join("envi.dict"))),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            if std::fs::symlink_metadata(&candidate)
-                .is_ok_and(|m| m.file_type().is_file() && m.len() <= 8 * 1024 * 1024)
-            {
-                if let Ok(bytes) = std::fs::read(&candidate) {
-                    if core_ime::load_sidecar_dict_bytes(&bytes) {
-                        break;
-                    }
-                }
-            }
-        }
+        load_sidecar_dict_from_disk();
         let tip = tray_tip_text(true, loaded.toggle_hotkey);
         let nid = add_tray_icon(hwnd, hicon_v, &tip);
         crate::win32_startup::promote_tray_icon_in_background();

@@ -35,6 +35,7 @@ mod win32_impl {
     use ime_protocol::{InputMethod, KeyModifiers, LayoutConfig};
 
     use crate::settings::{self, tr};
+    use crate::tray_cmd::*;
     use crate::win32_secret;
     use crate::win_controller::{WinDirective, WinFocusInfo, WinKeyEvent, WinSession};
 

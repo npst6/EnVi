@@ -3,7 +3,7 @@
 
 //! Biến thao tác thành thay đổi cài đặt hoặc lệnh gửi cho khay.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::ptr;
 
 use envi_runtime::EnViRuntimeConfig;
@@ -14,25 +14,16 @@ use super::{canvas, system, to_tray, window, WM_STARTUP};
 use crate::settings::macro_file;
 use crate::settings::model::{Action, Choice, Field, Item, Page, Toggle};
 use crate::settings::text::{current, tr};
+// Lệnh gửi cho khay: dùng đúng hằng của khay, không khai lại bằng số (rà soát 02/01/2027).
+use crate::tray_cmd::{
+    IDM_CHECK_UPDATE as TRAY_CHECK_UPDATE, IDM_CLIP_TCVN3 as TRAY_TO_TCVN3,
+    IDM_CLIP_TO_UNI as TRAY_TO_UNICODE, IDM_CLIP_VNI as TRAY_TO_VNI, IDM_ELEVATE as TRAY_ELEVATE,
+    IDM_RELOAD as TRAY_RELOAD, IDM_SAVE_TYPING as TRAY_SAVE_TYPING,
+    IDM_TOGGLE_ALL as TRAY_TOGGLE_ALL,
+};
 use crate::win32_secret;
 
-/// Lệnh của khay (`win32_tray.rs`).
-const TRAY_ELEVATE: usize = 1007;
-const TRAY_RELOAD: usize = 1008;
-const TRAY_TO_TCVN3: usize = 1010;
-const TRAY_TO_UNICODE: usize = 1011;
-const TRAY_TO_VNI: usize = 1012;
-const TRAY_CHECK_UPDATE: usize = 1016;
-const TRAY_TOGGLE_ALL: usize = 1025;
-const TRAY_SAVE_TYPING: usize = 1026;
-
-fn config_path() -> Option<PathBuf> {
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf));
-    let roaming = std::env::var_os("APPDATA").map(PathBuf::from);
-    crate::win_os::resolve_config_path(exe_dir.as_deref(), roaming.as_deref())
-}
+use crate::win_os::host_config_path as config_path;
 
 pub fn load() -> EnViRuntimeConfig {
     config_path().map_or_else(EnViRuntimeConfig::default, |p| win32_secret::load(&p))
