@@ -3,10 +3,15 @@
 
 import UIKit
 
-/// Container App Onboarding & Auto-Update controller for iOS EnVi Keyboard Extension.
+/// Bản nháp màn hình hướng dẫn của ứng dụng chứa bàn phím EnVi trên iOS.
 ///
-/// iOS security requires users to enable custom keyboards once in Settings -> EnVi -> Keyboards.
-/// EnVi runs with `RequestsOpenAccess = false` (100% offline, zero Full Access required!).
+/// Tình trạng thật (02/01/2027): CHƯA phải sản phẩm phát hành; chưa có dự án Xcode, chưa từng chạy
+/// trên thiết bị hay nộp App Store. UNVERIFIED_ON_HOST.
+///
+/// iOS buộc người dùng tự bật bàn phím tùy biến một lần trong Cài đặt -> EnVi -> Bàn phím.
+/// Bàn phím chạy với `RequestsOpenAccess = false` nên không có quyền dùng mạng. Màn hình này cũng không
+/// tự gọi mạng: trước 02/01/2027 nút "Kiểm tra phiên bản mới" gọi thẳng api.github.com trong khi chính
+/// màn hình ghi "100% offline"; nay nút chỉ mở trang phát hành trong trình duyệt khi người dùng bấm.
 final class EnViOnboardingViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -22,7 +27,8 @@ final class EnViOnboardingViewController: UIViewController {
         title.font = .systemFont(ofSize: 26, weight: .bold)
 
         let subtitle = UILabel()
-        subtitle.text = "100% offline · Không đòi Full Access · Trần RAM 256 KiB chống giết app.\n\nChạm nút bên dưới → Bàn phím → Bật EnVi để dùng ngay trên toàn iPhone/iPad."
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.86"
+        subtitle.text = "Bàn phím không dùng mạng · Không đòi Full Access · Trần RAM 256 KiB chống giết app.\n\nChạm nút bên dưới → Bàn phím → Bật EnVi để dùng ngay trên toàn iPhone/iPad.\n\nPhiên bản đang cài: v\(current)"
         subtitle.numberOfLines = 0
         subtitle.textColor = .secondaryLabel
 
@@ -32,8 +38,8 @@ final class EnViOnboardingViewController: UIViewController {
         openBtn.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
 
         let updateBtn = UIButton(type: .system)
-        updateBtn.setTitle("Kiểm tra phiên bản mới", for: .normal)
-        updateBtn.addTarget(self, action: #selector(checkUpdates), for: .touchUpInside)
+        updateBtn.setTitle("Mở trang bản mới (GitHub Releases)", for: .normal)
+        updateBtn.addTarget(self, action: #selector(openReleasesPage), for: .touchUpInside)
 
         stack.addArrangedSubview(title)
         stack.addArrangedSubview(subtitle)
@@ -54,25 +60,10 @@ final class EnViOnboardingViewController: UIViewController {
         }
     }
 
-    @objc private func checkUpdates() {
-        guard let url = URL(string: "https://api.github.com/repos/npst6/EnVi/releases/latest") else { return }
-        var req = URLRequest(url: url)
-        req.setValue("EnVi-iOS-Updater", forHTTPHeaderField: "User-Agent")
-        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
-            guard let self = self,
-                  let data = data,
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let tag = json["tag_name"] as? String else { return }
-            let cur = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.86"
-            DispatchQueue.main.async {
-                let alert = UIAlertController(
-                    title: tag == "v\(cur)" ? "EnVi đang ở bản mới nhất" : "Đã có EnVi \(tag)",
-                    message: "Phiên bản hiện tại: v\(cur). Bản App Store sẽ tự động cập nhật nền.",
-                    preferredStyle: .alert
-                )
-                alert.addAction(UIAlertAction(title: "OK", style: .default))
-                self.present(alert, animated: true)
-            }
-        }.resume()
+    /// Mở trang phát hành bằng trình duyệt của máy; ứng dụng không tự gửi yêu cầu mạng nào.
+    @objc private func openReleasesPage() {
+        if let url = URL(string: "https://github.com/npst6/EnVi/releases/latest") {
+            UIApplication.shared.open(url)
+        }
     }
 }

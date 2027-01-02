@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
-# Đóng gói EnVi-android-arm64.apk (Rust adapter-mobile + JNI C + Kotlin IME).
+# Đóng gói APK Android arm64 (Rust adapter-mobile + JNI C + Kotlin IME).
+#
+# Có đủ ba biến ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS thì ra bản release
+# đã ký: dist/EnVi-android-arm64.apk. Thiếu thì chỉ ra được BẢN THỬ (debug) ký bằng khóa tạm của máy
+# dựng: dist/EnVi-android-arm64-debug.apk. Bản thử không cập nhật đè lên nhau giữa hai máy dựng và không
+# được gọi là bản phát hành (rà soát 02/01/2027: trước đây bản debug mang tên của bản phát hành).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -74,10 +79,14 @@ if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}
         "-Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS" \
         "-Pandroid.injected.signing.key.password=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}")
     APK_SRC="$(find "$ANDROID_DIR/build/outputs/apk/release" -name '*.apk' | head -n 1)"
+    APK_OUT="$DIST_DIR/EnVi-android-arm64.apk"
+    APK_KIND="release, đã ký"
 else
     echo "==> Assembling debug APK via Gradle (no keystore secret configured)..."
     (cd "$ANDROID_DIR" && gradle --no-daemon assembleDebug)
     APK_SRC="$(find "$ANDROID_DIR/build/outputs/apk/debug" -name '*.apk' | head -n 1)"
+    APK_OUT="$DIST_DIR/EnVi-android-arm64-debug.apk"
+    APK_KIND="BẢN THỬ debug, khóa tạm của máy dựng, không phải bản phát hành"
 fi
-cp "$APK_SRC" "$DIST_DIR/EnVi-android-arm64.apk"
-echo "ANDROID_APK_OK: $DIST_DIR/EnVi-android-arm64.apk ($(du -h "$DIST_DIR/EnVi-android-arm64.apk" | cut -f1))"
+cp "$APK_SRC" "$APK_OUT"
+echo "ANDROID_APK_OK: $APK_OUT ($(du -h "$APK_OUT" | cut -f1)) [$APK_KIND]"
