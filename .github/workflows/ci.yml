@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Chạy đủ mọi hệ điều hành theo yêu cầu, không lọc theo tệp đã đổi (02/01/2027).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,7 +36,10 @@ jobs:
           fetch-depth: 0
       - id: filter
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # Cargo.toml khớp cả bốn bộ lọc bên dưới.
+            DIFF="Cargo.toml"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
             DIFF="$(git diff --name-only origin/${{ github.base_ref }}...HEAD || true)"
           else
             DIFF="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo 'Cargo.toml')"
