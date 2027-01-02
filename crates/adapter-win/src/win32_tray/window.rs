@@ -17,7 +17,8 @@ unsafe extern "system" fn wnd_proc(
 unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: isize) -> isize {
     match msg {
         WM_TRAYICON => {
-            let ev = l_param as usize;
+            // Giao thức khay bản 4: sự kiện nằm ở nửa thấp của lParam.
+            let ev = l_param as usize & 0xFFFF;
             if ev == WM_LBUTTONUP {
                 HOST.with(|cell| {
                     if let Ok(mut guard) = cell.try_borrow_mut() {
@@ -27,7 +28,8 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                     }
                 });
                 spawn_quiet_check_if_stale();
-            } else if ev == WM_RBUTTONUP {
+            } else if ev == WM_CONTEXTMENU || ev == NIN_KEYSELECT {
+                // Bản 4 gửi WM_CONTEXTMENU cho cả chuột phải lẫn phím Menu.
                 spawn_quiet_check_if_stale();
                 show_context_menu(hwnd);
             }
@@ -298,24 +300,13 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                 HOST.with(|cell| {
                     if let Ok(guard) = cell.try_borrow() {
                         if let Some(st) = guard.as_ref() {
-                            let mut nid = NOTIFYICONDATAW {
-                                cb_size: size_of::<NOTIFYICONDATAW>() as u32,
-                                h_wnd: st.hwnd,
-                                u_id: 1,
-                                u_flags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
-                                u_callback_message: WM_TRAYICON,
-                                h_icon: if st.vietnamese_enabled {
-                                    st.hicon_v
-                                } else {
-                                    st.hicon_e
-                                },
-                                sz_tip: [0; 128],
+                            let icon = if st.vietnamese_enabled {
+                                st.hicon_v
+                            } else {
+                                st.hicon_e
                             };
-                            fill_tip(
-                                &mut nid.sz_tip,
-                                &tray_tip_text(st.vietnamese_enabled, st.toggle_hotkey),
-                            );
-                            let _ = Shell_NotifyIconW(NIM_ADD, &nid);
+                            let tip = tray_tip_text(st.vietnamese_enabled, st.toggle_hotkey);
+                            let _ = add_tray_icon(st.hwnd, icon, &tip);
                         }
                     }
                 });
@@ -501,17 +492,8 @@ pub fn run() {
                 }
             }
         }
-        let mut nid = NOTIFYICONDATAW {
-            cb_size: size_of::<NOTIFYICONDATAW>() as u32,
-            h_wnd: hwnd,
-            u_id: 1,
-            u_flags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
-            u_callback_message: WM_TRAYICON,
-            h_icon: hicon_v,
-            sz_tip: [0; 128],
-        };
-        fill_tip(&mut nid.sz_tip, &tray_tip_text(true, loaded.toggle_hotkey));
-        let _ = Shell_NotifyIconW(NIM_ADD, &nid);
+        let tip = tray_tip_text(true, loaded.toggle_hotkey);
+        let nid = add_tray_icon(hwnd, hicon_v, &tip);
         crate::win32_startup::promote_tray_icon_in_background();
 
         let init_method = loaded.cfg.method;

@@ -215,6 +215,15 @@ def main() -> int:
             sys.stderr.write(f"FAIL: {swift.name} sets a status item toolTip (floats around the screen on macOS 27)\n")
             return 1
 
+    # Windows: chú giải khay cũng nổi khắp màn hình. Bản 4 không có NIF_SHOWTIP thì shell không vẽ chú giải.
+    tray = "".join(
+        (ROOT / "crates/adapter-win/src/win32_tray" / n).read_text(encoding="utf-8")
+        for n in ("ffi.rs", "window.rs", "tray_helpers.rs")
+    )
+    if "NIM_SETVERSION" not in tray or "NIF_SHOWTIP" in tray:
+        sys.stderr.write("FAIL: Windows tray must use NOTIFYICON_VERSION_4 without NIF_SHOWTIP (floating tooltip)\n")
+        return 1
+
     print(f"LESSONS_GUARD_OK ({len(checks)} critical past-bug invariants verified)")
     return 0
 

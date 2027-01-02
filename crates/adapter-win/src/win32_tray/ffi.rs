@@ -28,12 +28,15 @@ const WM_DESTROY: u32 = 0x0002;
 const WM_QUERYENDSESSION: u32 = 0x0011;
 const WM_ENDSESSION: u32 = 0x0016;
 const WM_POWERBROADCAST: u32 = 0x0218;
-const WM_RBUTTONUP: usize = 0x0205;
 const WM_LBUTTONUP: usize = 0x0202;
 
 const NIM_ADD: u32 = 0x0000_0000;
 const NIM_MODIFY: u32 = 0x0000_0001;
 const NIM_DELETE: u32 = 0x0000_0002;
+const NIM_SETVERSION: u32 = 0x0000_0004;
+const NOTIFYICON_VERSION_4: u32 = 4;
+const WM_CONTEXTMENU: usize = 0x007B;
+const NIN_KEYSELECT: usize = 0x0401;
 const NIF_MESSAGE: u32 = 0x0000_0001;
 const NIF_ICON: u32 = 0x0000_0002;
 const NIF_TIP: u32 = 0x0000_0004;
@@ -166,7 +169,20 @@ struct NOTIFYICONDATAW {
     u_callback_message: u32,
     h_icon: *mut c_void,
     sz_tip: [u16; 128],
+    dw_state: u32,
+    dw_state_mask: u32,
+    sz_info: [u16; 256],
+    u_version: u32,
+    sz_info_title: [u16; 64],
+    dw_info_flags: u32,
+    guid_item: [u32; 4],
+    h_balloon_icon: *mut c_void,
 }
+// Shell nhận diện bản cấu trúc qua cbSize: sai một byte là NIM_SETVERSION không có tác dụng.
+const _: () = assert!(
+    std::mem::size_of::<NOTIFYICONDATAW>()
+        == if cfg!(target_pointer_width = "64") { 976 } else { 956 }
+);
 
 #[repr(C)]
 #[derive(Clone, Copy)]

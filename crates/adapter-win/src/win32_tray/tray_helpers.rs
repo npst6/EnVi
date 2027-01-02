@@ -66,6 +66,32 @@ fn fill_tip(tip: &mut [u16; 128], text: &str) {
     }
 }
 
+fn tray_data(hwnd: *mut c_void, flags: u32, icon: *mut c_void) -> NOTIFYICONDATAW {
+    // SAFETY: cấu trúc C thuần (số, mảng, con trỏ) nên toàn byte 0 là giá trị hợp lệ.
+    let mut nid: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+    nid.cb_size = size_of::<NOTIFYICONDATAW>() as u32;
+    nid.h_wnd = hwnd;
+    nid.u_id = 1;
+    nid.u_flags = flags;
+    nid.u_callback_message = WM_TRAYICON;
+    nid.h_icon = icon;
+    nid
+}
+
+/// Thêm biểu tượng khay ở giao thức bản 4 và không xin `SHOWTIP`: Windows không tự vẽ khung chú giải
+/// (từng nổi khắp màn hình, 02/01/2027), còn `sz_tip` vẫn là tên cho trình đọc màn hình.
+fn add_tray_icon(hwnd: *mut c_void, icon: *mut c_void, tip: &str) -> NOTIFYICONDATAW {
+    let mut nid = tray_data(hwnd, NIF_MESSAGE | NIF_ICON | NIF_TIP, icon);
+    fill_tip(&mut nid.sz_tip, tip);
+    // SAFETY: `nid` đã khởi tạo đủ và sống suốt hai lời gọi.
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_ADD, &nid);
+        nid.u_version = NOTIFYICON_VERSION_4;
+        let _ = Shell_NotifyIconW(NIM_SETVERSION, &nid);
+    }
+    nid
+}
+
 /// Vẽ biểu tượng khay 32×32 sắc nét theo màu nhấn đã chọn (0=Đỏ truyền thống, 1=Tím, 2=Lục, 3=Cam, 4=Hồng cho `V`; Xanh lam cho `E`).
 fn create_letter_tray_icon(is_v: bool) -> *mut c_void {
     create_letter_tray_icon_colored(is_v, 0)
@@ -194,15 +220,12 @@ fn tray_sync_wake() -> &'static std::sync::mpsc::SyncSender<()> {
                 lower_background_thread_priority();
                 while rx.recv().is_ok() {
                     while let Some(msg) = TRAY_LATEST.lock().ok().and_then(|mut g| g.take()) {
-                        let nid = NOTIFYICONDATAW {
-                            cb_size: size_of::<NOTIFYICONDATAW>() as u32,
-                            h_wnd: msg.hwnd as *mut c_void,
-                            u_id: 1,
-                            u_flags: NIF_TIP | NIF_ICON,
-                            u_callback_message: WM_TRAYICON,
-                            h_icon: msg.hicon as *mut c_void,
-                            sz_tip: msg.tip,
-                        };
+                        let mut nid = tray_data(
+                            msg.hwnd as *mut c_void,
+                            NIF_TIP | NIF_ICON,
+                            msg.hicon as *mut c_void,
+                        );
+                        nid.sz_tip = msg.tip;
                         // SAFETY: `hwnd` và `hicon` sống suốt vòng đời ứng dụng.
                         unsafe {
                             let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
