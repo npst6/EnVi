@@ -10,13 +10,15 @@
 //! - `FOCUS <app_id> <is_password:0|1> <is_remote:0|1>` -> `EPOCH|<n>`
 //! - `CHAR <single_utf8_char>` -> `PREEDIT|<text>` | `COMMIT|<text>` | `PASS` | `NOOP` | `HIDE`
 //! - `SPACE` / `BACKSPACE` / `RESET` / `QUIT`
+//! - Lệnh có thể mang mã yêu cầu ở đầu: `#<số> <lệnh>` -> `#<số> <trả lời>` (không bắt buộc).
+//! - Tham số dòng lệnh `--frontend=fcitx5` cho biết khung bộ gõ đang gọi (mặc định IBus).
 
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, Read, Write};
 
 use adapter_linux::{
-    LinuxDirective, LinuxDisplayServer, LinuxImeFrontend, LinuxKeyEvent, LinuxSession,
-    XKB_KEY_BACKSPACE, XKB_KEY_ESCAPE, XKB_KEY_SPACE,
+    detect_display_server, LinuxDirective, LinuxDisplayServer, LinuxImeFrontend, LinuxKeyEvent,
+    LinuxSession, XKB_KEY_BACKSPACE, XKB_KEY_ESCAPE, XKB_KEY_SPACE,
 };
 use envi_runtime::{load_config_with_backup, load_linux_secret_key, unseal_linux_private};
 use ime_protocol::{KeyModifiers, LayoutConfig};
@@ -190,11 +192,54 @@ fn main() {
     let mut reader = stdin.lock();
     let stdout = io::stdout();
     let mut out = io::BufWriter::new(stdout.lock());
-    run_ipc_loop(&mut reader, &mut out, loaded);
+    let host = (
+        LinuxImeFrontend::from_daemon_args(&args),
+        detect_display_server(
+            std::env::var("WAYLAND_DISPLAY").ok().as_deref(),
+            std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
+        ),
+    );
+    run_ipc_loop(&mut reader, &mut out, loaded, host);
 }
 
 /// Vòng lặp giao thức dòng IPC của `ev-ime-daemon` (tách riêng để kiểm thử đơn vị phủ kín mọi lệnh).
-fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: LoadedLinuxConfig) {
+/// Số chữ số tối đa của một mã yêu cầu (vừa một số `u64`).
+const MAX_REQUEST_TAG_DIGITS: usize = 20;
+
+/// Tách mã yêu cầu `#<số> ` đứng đầu dòng lệnh.
+///
+/// Quyết định 02/01/2027: cầu nối chờ có hạn; câu trả lời đến muộn nằm lại trong ống và bị đọc
+/// nhầm cho lệnh sau, lệch từ đó trở đi. Gửi lại đúng mã thì cầu nối bỏ được câu trả lời cũ.
+/// Dòng không có mã (cầu nối cũ, phần bổ trợ fcitx5) giữ nguyên cách trả lời cũ.
+fn split_request_tag(line: &str) -> (Option<&str>, &str) {
+    let tagged = line.strip_prefix('#').and_then(|rest| rest.split_once(' '));
+    match tagged {
+        Some((id, command))
+            if !id.is_empty()
+                && id.len() <= MAX_REQUEST_TAG_DIGITS
+                && id.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            (Some(id), command.trim_start())
+        }
+        _ => (None, line),
+    }
+}
+
+/// Ghi một dòng trả lời (kèm mã yêu cầu nếu lệnh có mã) rồi đẩy ngay ra ống.
+fn send_reply<W: Write>(out: &mut W, tag: Option<&str>, body: &str) {
+    let _ = match tag {
+        Some(id) => writeln!(out, "#{id} {body}"),
+        None => writeln!(out, "{body}"),
+    };
+    let _ = out.flush();
+}
+
+fn run_ipc_loop<R: BufRead, W: Write>(
+    reader: &mut R,
+    out: &mut W,
+    loaded: LoadedLinuxConfig,
+    host: (LinuxImeFrontend, LinuxDisplayServer),
+) {
     let mut vietnamese_enabled = loaded.enabled;
     let mut macro_in_english = loaded.macro_in_english;
     let mut bypass_apps = loaded.bypass_apps;
@@ -203,11 +248,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
     let mut last_tz_offset: Option<i32> = None;
     let mut init_cfg = loaded.cfg;
     init_cfg.macros_only = !vietnamese_enabled && macro_in_english;
-    let mut session = LinuxSession::new(
-        init_cfg,
-        LinuxImeFrontend::IBus,
-        LinuxDisplayServer::Wayland,
-    );
+    let mut session = LinuxSession::new(init_cfg, host.0, host.1);
     session
         .engine_mut()
         .set_never_accent_words(&loaded.never_accent_words);
@@ -227,7 +268,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
         if n == 0 {
             break;
         }
-        let trimmed = line.trim();
+        let (tag, trimmed) = split_request_tag(line.trim());
         if trimmed.is_empty() {
             continue;
         }
@@ -241,11 +282,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             macro_in_english = reloaded.macro_in_english;
             bypass_apps = reloaded.bypass_apps;
             reloaded.cfg.macros_only = !vietnamese_enabled && macro_in_english;
-            session = LinuxSession::new(
-                reloaded.cfg,
-                LinuxImeFrontend::IBus,
-                LinuxDisplayServer::Wayland,
-            );
+            session = LinuxSession::new(reloaded.cfg, host.0, host.1);
             session
                 .engine_mut()
                 .set_never_accent_words(&reloaded.never_accent_words);
@@ -261,14 +298,12 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
                     || bypass_apps.iter().any(|b| b.eq_ignore_ascii_case(app));
                 let _ = session.on_focus_in(app, pw, remote);
             }
-            let _ = writeln!(out, "OK");
-            let _ = out.flush();
+            send_reply(out, tag, "OK");
             continue;
         }
         if trimmed == "RESET" {
             let _ = session.on_focus_out();
-            let _ = writeln!(out, "HIDE");
-            let _ = out.flush();
+            send_reply(out, tag, "HIDE");
             continue;
         }
         if let Some(rest) = trimmed.strip_prefix("FOCUS ") {
@@ -280,8 +315,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             active_app_bypassed = envi_runtime::is_auto_bypass_game(app)
                 || bypass_apps.iter().any(|b| b.eq_ignore_ascii_case(app));
             let ep = session.on_focus_in(app, pw, remote);
-            let _ = writeln!(out, "EPOCH|{ep}");
-            let _ = out.flush();
+            send_reply(out, tag, &format!("EPOCH|{ep}"));
             continue;
         }
         if let Some(mode_s) = trimmed.strip_prefix("MODE ") {
@@ -290,8 +324,7 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             cfg.macros_only = !vietnamese_enabled && macro_in_english;
             session.engine_mut().set_config(cfg);
             let _ = session.on_focus_out();
-            let _ = writeln!(out, "OK");
-            let _ = out.flush();
+            send_reply(out, tag, "OK");
             continue;
         }
         if trimmed == "REVERT_RAW" {
@@ -311,13 +344,12 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
             });
             match directive {
                 LinuxDirective::UpdatePreedit { text, .. } => {
-                    let _ = writeln!(out, "PREEDIT|{}", escape_ipc_text(&text));
+                    send_reply(out, tag, &format!("PREEDIT|{}", escape_ipc_text(&text)));
                 }
                 _ => {
-                    let _ = writeln!(out, "PASS");
+                    send_reply(out, tag, "PASS");
                 }
             }
-            let _ = out.flush();
             continue;
         }
         if let Some(secs_s) = trimmed.strip_prefix("TZ ") {
@@ -328,22 +360,19 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
                     .dictionary_mut()
                     .set_tz_offset_secs(secs);
             }
-            let _ = writeln!(out, "OK");
-            let _ = out.flush();
+            send_reply(out, tag, "OK");
             continue;
         }
         if let Some(word) = trimmed.strip_prefix("RECALL ") {
             if !vietnamese_enabled || active_app_bypassed || !session.recall_word(word.trim()) {
-                let _ = writeln!(out, "PASS");
+                send_reply(out, tag, "PASS");
             } else {
-                let _ = writeln!(out, "OK");
+                send_reply(out, tag, "OK");
             }
-            let _ = out.flush();
             continue;
         }
         if (!vietnamese_enabled && !macro_in_english) || active_app_bypassed {
-            let _ = writeln!(out, "PASS");
-            let _ = out.flush();
+            send_reply(out, tag, "PASS");
             continue;
         }
 
@@ -414,35 +443,42 @@ fn run_ipc_loop<R: BufRead, W: Write>(reader: &mut R, out: &mut W, loaded: Loade
 
         match directive {
             LinuxDirective::UpdatePreedit { text, .. } => {
-                let _ = writeln!(out, "PREEDIT|{}", escape_ipc_text(&text));
+                send_reply(out, tag, &format!("PREEDIT|{}", escape_ipc_text(&text)));
             }
             LinuxDirective::CommitText { text, .. } => {
                 let left = session.engine_mut().take_cursor_left();
                 if left > 0 {
-                    let _ = writeln!(out, "COMMIT_CURSOR|{left}|{}", escape_ipc_text(&text));
+                    send_reply(
+                        out,
+                        tag,
+                        &format!("COMMIT_CURSOR|{left}|{}", escape_ipc_text(&text)),
+                    );
                 } else {
-                    let _ = writeln!(out, "COMMIT|{}", escape_ipc_text(&text));
+                    send_reply(out, tag, &format!("COMMIT|{}", escape_ipc_text(&text)));
                 }
             }
             LinuxDirective::HidePreedit { .. } => {
-                let _ = writeln!(out, "HIDE");
+                send_reply(out, tag, "HIDE");
             }
             LinuxDirective::ConsumedNoOp => {
-                let _ = writeln!(out, "NOOP");
+                send_reply(out, tag, "NOOP");
             }
             LinuxDirective::ForwardKeyEvent | LinuxDirective::YieldToApp { .. } => {
-                let _ = writeln!(out, "PASS");
+                send_reply(out, tag, "PASS");
             }
         }
-        let _ = out.flush();
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{run_ipc_loop, verify_update_files, LoadedLinuxConfig};
+    use super::{run_ipc_loop, split_request_tag, verify_update_files, LoadedLinuxConfig};
+    use adapter_linux::{LinuxDisplayServer, LinuxImeFrontend};
     use ime_protocol::LayoutConfig;
     use std::collections::BTreeMap;
+
+    const HOST: (LinuxImeFrontend, LinuxDisplayServer) =
+        (LinuxImeFrontend::IBus, LinuxDisplayServer::Wayland);
 
     #[test]
     fn ipc_protocol_covers_all_commands_bypass_password_remote_and_recall() {
@@ -459,23 +495,89 @@ mod tests {
         let script = "\nFOCUS gedit 0 0\nCHAR v\nCHAR n\nSPACE\nCHAR c\nCHAR a\nBACKSPACE\nENTER\nRECALL chao\nCHAR f\nSPACE\nRESET\nFOCUS kitty 0 0\nCHAR a\nFOCUS firefox 1 0\nRECALL secret\nCHAR a\nFOCUS rustdesk 0 1\nCHAR a\nUNKNOWN\nRELOAD\nQUIT\n";
         let mut reader = std::io::Cursor::new(script.as_bytes());
         let mut out = Vec::new();
-        run_ipc_loop(&mut reader, &mut out, loaded);
+        run_ipc_loop(&mut reader, &mut out, loaded, HOST);
         let text = String::from_utf8_lossy(&out);
-        assert!(text.contains("EPOCH|"), "missing EPOCH: {text}");
-        assert!(
-            text.contains("COMMIT|Việt Nam "),
-            "missing macro commit: {text}"
+        // Rà soát 02/01/2027: trước đây chỉ kiểm "có chữ PASS/OK ở đâu đó", nên trả lời sai chỗ vẫn
+        // qua. Nay so đúng từng dòng theo từng lệnh (dòng trống đầu kịch bản không có trả lời).
+        let expected = [
+            "EPOCH|2",          // FOCUS gedit
+            "PREEDIT|v",        // CHAR v
+            "PREEDIT|vn",       // CHAR n
+            "COMMIT|Việt Nam ", // SPACE: gõ tắt "vn"
+            "PREEDIT|c",        // CHAR c
+            "PREEDIT|ca",       // CHAR a
+            "PREEDIT|c",        // BACKSPACE
+            "COMMIT|c",         // ENTER
+            "OK",               // RECALL chao
+            "PREEDIT|chào",     // CHAR f
+            "COMMIT|chào ",     // SPACE
+            "HIDE",             // RESET
+            "EPOCH|4",          // FOCUS kitty (ứng dụng luôn gõ tiếng Anh)
+            "PASS",             // CHAR a
+            "EPOCH|5",          // FOCUS firefox, ô mật khẩu
+            "PASS",             // RECALL secret
+            "PASS",             // CHAR a
+            "EPOCH|6",          // FOCUS rustdesk, phiên từ xa
+            "PASS",             // CHAR a
+            "PASS",             // UNKNOWN
+            "OK",               // RELOAD
+        ];
+        assert_eq!(text.lines().collect::<Vec<_>>(), expected);
+    }
+
+    fn plain_config(enabled: bool, macro_in_english: bool) -> LoadedLinuxConfig {
+        LoadedLinuxConfig {
+            cfg: LayoutConfig::default(),
+            enabled,
+            macro_in_english,
+            macros: BTreeMap::new(),
+            bypass_apps: Vec::new(),
+            never_accent_words: Vec::new(),
+        }
+    }
+
+    fn run_script(script: &str, loaded: LoadedLinuxConfig) -> Vec<String> {
+        let mut reader = std::io::Cursor::new(script.as_bytes());
+        let mut out = Vec::new();
+        run_ipc_loop(&mut reader, &mut out, loaded, HOST);
+        String::from_utf8_lossy(&out)
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Rà soát 02/01/2027: giao thức dòng không có mã yêu cầu nên câu trả lời đến muộn bị đọc nhầm
+    /// thành câu trả lời của lệnh sau. Bộ lõi phải gửi lại đúng mã của từng lệnh; cầu nối cũ và
+    /// phần bổ trợ fcitx5 không gửi mã thì dòng trả lời giữ nguyên dạng cũ.
+    #[test]
+    fn ipc_echoes_request_id_and_keeps_untagged_clients_unchanged() {
+        let lines = run_script(
+            "#1 TZ 25200\n#2 FOCUS gedit 0 0\n#3 CHAR a\nCHAR s\n#18446744073709551615 SPACE\n#x CHAR a\n#7 RESET\n#8 QUIT\nCHAR z\n",
+            plain_config(true, false),
         );
-        assert!(
-            text.contains("PREEDIT|chào"),
-            "missing RECALL tone edit: {text}"
+        assert_eq!(
+            lines,
+            [
+                "#1 OK",
+                "#2 EPOCH|2",
+                "#3 PREEDIT|a",
+                "PREEDIT|á",
+                "#18446744073709551615 COMMIT|á ",
+                "PASS",
+                "#7 HIDE",
+            ]
         );
-        assert!(text.contains("HIDE"), "missing RESET HIDE: {text}");
-        assert!(
-            text.contains("PASS"),
-            "missing PASS for bypass/password/remote: {text}"
-        );
-        assert!(text.contains("OK"), "missing OK for RECALL/RELOAD: {text}");
+    }
+
+    #[test]
+    fn request_tag_is_only_a_leading_hash_and_digits() {
+        assert_eq!(split_request_tag("#12 CHAR a"), (Some("12"), "CHAR a"));
+        assert_eq!(split_request_tag("CHAR #"), (None, "CHAR #"));
+        assert_eq!(split_request_tag("#12"), (None, "#12"));
+        assert_eq!(split_request_tag("# CHAR a"), (None, "# CHAR a"));
+        assert_eq!(split_request_tag("#1a CHAR a"), (None, "#1a CHAR a"));
+        let long = format!("#{} RESET", "9".repeat(21));
+        assert_eq!(split_request_tag(&long), (None, long.as_str()));
     }
 
     const TEST_KEY: [u8; 32] = [
@@ -591,7 +693,7 @@ mod tests {
         let input = "FOCUS gedit 0 0\nCHAR s\nCHAR i\nCHAR g\nSPACE\nCHAR a\nTAB\nQUIT\n";
         let mut reader = Cursor::new(input.as_bytes());
         let mut out = Vec::new();
-        run_ipc_loop(&mut reader, &mut out, loaded);
+        run_ipc_loop(&mut reader, &mut out, loaded, HOST);
         let text = String::from_utf8(out).unwrap_or_default();
         let lines: Vec<&str> = text.lines().collect();
         assert!(

@@ -11,14 +11,17 @@
 
 use core_ime::EnViEngine;
 use ime_protocol::{
-    CommitMode, ConflictSignal, EpochToken, FocusContext, ImeAction, InputEvent, KeyCode,
-    KeyModifiers, LayoutConfig, ResetReason,
+    CommitMode, EpochToken, FocusContext, ImeAction, InputEvent, KeyCode, KeyModifiers,
+    LayoutConfig, ResetReason,
 };
 
 /// Mã phím XKB chuẩn (`xkbcommon-keysyms.h`).
 pub const XKB_KEY_BACKSPACE: u32 = 0xFF08;
 pub const XKB_KEY_TAB: u32 = 0xFF09;
 pub const XKB_KEY_RETURN: u32 = 0xFF0D;
+/// Enter ở cụm phím số: phải chốt chữ đang gõ như Enter thường (rà soát 02/01/2027, trước đó
+/// rơi vào nhánh "phím khác" và bỏ mất chữ đang gõ dở).
+pub const XKB_KEY_KP_ENTER: u32 = 0xFF8D;
 pub const XKB_KEY_ESCAPE: u32 = 0xFF1B;
 pub const XKB_KEY_SPACE: u32 = 0x0020;
 pub const XKB_KEY_HOME: u32 = 0xFF50;
@@ -43,6 +46,35 @@ pub enum LinuxDisplayServer {
 pub enum LinuxImeFrontend {
     IBus,
     Fcitx5,
+}
+
+impl LinuxImeFrontend {
+    /// Khung bộ gõ đang gọi `ev-ime-daemon`, đọc từ tham số `--frontend=fcitx5`.
+    /// Thiếu hoặc lạ thì coi là IBus: cầu nối IBus các bản trước không truyền tham số nào.
+    #[must_use]
+    pub fn from_daemon_args(args: &[String]) -> Self {
+        if args.iter().any(|arg| arg == "--frontend=fcitx5") {
+            Self::Fcitx5
+        } else {
+            Self::IBus
+        }
+    }
+}
+
+/// Máy chủ hiển thị của phiên đăng nhập, theo `WAYLAND_DISPLAY` rồi `XDG_SESSION_TYPE`.
+///
+/// Rà soát 02/01/2027: bộ lõi từng khai cứng "IBus trên Wayland" cho mọi máy.
+#[must_use]
+pub fn detect_display_server(
+    wayland_display: Option<&str>,
+    session_type: Option<&str>,
+) -> LinuxDisplayServer {
+    let has_wayland_socket = wayland_display.is_some_and(|name| !name.is_empty());
+    if has_wayland_socket || session_type == Some("wayland") {
+        LinuxDisplayServer::Wayland
+    } else {
+        LinuxDisplayServer::X11
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,13 +249,6 @@ impl LinuxSession {
         Self::map_action(self.engine.process_event(&self.focus, &input))
     }
 
-    pub fn report_conflict(&mut self, signal: ConflictSignal) -> LinuxDirective {
-        let seq = self.next_seq;
-        self.next_seq = self.next_seq.saturating_add(1);
-        let epoch = EpochToken::new(self.focus.focus_epoch, seq);
-        Self::map_action(self.engine.report_conflict(&self.focus, epoch, signal))
-    }
-
     fn map_action(action: ImeAction) -> LinuxDirective {
         match action {
             ImeAction::NoOp => LinuxDirective::ConsumedNoOp,
@@ -277,7 +302,7 @@ pub fn translate_xkb_keysym(
     match keysym {
         XKB_KEY_BACKSPACE => KeyCode::Backspace,
         XKB_KEY_TAB => KeyCode::Tab,
-        XKB_KEY_RETURN => KeyCode::Enter,
+        XKB_KEY_RETURN | XKB_KEY_KP_ENTER => KeyCode::Enter,
         XKB_KEY_ESCAPE => KeyCode::Escape,
         XKB_KEY_SPACE => KeyCode::Space,
         XKB_KEY_HOME | XKB_KEY_LEFT | XKB_KEY_UP | XKB_KEY_RIGHT | XKB_KEY_DOWN
