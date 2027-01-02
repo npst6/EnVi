@@ -6,15 +6,18 @@
 //! Hỏi UI Automation trên luồng riêng vì app đích có thể treo; hook phím chỉ đọc một cờ.
 
 use std::ffi::c_void;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
-use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
+use crate::password_state::{FieldSecrecy, KeyGate, PasswordWatch};
 use crate::win_os::BrowserSuggestionField;
 
-static PASSWORD: AtomicBool = AtomicBool::new(false);
+/// "Chưa biết / không / có" cho ô đang nhận phím; xem `password_state` (rà soát 02/01/2027).
+static WATCH: PasswordWatch = PasswordWatch::new();
 static WATCH_PAGE: AtomicBool = AtomicBool::new(false);
 /// Cửa sổ đã xem (32 bit cao) và kết quả (3 bit thấp). Cửa sổ khác thì kết quả không còn giá trị.
 static PAGE: AtomicU64 = AtomicU64::new(0);
@@ -32,6 +35,8 @@ const PAGE_WEB_INPUT: u64 = 4;
 const PAGE_WEB_INPUT_SELECTED: u64 = 5;
 const PROBE_FAST_SELECTION: u8 = 1;
 const PROBE_FULL: u8 = 2;
+/// Ô đã đổi xong (sự kiện của Windows báo): dò ngay, không chờ 30 ms như lúc phím Tab vừa bấm.
+const PROBE_NOW: u8 = 4;
 static PENDING_PROBE: AtomicU8 = AtomicU8::new(0);
 static REQUESTS: OnceLock<SyncSender<()>> = OnceLock::new();
 
@@ -109,6 +114,11 @@ extern "system" {
     fn GetForegroundWindow() -> *mut c_void;
 }
 
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetTickCount() -> u32;
+}
+
 type Release = unsafe extern "system" fn(*mut c_void) -> u32;
 type GetElement = unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32;
 type GetInt = unsafe extern "system" fn(*mut c_void, *mut i32) -> i32;
@@ -119,9 +129,37 @@ type GetRangeElement = unsafe extern "system" fn(*mut c_void, i32, *mut *mut c_v
 type GetRangeText = unsafe extern "system" fn(*mut c_void, i32, *mut *const u16) -> i32;
 type MoveEndpoint = unsafe extern "system" fn(*mut c_void, i32, i32, i32, *mut i32) -> i32;
 
-/// Ô đang nhận phím là ô mật khẩu.
+/// Ô đang nhận phím đã được xác nhận là ô mật khẩu.
 pub(crate) fn is_password() -> bool {
-    PASSWORD.load(Ordering::Relaxed)
+    WATCH.secrecy() == FieldSecrecy::Password
+}
+
+/// Phím này phải đi nguyên: ô mật khẩu, hoặc vừa đổi ô mà luồng dò chưa trả lời.
+/// Chỉ đọc vài biến nguyên tử, không chờ ai, nên gọi được ngay trong bộ bắt phím.
+pub(crate) fn must_pass_through(window: usize, key_tick: u32) -> bool {
+    match WATCH.gate(window as u64, key_tick) {
+        KeyGate::Compose => false,
+        KeyGate::PassThrough => true,
+        KeyGate::PassThroughAndProbe => {
+            request(PROBE_FULL | PROBE_NOW);
+            true
+        }
+    }
+}
+
+/// Windows báo ô nhận phím hoặc cửa sổ đứng trước vừa đổi: quên câu trả lời cũ rồi dò lại ngay.
+pub(crate) fn focus_moved() {
+    // SAFETY: hai hàm không nhận con trỏ và gọi được từ mọi luồng.
+    let (window, now) = unsafe { (GetForegroundWindow() as usize as u64, GetTickCount()) };
+    WATCH.focus_moved(window, now);
+    request(PROBE_FULL | PROBE_NOW);
+}
+
+fn request(probes: u8) {
+    PENDING_PROBE.fetch_or(probes, Ordering::AcqRel);
+    if let Some(requests) = REQUESTS.get() {
+        let _ = requests.try_send(());
+    }
 }
 
 /// App trước mặt là trình duyệt thì mới xem địa chỉ trang.
@@ -189,113 +227,140 @@ pub(crate) fn clear_caret_text() {
 
 /// Nhờ luồng nền xem lại toàn bộ ô đang nhận phím. Không chờ; nhiều lần gọi dồn dập gộp làm một.
 pub(crate) fn check_again() {
-    PENDING_PROBE.fetch_or(PROBE_FULL, Ordering::AcqRel);
-    if let Some(requests) = REQUESTS.get() {
-        let _ = requests.try_send(());
-    }
+    request(PROBE_FULL);
 }
 
 /// Sau khi gõ phím trong trình duyệt, kiểm nhanh vùng bôi đen gợi ý (~8 ms) để kịp trước phím kế.
 pub(crate) fn check_web_selection_fast() {
-    PENDING_PROBE.fetch_or(PROBE_FAST_SELECTION, Ordering::AcqRel);
-    if let Some(requests) = REQUESTS.get() {
-        let _ = requests.try_send(());
-    }
+    request(PROBE_FAST_SELECTION);
 }
 
-pub(crate) fn start() {
+/// Mở luồng dò. `log` ghi một dòng vào nhật ký sự kiện khi UI Automation không dùng được, để lỗi
+/// không còn chết lặng như trước đợt rà soát 02/01/2027.
+/// UNVERIFIED_ON_HOST: mới kiểm biên dịch cho Windows, chưa chạy trên máy Windows thật.
+pub(crate) fn start(log: fn(&str)) {
     let (sender, receiver) = sync_channel(1);
     if REQUESTS.set(sender).is_err() {
         return;
     }
-    let _ = std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("envi-password-watch".to_owned())
         .spawn(move || {
-            let mut automation = ptr::null_mut();
-            // SAFETY: giữ ưu tiên NORMAL (vẫn dưới luồng hook TIME_CRITICAL) để UIA đọc vùng
-            // bôi đen gợi ý kịp trước phím kế trên trình duyệt bận; khởi tạo COM riêng cho luồng này.
-            unsafe {
-                let _ = CoInitializeEx(ptr::null_mut(), 0);
-                let _ = CoCreateInstance(
-                    &CLSID_UI_AUTOMATION,
-                    ptr::null_mut(),
-                    1,
-                    &IID_UI_AUTOMATION,
-                    &mut automation,
-                );
-            }
-            if automation.is_null() {
-                return;
-            }
-            while receiver.recv().is_ok() {
-                let mut mask = PENDING_PROBE.swap(0, Ordering::AcqRel);
-                loop {
-                    if mask & PROBE_FAST_SELECTION != 0 && mask & PROBE_FULL == 0 {
-                        // Kiểm 4 nhịp ngắn (4, 12, 22, 38 ms; dừng ngay khi thấy bôi đen) để kịp cả
-                        // nhịp gõ nhanh lẫn lúc Chrome/Edge mới dựng cây UIA cho tab mới.
-                        let mut interrupted = false;
-                        for wait in [4, 8, 10, 16] {
-                            match receiver.recv_timeout(Duration::from_millis(wait)) {
-                                Ok(()) => {
-                                    mask = PENDING_PROBE.swap(0, Ordering::AcqRel);
-                                    if mask != 0 {
-                                        interrupted = true;
-                                        break;
-                                    }
-                                }
-                                Err(_) => {
-                                    // SAFETY: automation là IUIAutomation còn sống suốt luồng này.
-                                    if unsafe { probe_web_selection_fast(automation) } {
-                                        break;
-                                    }
-                                }
+            // Luồng chết vì panic mà không ai biết thì mọi lần đổi ô đều kẹt ở "chưa biết".
+            let reason = match catch_unwind(AssertUnwindSafe(|| watch_focus(&receiver))) {
+                Ok(Ok(())) => return,
+                Ok(Err(reason)) => reason,
+                Err(_) => "luồng dò dừng vì lỗi bất ngờ".to_owned(),
+            };
+            WATCH.watcher_failed();
+            log(&format!(
+                "LỖI dò ô mật khẩu (UI Automation): {reason}; chỉ còn nhận ô mật khẩu Win32"
+            ));
+        });
+    if spawned.is_err() {
+        WATCH.watcher_failed();
+        log("LỖI dò ô mật khẩu: không mở được luồng dò; chỉ còn nhận ô mật khẩu Win32");
+    }
+}
+
+/// Thân luồng dò: trả về `Err` kèm mã lỗi khi không khởi tạo được UI Automation.
+fn watch_focus(receiver: &Receiver<()>) -> Result<(), String> {
+    let mut automation = ptr::null_mut();
+    // SAFETY: khởi tạo COM riêng cho luồng này; `automation` là con trỏ ra hợp lệ, hai GUID là hằng
+    // sống suốt chương trình. Giữ ưu tiên NORMAL (vẫn dưới luồng hook TIME_CRITICAL) để UIA đọc
+    // vùng bôi đen gợi ý kịp trước phím kế trên trình duyệt bận.
+    let (init, created) = unsafe {
+        let init = CoInitializeEx(ptr::null_mut(), 0);
+        let created = CoCreateInstance(
+            &CLSID_UI_AUTOMATION,
+            ptr::null_mut(),
+            1,
+            &IID_UI_AUTOMATION,
+            &mut automation,
+        );
+        (init, created)
+    };
+    if created < 0 || automation.is_null() {
+        return Err(format!(
+            "CoInitializeEx=0x{init:08X}, CoCreateInstance=0x{created:08X}"
+        ));
+    }
+    while receiver.recv().is_ok() {
+        let mut mask = PENDING_PROBE.swap(0, Ordering::AcqRel);
+        loop {
+            if mask & PROBE_FAST_SELECTION != 0 && mask & PROBE_FULL == 0 {
+                // Kiểm 4 nhịp ngắn (4, 12, 22, 38 ms; dừng ngay khi thấy bôi đen) để kịp cả
+                // nhịp gõ nhanh lẫn lúc Chrome/Edge mới dựng cây UIA cho tab mới.
+                let mut interrupted = false;
+                for wait in [4, 8, 10, 16] {
+                    match receiver.recv_timeout(Duration::from_millis(wait)) {
+                        Ok(()) => {
+                            // Gộp chứ không thay: yêu cầu dò đầy đủ đang chờ không được rơi mất.
+                            let more = PENDING_PROBE.swap(0, Ordering::AcqRel);
+                            if more != 0 {
+                                mask |= more;
+                                interrupted = true;
+                                break;
                             }
                         }
-                        if interrupted {
-                            continue;
-                        }
-                        break;
-                    }
-                    if mask & PROBE_FULL != 0 {
-                        // Lúc click hay Tab tới nơi, con trỏ còn ở ô cũ; xem 2 nhịp (30 ms, 150 ms).
-                        // Dùng recv_timeout thay sleep để phím gõ mới (PROBE_FAST_SELECTION) đánh thức
-                        // ngay lập tức, không bị kẹt 150 ms khiến phím thứ hai (vd `dd`) trượt chọn.
-                        let mut interrupted = false;
-                        for wait in [30, 150] {
-                            match receiver.recv_timeout(Duration::from_millis(wait)) {
-                                Ok(()) => {
-                                    mask = PENDING_PROBE.swap(0, Ordering::AcqRel);
-                                    if mask != 0 {
-                                        interrupted = true;
-                                        break;
-                                    }
-                                }
-                                Err(_) => {
-                                    // SAFETY: automation là IUIAutomation còn sống suốt luồng này.
-                                    unsafe { look_at_focus(automation) };
-                                    // Nếu nhịp đầu (30 ms) đã xác định rõ trạng thái ô của cửa sổ hiện tại
-                                    // thì dừng ngay, không ngủ thêm 150 ms tránh chặn `PROBE_FAST_SELECTION`.
-                                    let win = unsafe { GetForegroundWindow() } as u64 & 0xffff_ffff;
-                                    let cur = PAGE.load(Ordering::Relaxed);
-                                    if wait == 30 && cur != 0 && cur >> 32 == win {
-                                        break;
-                                    }
-                                }
+                        Err(_) => {
+                            // SAFETY: automation là IUIAutomation còn sống suốt luồng này.
+                            if unsafe { probe_web_selection_fast(automation) } {
+                                break;
                             }
                         }
-                        if interrupted {
-                            continue;
+                    }
+                }
+                if interrupted {
+                    continue;
+                }
+                break;
+            }
+            if mask & PROBE_FULL != 0 {
+                // Lúc click hay Tab tới nơi, con trỏ còn ở ô cũ; xem 2 nhịp (30 ms, 150 ms). Khi chính
+                // Windows báo ô đã đổi (`PROBE_NOW`) thì nhịp đầu là ngay lập tức, để khoảng "chưa
+                // biết" chỉ dài bằng một lần hỏi UIA.
+                // Dùng recv_timeout thay sleep để phím gõ mới (PROBE_FAST_SELECTION) đánh thức
+                // ngay lập tức, không bị kẹt 150 ms khiến phím thứ hai (vd `dd`) trượt chọn.
+                let first_wait = if mask & PROBE_NOW != 0 { 1 } else { 30 };
+                let mut interrupted = false;
+                for (round, wait) in [first_wait, 150].into_iter().enumerate() {
+                    match receiver.recv_timeout(Duration::from_millis(wait)) {
+                        Ok(()) => {
+                            let more = PENDING_PROBE.swap(0, Ordering::AcqRel);
+                            if more != 0 {
+                                mask |= more;
+                                interrupted = true;
+                                break;
+                            }
                         }
-                        // Nếu vừa có yêu cầu mới trong lúc look_at_focus đang chạy thì xử lý nốt.
-                        mask = PENDING_PROBE.swap(0, Ordering::AcqRel);
-                        if mask != 0 {
-                            continue;
+                        Err(_) => {
+                            // SAFETY: automation là IUIAutomation còn sống suốt luồng này.
+                            unsafe { look_at_focus(automation) };
+                            // Nếu nhịp đầu đã xác định rõ trạng thái ô của cửa sổ hiện tại thì dừng
+                            // ngay, không ngủ thêm 150 ms tránh chặn `PROBE_FAST_SELECTION`.
+                            // SAFETY: GetForegroundWindow không nhận con trỏ.
+                            let win = unsafe { GetForegroundWindow() } as u64 & 0xffff_ffff;
+                            let cur = PAGE.load(Ordering::Relaxed);
+                            if round == 0 && cur != 0 && cur >> 32 == win {
+                                break;
+                            }
                         }
                     }
-                    break;
+                }
+                if interrupted {
+                    continue;
+                }
+                // Nếu vừa có yêu cầu mới trong lúc look_at_focus đang chạy thì xử lý nốt.
+                mask = PENDING_PROBE.swap(0, Ordering::AcqRel);
+                if mask != 0 {
+                    continue;
                 }
             }
-        });
+            break;
+        }
+    }
+    Ok(())
 }
 
 /// # Safety
@@ -326,12 +391,18 @@ impl Element {
     /// # Safety
     /// `slot` là hàm trả về một số nguyên trong bảng `IUIAutomationElement`.
     unsafe fn int(&self, slot: usize) -> i32 {
+        self.try_int(slot).unwrap_or(0)
+    }
+
+    /// Như `int`, nhưng `None` khi app đích không trả lời: "hỏi không được" khác với "không".
+    ///
+    /// # Safety
+    /// `slot` là hàm trả về một số nguyên trong bảng `IUIAutomationElement`.
+    unsafe fn try_int(&self, slot: usize) -> Option<i32> {
         let mut value = 0;
+        // SAFETY: theo điều kiện của hàm, ô `slot` trong bảng là hàm đúng kiểu `GetInt`.
         let get: GetInt = std::mem::transmute(method(self.0, slot));
-        if get(self.0, &mut value) < 0 {
-            return 0;
-        }
-        value
+        (get(self.0, &mut value) >= 0).then_some(value)
     }
 
     fn address(&self) -> Option<String> {
@@ -473,9 +544,10 @@ impl Element {
 /// # Safety
 /// `automation` là một `IUIAutomation` còn sống.
 unsafe fn probe_web_selection_fast(automation: *mut c_void) -> bool {
-    if !WATCH_PAGE.load(Ordering::Relaxed) || PASSWORD.load(Ordering::Relaxed) {
+    if !WATCH_PAGE.load(Ordering::Relaxed) || is_password() {
         return true;
     }
+    let generation = WATCH.generation();
     let window = GetForegroundWindow() as u64 & 0xffff_ffff;
     let prev = PAGE.load(Ordering::Relaxed);
     if prev == 0 || prev >> 32 != window {
@@ -495,7 +567,7 @@ unsafe fn probe_web_selection_fast(automation: *mut c_void) -> bool {
     };
     if element.int(GET_CURRENT_IS_PASSWORD) != 0 {
         if GetForegroundWindow() as u64 & 0xffff_ffff == window {
-            PASSWORD.store(true, Ordering::Relaxed);
+            let _ = WATCH.answer(generation, true);
         }
         return true;
     }
@@ -521,20 +593,25 @@ unsafe fn probe_web_selection_fast(automation: *mut c_void) -> bool {
 /// # Safety
 /// `automation` là một `IUIAutomation` còn sống.
 unsafe fn look_at_focus(automation: *mut c_void) {
+    // Đọc "đời" trước khi hỏi: nếu ô đổi trong lúc app đích trả lời thì câu trả lời này bị bỏ.
+    let generation = WATCH.generation();
     let window = GetForegroundWindow() as u64 & 0xffff_ffff;
     let mut raw = ptr::null_mut();
+    // SAFETY: `GET_FOCUSED_ELEMENT` là hàm kiểu `GetElement` trong bảng `IUIAutomation`.
     let get_focused: GetElement = std::mem::transmute(method(automation, GET_FOCUSED_ELEMENT));
     let ok = get_focused(automation, &mut raw) >= 0;
+    // Hỏi không được (app treo, không có UIA) thì giữ nguyên điều đang biết, kể cả "chưa biết":
+    // trước 02/01/2027 chỗ này ghi "không phải mật khẩu" và mở khóa nhầm.
     let Some(element) = Element::new(raw).filter(|_| ok) else {
-        PASSWORD.store(false, Ordering::Relaxed);
         clear_caret_text();
         return;
     };
-    let is_pw = element.int(GET_CURRENT_IS_PASSWORD) != 0;
-    // Chỉ cập nhật cờ mật khẩu nếu cửa sổ vẫn đang đứng trước, tránh ghi đè chéo cửa sổ khi UIA chậm.
-    if GetForegroundWindow() as u64 & 0xffff_ffff == window {
-        PASSWORD.store(is_pw, Ordering::Relaxed);
-    } else {
+    let Some(is_pw) = element.try_int(GET_CURRENT_IS_PASSWORD).map(|v| v != 0) else {
+        clear_caret_text();
+        return;
+    };
+    // Chỉ nhận câu trả lời nếu cửa sổ vẫn đang đứng trước và ô chưa đổi, tránh ghi đè chéo khi UIA chậm.
+    if GetForegroundWindow() as u64 & 0xffff_ffff != window || !WATCH.answer(generation, is_pw) {
         return;
     }
     let has_selection = if is_pw {

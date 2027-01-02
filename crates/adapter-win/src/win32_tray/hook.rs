@@ -350,7 +350,8 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             if matches!(kb.vk_code as u16, VK_TAB | VK_RETURN) || hwnd_changed {
                 crate::win32_focus::check_again();
             }
-            if crate::win32_focus::is_password() {
+            // Ô mật khẩu, hoặc vừa đổi ô mà chưa biết có phải ô mật khẩu không (rà soát 02/01/2027).
+            if crate::win32_focus::must_pass_through(fg as usize, kb.time) {
                 st.session.clear_typing_log();
                 st.session.reset_word();
                 return false;

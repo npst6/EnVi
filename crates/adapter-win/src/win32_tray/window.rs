@@ -547,7 +547,7 @@ pub fn run() {
 
         // Kiểm tra cập nhật nền mỗi 6 giờ khi bật `autoUpdate` và tự cài lúc máy rảnh >= 5 giây.
         TRAY_HWND_G.store(hwnd as usize, Ordering::Relaxed);
-        crate::win32_focus::start();
+        crate::win32_focus::start(write_update_log);
         spawn_keep_warm();
         if !crate::win32_startup::is_winpe() {
             spawn_update_checker();

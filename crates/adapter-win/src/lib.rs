@@ -12,6 +12,7 @@
 //! - `ffi`: cầu nối C-ABI chống panic (`catch_unwind` + kiểm NULL) cho TSF COM DLL.
 
 pub mod ffi;
+pub mod password_state;
 #[cfg_attr(not(target_os = "windows"), allow(dead_code, unused_imports))]
 mod settings;
 #[cfg(target_os = "windows")]

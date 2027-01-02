@@ -89,6 +89,8 @@ unsafe extern "system" fn on_foreground_changed(
     _: u32,
 ) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
+        // Cửa sổ mới chưa được dò: coi là "chưa biết" cho tới khi luồng dò trả lời.
+        crate::win32_focus::focus_moved();
         // Thanh tác vụ / vùng khay không phải app người dùng đang gõ.
         let class = foreground_class_name(hwnd);
         if matches!(
@@ -103,7 +105,6 @@ unsafe extern "system" fn on_foreground_changed(
         HOST.with(|cell| {
             if let Ok(mut guard) = cell.try_borrow_mut() {
                 if let Some(st) = guard.as_mut() {
-                    crate::win32_focus::check_again();
                     let before = st.vietnamese_enabled;
                     // Win+L, UAC: KEYUP rơi vào màn hình bảo mật, không để phím bị coi là đang giữ.
                     st.key_is_down = [false; 256];
@@ -117,6 +118,7 @@ unsafe extern "system" fn on_foreground_changed(
     }));
 }
 
+/// Con trỏ sang ô khác trong cùng cửa sổ (`EVENT_OBJECT_FOCUS`).
 unsafe extern "system" fn on_focus_changed(
     _: *mut c_void,
     _: u32,
@@ -126,5 +128,6 @@ unsafe extern "system" fn on_focus_changed(
     _: u32,
     _: u32,
 ) {
-    crate::win32_focus::check_again();
+    // Rà soát 02/01/2027: hàm gọi ngược của Windows phải chặn panic, và ô vừa đổi là "chưa biết".
+    let _ = catch_unwind(crate::win32_focus::focus_moved);
 }
