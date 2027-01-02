@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Nguyen Phuc Son Tung <npst66@gmail.com>
-// Chế độ bộ gõ InputMethodKit (IMK) tùy chọn thứ hai trên macOS: dùng preedit gốc (`setMarkedText`),
-// vẫn gõ được tiếng Việt ngay cả khi ứng dụng khác giữ khóa Secure Event Input.
+// Đường gõ thứ hai qua InputMethodKit (IMK), dùng preedit gốc (`setMarkedText`).
+//
+// Tình trạng thật (rà soát 02/01/2027): THỬ NGHIỆM, CHƯA PHÁT HÀNH. CI chỉ dựng được gói; chưa ai cài và gõ
+// thử trên máy thật (UNVERIFIED_ON_HOST). Dòng chú thích cũ nói "vẫn gõ được khi app khác giữ khóa Secure
+// Event Input" là sai: bộ lõi hỏi cờ toàn cục `IsSecureEventInputEnabled` ở mọi phím
+// (`crates/adapter-mac/src/imk_controller.rs`, `handle_key`) và cho phím đi thẳng khi cờ bật, kể cả khi
+// ô đang gõ không phải ô mật khẩu. Muốn IMK gõ được lúc đó phải đổi cách bộ lõi nhận biết ô mật khẩu
+// (theo ô nhập của chính client) và thử trên máy thật trước đã.
 
 import Cocoa
 import InputMethodKit
