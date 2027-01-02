@@ -80,6 +80,8 @@ final class SettingsModel: ObservableObject {
     @Published var updateColor = Color.secondary
     @Published var isUpdating = false
     @Published var notice = ""
+    /// Trạng thái thật của bộ bắt phím; app đẩy vào mỗi khi đổi. Lúc mới mở chỉ biết được quyền Trợ năng.
+    @Published var engineStatus: EngineStatus = AXIsProcessTrusted() ? .active : .needsAccessibility
 
     var onApply: (EnViPrefsState) -> Void = { _ in }
     var onPageChange: (SettingsPage) -> Void = { _ in }
@@ -136,6 +138,18 @@ final class SettingsModel: ObservableObject {
         macros.keys.sorted().map { "\($0):\(macros[$0] ?? "")\n" }.joined()
     }
 
+    /// Tách từ tắt hợp lệ khỏi từ sai dạng trong tệp nhập. Trước 02/01/2027 nhận hết, nên từ có dấu hay ký
+    /// hiệu vẫn hiện trong danh sách mà gõ không bao giờ ra.
+    static func splitImported(_ incoming: [String: String]) -> (accepted: [String: String], rejected: [String]) {
+        (incoming.filter { isValidEnViMacroKey($0.key) }, incoming.keys.filter { !isValidEnViMacroKey($0) }.sorted())
+    }
+
+    /// Vài tên đầu, phần còn lại ghi thành số, để hộp báo không dài quá màn hình.
+    static func shortList(_ names: [String], limit: Int = 5) -> String {
+        let shown = names.prefix(limit).joined(separator: ", ")
+        return names.count > limit ? "\(shown)… (+\(names.count - limit))" : shown
+    }
+
     func importMacros() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
@@ -146,12 +160,20 @@ final class SettingsModel: ObservableObject {
             alert(L("Không đọc được tệp (cần tệp chữ UTF-8/UTF-16, dưới 1 MB)", "Could not read the file (UTF-8/UTF-16 text under 1 MB)"))
             return
         }
-        let incoming = Self.parseMacros(text)
+        let (incoming, rejected) = Self.splitImported(Self.parseMacros(text))
         // Từ trùng lấy theo tệp nhập vào.
         state.macros.merge(incoming) { _, new in new }
-        alert(incoming.isEmpty
+        var message = incoming.isEmpty && rejected.isEmpty
             ? L("Tệp không có dòng nào dạng từ tắt:nội dung", "No shortcut:text lines found")
-            : L("Đã nhập \(incoming.count) từ gõ tắt", "Imported \(incoming.count) shortcuts"))
+            : L("Đã nhập \(incoming.count) từ gõ tắt", "Imported \(incoming.count) shortcuts")
+        if !rejected.isEmpty {
+            let names = Self.shortList(rejected)
+            message += "\n" + L(
+                "Bỏ qua \(rejected.count) từ tắt sai dạng (chỉ nhận chữ cái/số không dấu, tối đa 32 ký tự): \(names)",
+                "Skipped \(rejected.count) invalid shortcuts (ASCII letters or digits only, max 32 chars): \(names)"
+            )
+        }
+        alert(message)
     }
 
     func exportMacros() {
@@ -257,6 +279,12 @@ final class EnViPreferencesWindowController: NSWindowController, NSWindowDelegat
     }
 
     func syncLiveState(enabled: Bool, method: UInt8) { model.sync(enabled: enabled, method: method) }
+
+    var engineStatus: EngineStatus { model.engineStatus }
+
+    func setEngineStatus(_ status: EngineStatus) {
+        if model.engineStatus != status { model.engineStatus = status }
+    }
 
     func setUpdateStatus(_ text: String, isBusy: Bool, color: NSColor) {
         model.updateText = text

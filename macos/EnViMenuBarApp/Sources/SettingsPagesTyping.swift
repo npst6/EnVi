@@ -256,6 +256,13 @@ struct ShortcutsPage: View {
                                 if idx > 0 { Divider() }
                                 HStack(spacing: 10) {
                                     Text(k).font(.system(size: 13, weight: .semibold)).frame(minWidth: 72, alignment: .leading)
+                                    // Từ tắt sai dạng (từ tệp nhập của bản cũ) bộ lõi không nhận: nói rõ ngay tại dòng.
+                                    if !isValidEnViMacroKey(k) {
+                                        Label(model.L("Không dùng được", "Cannot be used"), systemImage: "exclamationmark.triangle.fill")
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(.orange)
+                                            .help(model.L("Từ tắt chỉ gồm chữ cái/số không dấu (tối đa 32 ký tự)", "Shortcut must be ASCII letters or digits only (max 32 chars)"))
+                                    }
                                     Text(model.state.macros[k] ?? "")
                                         .font(.system(size: 13))
                                         .foregroundStyle(.secondary)

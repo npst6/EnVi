@@ -112,11 +112,13 @@ struct SettingsRoot: View {
 
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(Color.green)
+                        .fill(model.engineStatus == .active ? Color.green : Color.orange)
                         .frame(width: 7, height: 7)
-                    Text(model.L("Đang hoạt động", "Active"))
+                    Text(model.engineStatus.label(model.L))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 14)

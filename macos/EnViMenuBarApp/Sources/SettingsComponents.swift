@@ -237,6 +237,27 @@ struct KeycapPill: View {
     }
 }
 
+/// Dòng trạng thái dưới đáy cửa sổ Cài đặt. Trước 02/01/2027 luôn là chấm xanh "Đang hoạt động", kể cả
+/// khi chưa có quyền Trợ năng và không phím nào được bắt.
+enum EngineStatus: Equatable {
+    case active, needsAccessibility, notCapturing, keyboardHeld
+
+    static func from(isTrusted: Bool, isTapInstalled: Bool, isTapEnabled: Bool, isKeyboardHeld: Bool) -> EngineStatus {
+        guard isTrusted else { return .needsAccessibility }
+        guard isTapInstalled, isTapEnabled else { return .notCapturing }
+        return isKeyboardHeld ? .keyboardHeld : .active
+    }
+
+    func label(_ localized: (String, String) -> String) -> String {
+        switch self {
+        case .active: localized("Đang hoạt động", "Active")
+        case .needsAccessibility: localized("Thiếu quyền Trợ năng", "Needs Accessibility access")
+        case .notCapturing: localized("Chưa bắt được phím", "Not capturing keys")
+        case .keyboardHeld: localized("Bàn phím đang bị khóa", "Keyboard is locked")
+        }
+    }
+}
+
 /// Kiểm tra khóa gõ tắt hợp lệ (1–32 ký tự chữ/số ASCII không dấu, khớp `envi_runtime::is_valid_macro_key`).
 func isValidEnViMacroKey(_ raw: String) -> Bool {
     let k = raw.trimmingCharacters(in: .whitespaces)
