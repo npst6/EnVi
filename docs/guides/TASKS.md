@@ -40,7 +40,7 @@ Nguồn: đọc mã, chưa chạy. Mục có ✔ đã mở mã đối chiếu; m
 | Việc | Vì sao | Coi là xong khi |
 |---|---|---|
 | ✔ Chặn phát hành bằng kiểm thử trong `release.yml` | `publish-release` chỉ chờ các job build, không có `cargo test`/clippy; `verify-windows-e2e` không nằm trong `needs`; tự cập nhật mặc định bật nên thẻ lỗi tới máy người dùng | Thẻ có ca kiểm đỏ thì không tạo được release |
-| ✔ `scripts/release_fast.py` phát hành bản chưa kiểm, thiếu tệp | Dựng exe trước khi nâng phiên bản, không chạy verify, release chỉ có một zip; link `latest` của `.dmg`/`.deb`/`Setup.exe` 404 và chưa có chữ ký cho tới khi CI xong | Release chỉ công khai khi đủ tệp, đủ `SHA256SUMS` và chữ ký; exe mang đúng số phiên bản |
+| ✔ `scripts/release_fast.py` phát hành bản chưa kiểm | Dựng exe trước khi nâng phiên bản nên exe mang số cũ, không chạy verify; từ 02/01 chỉ còn là bản thử nên không tới người dùng | Exe mang đúng số phiên bản; có chạy ít nhất `verify.sh --fast` trước khi đẩy thẻ |
 | Xác định khóa Ed25519 nằm ở secret mức repo hay environment `release` | `release.py:109` và `bootstrap-dev.py:45` dò bằng `gh secret list --repo`; nếu ở mức repo thì lớp người duyệt vô tác dụng, mọi thẻ `v*` đều được ký tự động | Khóa chỉ ở environment có người duyệt, tài liệu ghi đúng |
 | ✔ Bản Mac không bật Hardened Runtime | `build_menubar_app.sh:150` bỏ `--options runtime` với chứng chỉ tự ký, tiến trình khác chèn được mã vào app có quyền Trợ năng; script cài tự gỡ kiểm dịch | Có ký Developer ID + notarize (cần secret ở mục Để sau), hoặc ghi rõ rủi ro trong `SECURITY.md` |
 | Guard bài học và lá chắn chỉ dò chuỗi con | `check-lessons-guard.py` có 114 phép `needle in txt`, `autopilot.py:157-185` tương tự; comment cũng thỏa (vd `"macos-15"` khớp `macos-15-intel`) | Guard của lỗi hành vi được thay bằng ca kiểm chạy thật; phần dò chuỗi còn lại khớp theo ngữ cảnh |
@@ -88,7 +88,6 @@ Nguồn: đọc mã, chưa chạy. Mục có ✔ đã mở mã đối chiếu; m
 | Job Mac/ARM/Android hỏng vẫn xanh, bước gắn tệp muộn có thể ghi đè checksum | `release.yml:21,249,280` `continue-on-error`; `:404` `touch SHA256SUMS.txt` khi tải lỗi; `release.py:226-243` và CI cùng ghi một release | Tải lỗi thì dừng; chỉ một nơi ghi `SHA256SUMS` |
 | "Zero panic" chỉ kiểm bằng grep | `verify.sh:80` bỏ sót chỉ số mảng, cắt chuỗi, `unreachable!`; bốn crate adapter không kế thừa lint của workspace | Bật `clippy::indexing_slicing` cho lõi hoặc fuzz có mục tiêu không panic |
 | Tài liệu và luật mâu thuẫn nhau | Số cổng 8/10, số manifest 13/16/22, chu kỳ cập nhật 6 giờ/30 phút, cỡ từ điển 182.193/198.261, trần WASM 200/450 KB | Mỗi con số có một nguồn, các chỗ khác sinh ra từ đó |
-| Phát hành cho nền tảng chưa gõ thật | `DEVELOPMENT_RULES.md:100` cấm, nhưng các việc máy Windows thật ở trên chưa xong mà vẫn phát hành | CẦN CHỦ DỰ ÁN QUYẾT: giữ luật hay nới luật |
 
 ### Nhẹ
 

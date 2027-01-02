@@ -359,6 +359,11 @@ jobs:
         with:
           files: release-files/*
           generate_release_notes: true
+          # Chủ dự án chốt 02/01/2027: thẻ v* chỉ ra bản thử. Tự cập nhật và link tải hỏi
+          # releases/latest (GitHub không trả bản thử), nên bản chưa gõ thật không tới máy người dùng.
+          # Nâng lên bản ổn định bằng scripts/promote-release.py sau khi đã gõ thật.
+          prerelease: true
+          make_latest: "false"
 
   attach-late-assets:
     name: Attach macOS DMGs & Android APK + Re-sign SHA256SUMS

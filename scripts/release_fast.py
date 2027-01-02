@@ -225,12 +225,14 @@ def main() -> int:
             gh, "release", "create", tag, str(zip_path),
             "--title", f"EnVi {tag}",
             "--notes", f"{args.message}\n\n_(CI đang tự bổ sung EnVi-Setup.exe, x86/arm64, Linux, macOS và chữ ký Ed25519.)_",
+            # Bản thử: chưa đủ tệp, chưa gõ thật nên không được thành releases/latest (02/01/2027).
+            "--prerelease", "--latest=false",
         ])
         t_rel = time.monotonic() - t_rel0
 
     elapsed = time.monotonic() - t0
     print(
-        f"FAST_RELEASE_OK: EnVi {tag} lên GitHub Release trong {elapsed:.2f}s "
+        f"FAST_RELEASE_OK: EnVi {tag} (bản thử, nâng bằng scripts/promote-release.py) lên GitHub trong {elapsed:.2f}s "
         f"(build+zip={t_build:.2f}s, git+push={t_git:.2f}s, gh_release={t_rel:.2f}s)."
     )
     return 0

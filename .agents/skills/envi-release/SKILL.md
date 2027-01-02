@@ -27,4 +27,6 @@ Khi người dùng yêu cầu phát hành bản mới, đồng bộ phiên bản
 5. **Đẩy `main` & gắn tag phát hành**:
    - `git add -A && git commit -m "Phát hành EnVi vX.Y.Z (...)" && git push origin main`
    - `git tag -a vX.Y.Z -m "EnVi vX.Y.Z" && git push origin vX.Y.Z`
+   - Thẻ `v*` chỉ tạo **bản thử** (prerelease): tự cập nhật và link tải không lấy.
+6. **Nâng bản ổn định** sau khi chủ dự án đã gõ thật trên từng hệ: `python3 scripts/promote-release.py vX.Y.Z --da-go mac,win,linux` (kiểm đủ tệp, chữ ký Ed25519, SHA-256 rồi gắn nhãn mới nhất). AI không tự chạy bước này.
    - Theo dõi ngắn bằng `gh run list --repo npst6/EnVi -w release.yml -L 1` (không để lệnh chờ treo nền).

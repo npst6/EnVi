@@ -293,7 +293,9 @@ def main() -> int:
         sys.stderr.write(f"ERROR: SHA256SUMS.sig missing on {tag} and no local key available.\n")
         return 1
 
-    print(f"RELEASE_OK: EnVi v{new_ver} live on Windows, macOS, Linux & Website.")
+    # Thẻ v* chỉ ra bản thử (02/01/2027): người dùng chỉ nhận sau khi chủ dự án gõ thật rồi nâng bản.
+    print(f"RELEASE_OK: EnVi v{new_ver} là BẢN THỬ, đủ tệp và chữ ký.")
+    print(f"Gõ thật xong thì chạy: python3 scripts/promote-release.py v{new_ver} --da-go mac,win,linux")
     return 0
 
 

@@ -17,7 +17,7 @@
 | `docs/guides/TASKS.md` | Bảng việc duy nhất: đang chờ, vì sao, khi nào coi là xong | Docs |
 | `docs/guides/DISTRIBUTION.md` | Hướng dẫn nộp gói Winget / Scoop / Homebrew / AUR, SignPath OSS & Portable USB | Docs |
 | `scripts/check-layout.py` | Chặn tệp để sai chỗ, tệp rác, tệp nguồn quá dài (chạy trong `verify.sh` và CI) | CI |
-| `scripts/` | Public installers (`install-*.sh/.ps1`), `autopilot.py` (self-heal + 14-shield audit), `verify.sh` (10 gates), `mutate-core.sh`, `sync-dictionaries.py`, `update-readme.py` | CI / Release |
+| `scripts/` | Public installers (`install-*.sh/.ps1`), `autopilot.py` (self-heal + 14-shield audit), `verify.sh` (10 gates), `promote-release.py` (prerelease → stable after real typing), `mutate-core.sh`, `sync-dictionaries.py`, `update-readme.py` | CI / Release |
 | `scripts/dev/` | Local developer & maintenance helpers (`install-hooks.sh`, `setup-macos-local-cert.sh`, `auto-update-*`, `test-windows-host.ps1`, `capture-windows-settings.ps1`) | Dev Helpers |
 | `.github/workflows/` | `ci.yml` (3-OS matrix), `release.yml` (multi-OS artifacts + SHA256SUMS), `update-readme.yml`, `weekly-audit.yml` | CI/CD |
 

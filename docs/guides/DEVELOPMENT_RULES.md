@@ -97,7 +97,7 @@ Mọi tính năng hoặc dữ liệu mới **bắt buộc** tự chủ tối ưu
 - "Chưa biết", "không có" và "sai" là ba kết quả khác nhau. Hỏi không được thì không được nhớ là "không".
 - Trước khi bỏ một giới hạn hay chốt chặn, ghi rõ nó đang chặn gì và thay bằng gì.
 - Vá ba lần mà lỗi hiện ra chỗ khác thì dừng, xem lại cách thiết kế.
-- Kiểm biên dịch không phải là chạy thử. Chưa gõ thật trên hệ đó thì không phát hành cho hệ đó.
+- Kiểm biên dịch không phải là chạy thử. Chưa gõ thật trên hệ đó thì không phát hành cho hệ đó: thẻ `v*` chỉ ra bản thử (tự cập nhật không lấy); gõ thật xong mới chạy `scripts/promote-release.py vX.Y.Z --da-go mac,win,linux` để thành bản ổn định.
 - Bài kiểm phải hỏng trên bản cũ. Chờ đúng điều kiện, không chờ một khoảng cố định rồi đoán.
 - Luật không được sai thì phải có máy chặn (ca kiểm, cổng trong `verify.sh`, CI); lời dặn chỉ để giải thích.
 

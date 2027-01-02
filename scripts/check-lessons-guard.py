@@ -18,6 +18,11 @@ def main() -> int:
         return 1
 
     checks = [
+        (".github/workflows/release.yml", "prerelease: true", "Tag v* publishes a prerelease; only promote-release.py makes it latest"),
+        (".github/workflows/release.yml", 'make_latest: "false"', "CI never marks a fresh tag as latest"),
+        ("scripts/release_fast.py", '"--prerelease"', "Fast release is a prerelease so releases/latest never 404s"),
+        ("scripts/release_fast.py", '"--latest=false"', "Fast release never becomes latest by itself"),
+        ("scripts/verify.sh", "promote-release.py --self-test", "Promotion checks (assets, signature, hashes, real typing) stay tested"),
         ("crates/adapter-mac/src/imk_controller.rs", "com.carriez.rustdesk", "RustDesk macOS bundle ID"),
         ("macos/EnViMenuBarApp/Sources/RemoteTab.swift", "remotedesktop.google", "Chrome Remote Desktop URL marker"),
         ("macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift", "org.nspasteboard.TransientType", "Clipboard History privacy marker"),
