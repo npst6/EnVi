@@ -12,6 +12,7 @@ struct LoadedWinConfig {
     remote_hosts: Vec<String>,
     never_accent_words: Vec<String>,
     accent_color: u8,
+    appearance: envi_runtime::Appearance,
 }
 
 fn win_config_path() -> Option<std::path::PathBuf> {
@@ -47,6 +48,7 @@ fn load_windows_config() -> LoadedWinConfig {
         remote_hosts: rt.remote_hosts,
         never_accent_words: rt.never_accent_words,
         accent_color: rt.accent_color,
+        appearance: rt.appearance,
     }
 }
 
@@ -477,15 +479,14 @@ fn spawn_update_checker() {
 
 /// Kiểm tra cập nhật ngầm ngay khi người dùng mở Cài đặt (giới hạn 1 lần/60 giây, tôn trọng `autoUpdate`).
 fn spawn_quiet_check_if_stale() {
-    let allow_auto = win_config_path()
-        .map(|p| envi_runtime::load_config_with_backup(&p).auto_update)
-        .unwrap_or(true);
     let now_s = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     let last = LAST_UPDATE_CHECK_SECS.load(Ordering::Relaxed);
+    // Hàm này chạy trên luồng bắt phím (bấm vào khay): ở đây chỉ xét hai điều kiện có sẵn trong RAM,
+    // còn đọc `autoUpdate` từ đĩa để luồng nền làm (rà soát 02/01/2027, mục 7).
     if !crate::win_os::should_check_update_on_open(
-        allow_auto,
+        true,
         UPDATE_BUSY.load(Ordering::Relaxed) != 0,
         now_s.saturating_sub(last),
     ) {
@@ -494,6 +495,12 @@ fn spawn_quiet_check_if_stale() {
     let _ = std::thread::Builder::new()
         .name("envi-update-check-open".to_owned())
         .spawn(|| {
+            let allow_auto = win_config_path()
+                .map(|p| envi_runtime::load_config_with_backup(&p).auto_update)
+                .unwrap_or(true);
+            if !allow_auto {
+                return;
+            }
             check_for_update(false);
             if !pending_update_tag().is_empty()
                 && (settings::is_admin() || portable_install_dir().is_some())

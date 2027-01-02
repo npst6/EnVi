@@ -62,11 +62,11 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                             };
                             st.current_cfg.method = st.method;
                             st.session.set_config(st.current_cfg.clone());
-                            if let Some(path) = win_config_path() {
-                                let mut rt = win32_secret::load(&path);
-                                rt.engine.method = st.method;
-                                let _ = win32_secret::save(&path, &rt);
-                            }
+                            let method = st.method;
+                            queue_config_change(move |cfg| {
+                                cfg.engine.method = method;
+                                true
+                            });
                         }
                     }
                 }),
@@ -155,6 +155,7 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                                 .engine_mut()
                                 .set_never_accent_words(&loaded.never_accent_words);
                             apply_macros(&mut st.session, &loaded.macros);
+                            st.appearance = loaded.appearance;
                             if st.accent_color != loaded.accent_color {
                                 st.accent_color = loaded.accent_color;
                                 let old = st.hicon_v;
@@ -169,16 +170,16 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                         }
                     }
                 }),
-                IDM_CLIP_TCVN3 => convert_clipboard_charset(hwnd, 0),
-                IDM_CLIP_TO_UNI => convert_clipboard_charset(hwnd, 1),
-                IDM_CLIP_VNI => convert_clipboard_charset(hwnd, 2),
-                IDM_CLIP_VNI_TO_UNI => convert_clipboard_charset(hwnd, 3),
-                IDM_CLIP_STRIP => convert_clipboard_charset(hwnd, 4),
-                IDM_CLIP_UPPER => convert_clipboard_charset(hwnd, 5),
-                IDM_CLIP_LOWER => convert_clipboard_charset(hwnd, 6),
-                IDM_CLIP_TITLE => convert_clipboard_charset(hwnd, 7),
-                IDM_CLIP_INVERT => convert_clipboard_charset(hwnd, 8),
-                IDM_CLIP_AUTO_UNI => convert_clipboard_charset(hwnd, 9),
+                IDM_CLIP_TCVN3 => spawn_clipboard_conversion(hwnd, 0),
+                IDM_CLIP_TO_UNI => spawn_clipboard_conversion(hwnd, 1),
+                IDM_CLIP_VNI => spawn_clipboard_conversion(hwnd, 2),
+                IDM_CLIP_VNI_TO_UNI => spawn_clipboard_conversion(hwnd, 3),
+                IDM_CLIP_STRIP => spawn_clipboard_conversion(hwnd, 4),
+                IDM_CLIP_UPPER => spawn_clipboard_conversion(hwnd, 5),
+                IDM_CLIP_LOWER => spawn_clipboard_conversion(hwnd, 6),
+                IDM_CLIP_TITLE => spawn_clipboard_conversion(hwnd, 7),
+                IDM_CLIP_INVERT => spawn_clipboard_conversion(hwnd, 8),
+                IDM_CLIP_AUTO_UNI => spawn_clipboard_conversion(hwnd, 9),
                 IDM_UPDATE_NOW => start_update_install(false),
                 IDM_CHECK_UPDATE => spawn_manual_check(),
                 IDM_DIAG => HOST.with(|cell| {
@@ -212,53 +213,38 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
                         tr("Chưa có đoạn gõ nào để lưu", "No recent typing to save")
                     });
                 }
-                IDM_TOGGLE_BYPASS_APP => {
-                    let target = HOST.with(|cell| {
-                        cell.try_borrow()
-                            .ok()
-                            .and_then(|g| g.as_ref().map(|st| st.last_proc_name.clone()))
-                            .unwrap_or_default()
-                    });
-                    if !target.is_empty() {
-                        if let Some(path) = win_config_path() {
-                            let mut cfg = win32_secret::load(&path);
-                            if let Some(pos) = cfg
+                IDM_TOGGLE_BYPASS_APP => HOST.with(|cell| {
+                    if let Ok(mut guard) = cell.try_borrow_mut() {
+                        if let Some(st) = guard.as_mut() {
+                            let target = st.last_proc_name.clone();
+                            if target.is_empty() {
+                                return;
+                            }
+                            // Đổi ngay trong RAM; đĩa để luồng ghi lo, và ghi "trạng thái đích" chứ không đảo.
+                            let bypassed = !st
                                 .bypass_apps
                                 .iter()
-                                .position(|b| b.eq_ignore_ascii_case(&target))
-                            {
-                                cfg.bypass_apps.remove(pos);
-                            } else {
-                                cfg.bypass_apps.push(target.clone());
-                            }
-                            let _ = win32_secret::save(&path, &cfg);
-                            HOST.with(|cell| {
-                                if let Ok(mut guard) = cell.try_borrow_mut() {
-                                    if let Some(st) = guard.as_mut() {
-                                        st.bypass_apps = cfg.bypass_apps.clone();
-                                        st.last_fg_bypassed = envi_runtime::is_auto_bypass_game(
-                                            &st.last_proc_name,
-                                        ) || st.bypass_apps.iter().any(|b| {
-                                            b.eq_ignore_ascii_case(&st.last_proc_name)
-                                        });
-                                    }
-                                }
+                                .any(|b| b.eq_ignore_ascii_case(&target));
+                            let _ = win32_secret::set_listed(&mut st.bypass_apps, &target, bypassed);
+                            st.last_fg_bypassed =
+                                envi_runtime::is_auto_bypass_game(&target) || bypassed;
+                            queue_config_change(move |cfg| {
+                                win32_secret::set_listed(&mut cfg.bypass_apps, &target, bypassed)
                             });
-                            settings::reload();
                         }
                     }
-                }
+                }),
+                IDM_CONFIG_SAVED => settings::reload(),
                 IDM_HUD_FLASH => {
-                    let (enabled, accent) = HOST.with(|cell| {
-                        cell.try_borrow()
-                            .ok()
-                            .and_then(|g| g.as_ref().map(|st| (st.vietnamese_enabled, st.accent_color)))
-                            .unwrap_or((true, 0))
+                    let shown = HOST.with(|cell| {
+                        cell.try_borrow().ok().and_then(|g| {
+                            g.as_ref()
+                                .map(|st| (st.vietnamese_enabled, st.accent_color, st.appearance))
+                        })
                     });
-                    let appearance = win_config_path()
-                        .map(|p| win32_secret::load(&p).appearance)
-                        .unwrap_or_default();
-                    settings::hud::flash(enabled, accent, appearance);
+                    if let Some((enabled, accent, appearance)) = shown {
+                        settings::hud::flash(enabled, accent, appearance);
+                    }
                 }
                 IDM_EXIT => {
                     let _ = DestroyWindow(hwnd);
@@ -318,7 +304,7 @@ unsafe fn wnd_proc_inner(hwnd: *mut c_void, msg: u32, w_param: usize, l_param: i
 }
 
 unsafe fn show_context_menu(hwnd: *mut c_void) {
-    let (enabled, method, hk, active_app, active_app_bypassed, charset_badge) = HOST.with(|cell| {
+    let (enabled, method, hk, active_app, active_app_bypassed, charset_badge, appearance) = HOST.with(|cell| {
         cell.try_borrow()
             .ok()
             .and_then(|guard| {
@@ -348,14 +334,20 @@ unsafe fn show_context_menu(hwnd: *mut c_void) {
                         },
                         s.last_fg_bypassed,
                         badge,
+                        s.appearance,
                     )
                 })
             })
-            .unwrap_or((true, InputMethod::Telex, ToggleHotkey::CtrlShift, String::new(), false, ""))
+            .unwrap_or((
+                true,
+                InputMethod::Telex,
+                ToggleHotkey::CtrlShift,
+                String::new(),
+                false,
+                "",
+                envi_runtime::Appearance::default(),
+            ))
     });
-    let appearance = win_config_path()
-        .map(|p| win32_secret::load(&p).appearance)
-        .unwrap_or_default();
 
     settings::quick_menu::show(settings::quick_menu::QuickMenuModel {
         tray_hwnd: hwnd,
@@ -538,6 +530,7 @@ pub fn run() {
                 pending_ctrl_shift: false,
                 per_app_enabled: BTreeMap::new(),
                 accent_color: loaded.accent_color,
+                appearance: loaded.appearance,
             });
         });
         // Nâng ưu tiên tiến trình và luồng hook bàn phím lên mức thời gian thực để khi máy CPU 100%

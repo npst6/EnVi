@@ -40,14 +40,13 @@ pub fn load() -> EnViRuntimeConfig {
 
 /// Đổi đúng một thứ rồi lưu ngay. Luôn đọc bản mới nhất trên đĩa trước, vì khay cũng lưu vào
 /// cùng tệp: ghi đè bằng bản cũ trong cửa sổ sẽ làm mất kiểu gõ vừa đổi ở khay.
+/// Đọc - sửa - ghi nằm trong một khóa chung với khay và luồng lưu từ vừa học (rà soát 02/01/2027).
 fn change(edit: impl FnOnce(&mut EnViRuntimeConfig)) {
-    let mut cfg = load();
-    edit(&mut cfg);
-    let saved = config_path().is_some_and(|path| win32_secret::save(&path, &cfg).is_ok());
-    if !saved {
+    let saved = config_path().and_then(|path| win32_secret::save_change(&path, edit).ok());
+    let Some(cfg) = saved else {
         toast(tr("Không lưu được cài đặt", "Could not save settings"));
         return;
-    }
+    };
     let looks = (cfg.appearance, cfg.ui_language);
     let before = with(|st| {
         let before = (st.view.cfg.appearance, st.view.cfg.ui_language);
@@ -64,6 +63,10 @@ fn change(edit: impl FnOnce(&mut EnViRuntimeConfig)) {
 
 /// Đọc lại từ đĩa: khay hoặc bản EnVi khác có thể vừa đổi cài đặt.
 pub fn reload() {
+    // Khay gọi sau mỗi lần ghi cấu hình: cửa sổ đang đóng thì không đọc đĩa (có DPAPI) làm gì.
+    if window().is_null() {
+        return;
+    }
     let cfg = load();
     with(|st| {
         st.adopt(cfg);

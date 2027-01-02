@@ -72,6 +72,8 @@ const IDM_SYNC_TRAY: usize = 1027;
 const IDM_TOGGLE_BYPASS_APP: usize = 1028;
 /// Hiện huy hiệu nổi `V`/`E` thoáng qua 0,7 giây ngoài luồng `WH_KEYBOARD_LL`.
 const IDM_HUD_FLASH: usize = 1029;
+/// Luồng ghi cấu hình vừa ghi xong: cửa sổ Cài đặt (nếu đang mở) đọc lại để hiện đúng.
+const IDM_CONFIG_SAVED: usize = 1030;
 const SW_SHOWNORMAL: i32 = 1;
 const CF_UNICODETEXT: u32 = 13;
 const GMEM_MOVEABLE: u32 = 0x0002;
@@ -476,6 +478,8 @@ struct HostState {
     pending_ctrl_shift: bool,
     per_app_enabled: BTreeMap<String, bool>,
     accent_color: u8,
+    /// Sáng / tối của huy hiệu V-E và menu khay; giữ trong RAM để mỗi lần đổi V/E không đọc đĩa.
+    appearance: envi_runtime::Appearance,
 }
 
 fn is_ctrl_or_shift_vk(vk: u32) -> bool {
