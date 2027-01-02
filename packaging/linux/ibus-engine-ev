@@ -34,6 +34,17 @@ def spawn_daemon() -> subprocess.Popen[str]:
     )
 # Máy quá tải thì bộ lõi trả lời chậm chứ không hỏng. Trước đây chờ 50 ms rồi tắt nó, chữ ra thô.
 ANSWER_TIMEOUT_S = 0.6
+def tag_request(seq: int, line: str) -> str:
+    """Gắn mã yêu cầu vào lệnh; bộ lõi gửi lại đúng mã này ở đầu câu trả lời."""
+    return f"#{seq} {line}"
+def match_reply(seq: int, raw: str) -> tuple[str, str]:
+    """Phân loại một dòng bộ lõi trả về: `mine` (đúng lệnh vừa gửi), `stale` (của lệnh trước, đến sau
+    hạn chờ nên còn nằm trong ống, phải bỏ) hay `legacy` (bộ lõi bản cũ không biết mã yêu cầu)."""
+    body = raw.rstrip("\r\n")
+    head, sep, rest = body.partition(" ")
+    if sep and head[:1] == "#" and head[1:].isascii() and head[1:].isdigit():
+        return ("mine" if int(head[1:]) == seq else "stale", rest)
+    return ("legacy", body)
 REMOTE_MARKERS = (
     "remmina",
     "xfreerdp",
@@ -138,16 +149,25 @@ def extract_word_before_caret(text: str, cursor_pos: int, anchor_pos: int) -> st
         start -= 1
     word = prefix[start:end]
     return word if 1 <= len(word) <= 64 else ""
-def load_toggle_hotkey() -> str:
-    """Đọc phím tắt chuyển V/E từ `~/.config/ev/config.json` (mặc định `ctrl+shift`)."""
+def _read_config() -> dict:
     cfg_path = os.path.expanduser("~/.config/ev/config.json")
     try:
+        # Bộ lõi Rust bỏ qua config.json là liên kết mềm; đọc theo nó ở đây thì cầu nối và bộ lõi
+        # chạy theo hai cấu hình khác nhau (rà soát 02/01/2027).
+        if os.path.islink(cfg_path):
+            return {}
         with open(cfg_path, encoding="utf-8") as fh:
             data = json.load(fh)
-        val = str(data.get("toggleHotkey", "ctrl+shift")).strip().lower()
-        return val or "ctrl+shift"
+        return data if isinstance(data, dict) else {}
     except Exception:
-        return "ctrl+shift"
+        return {}
+def load_toggle_hotkey() -> str:
+    """Đọc phím tắt chuyển V/E từ `~/.config/ev/config.json` (mặc định `ctrl+shift`)."""
+    return str(_read_config().get("toggleHotkey", "ctrl+shift")).strip().lower() or "ctrl+shift"
+def load_macro_in_english() -> bool:
+    """"Dùng gõ tắt cả khi gõ tiếng Anh": cùng điều kiện với bộ lõi (bật gõ tắt và bật tùy chọn này)."""
+    data = _read_config()
+    return data.get("macroInEnglish") is True and data.get("macroEnabled", True) is not False
 def matches_toggle_hotkey(hotkey: str, key_ascii: str, ctrl: bool, alt: bool, shift: bool) -> bool:
     """Kiểm tra tổ hợp phím đang bấm có khớp phím tắt chuyển V/E đã cấu hình trên Linux không."""
     k = key_ascii.lower()
@@ -188,7 +208,12 @@ def window_class(tool: str, output: str) -> str:
     else:
         name = output
     # Giao thức với bộ lõi ngăn cách bằng dấu cách nên tên không được chứa khoảng trắng.
-    return "-".join(name.split()) or "ibus"
+    return "-".join(name.split()) or NEUTRAL_APP_TOKEN
+NEUTRAL_APP_TOKEN = "ibus"
+def _ask_window_tool(*args: str) -> str | None:
+    """Hỏi trình quản lý cửa sổ, tối đa 50 ms; `None` khi lệnh báo lỗi."""
+    res = subprocess.run(list(args), capture_output=True, text=True, timeout=0.05)
+    return res.stdout if res.returncode == 0 else None
 def detect_linux_remote_session() -> tuple[str, bool]:
     """Dò nhanh (<5 ms, lưu đệm 50 ms) cửa sổ đang mở trên Hyprland, Sway, X11/XWayland và KDE Wayland.
     Trả về `(app_token, is_remote)`."""
@@ -196,26 +221,16 @@ def detect_linux_remote_session() -> tuple[str, bool]:
     now = time.monotonic()
     if now - _REMOTE_CACHE_TS < 0.05:
         return _REMOTE_CACHE_VAL
-    token, probe = "ibus", ""
+    token, probe = NEUTRAL_APP_TOKEN, ""
     try:
         # Hỏi trình quản lý cửa sổ trước: trên Wayland, xprop chỉ thấy app chạy qua XWayland.
         if _which_tool("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-            res = subprocess.run(
-                ["hyprctl", "activewindow"],
-                capture_output=True,
-                text=True,
-                timeout=0.05,
-            )
-            if res.returncode == 0:
-                token, probe = window_class("hyprctl", res.stdout), res.stdout
+            out = _ask_window_tool("hyprctl", "activewindow")
+            if out is not None:
+                token, probe = window_class("hyprctl", out), out
         elif _which_tool("swaymsg") and os.environ.get("SWAYSOCK"):
-            res = subprocess.run(
-                ["swaymsg", "-t", "get_tree"],
-                capture_output=True,
-                text=True,
-                timeout=0.05,
-            )
-            if res.returncode == 0:
+            out = _ask_window_tool("swaymsg", "-t", "get_tree")
+            if out is not None:
                 def _find_focused(node: dict) -> dict:
                     if node.get("focused") is True:
                         return node
@@ -224,58 +239,32 @@ def detect_linux_remote_session() -> tuple[str, bool]:
                         if found:
                             return found
                     return {}
-                node = _find_focused(json.loads(res.stdout))
+                node = _find_focused(json.loads(out))
                 app_id = node.get("app_id") or (node.get("window_properties") or {}).get("class")
                 token = window_class("sway", str(app_id or ""))
                 probe = " ".join(str(node.get(k) or "") for k in ("name", "app_id", "window_properties"))
         elif _which_tool("kdotool") and os.environ.get("WAYLAND_DISPLAY"):
             # Trên KDE Wayland, DISPLAY (XWayland) vẫn tồn tại nên phải ưu tiên kdotool trước xprop.
-            cls_res = subprocess.run(
-                ["kdotool", "getactivewindow", "getwindowclassname"],
-                capture_output=True,
-                text=True,
-                timeout=0.05,
-            )
-            name_res = subprocess.run(
-                ["kdotool", "getactivewindow", "getwindowname"],
-                capture_output=True,
-                text=True,
-                timeout=0.05,
-            )
-            if cls_res.returncode == 0 and cls_res.stdout.strip():
-                token = window_class("kdotool", cls_res.stdout)
-            if name_res.returncode == 0:
-                probe = f"{cls_res.stdout} {name_res.stdout}"
+            cls = _ask_window_tool("kdotool", "getactivewindow", "getwindowclassname")
+            name = _ask_window_tool("kdotool", "getactivewindow", "getwindowname")
+            if cls and cls.strip():
+                token = window_class("kdotool", cls)
+            if name is not None:
+                probe = f"{cls or ''} {name}"
         elif _which_tool("xprop") and os.environ.get("DISPLAY"):
-            root = subprocess.run(
-                ["xprop", "-root", "_NET_ACTIVE_WINDOW"],
-                capture_output=True,
-                text=True,
-                timeout=0.05,
-            )
-            if root.returncode == 0 and "0x" in root.stdout:
-                wid = root.stdout.rsplit(" ", 1)[-1].strip()
-                if wid and wid != "0x0":
-                    info = subprocess.run(
-                        ["xprop", "-id", wid, "WM_CLASS", "_NET_WM_NAME", "WM_NAME"],
-                        capture_output=True,
-                        text=True,
-                        timeout=0.05,
-                    )
-                    if info.returncode == 0:
-                        token, probe = window_class("xprop", info.stdout), info.stdout
+            root = _ask_window_tool("xprop", "-root", "_NET_ACTIVE_WINDOW")
+            wid = root.rsplit(" ", 1)[-1].strip() if root and "0x" in root else ""
+            if wid and wid != "0x0":
+                info = _ask_window_tool("xprop", "-id", wid, "WM_CLASS", "_NET_WM_NAME", "WM_NAME")
+                if info is not None:
+                    token, probe = window_class("xprop", info), info
         elif _which_tool("kdotool"):
-            res = subprocess.run(
-                ["kdotool", "getactivewindow", "getwindowname"],
-                capture_output=True,
-                text=True,
-                timeout=0.05,
-            )
-            if res.returncode == 0:
-                probe = res.stdout
+            probe = _ask_window_tool("kdotool", "getactivewindow", "getwindowname") or ""
     except Exception:
-        # Máy bận nên hỏi không kịp: giữ kết quả trước, không coi là "không phải từ xa".
-        return _REMOTE_CACHE_VAL
+        # Máy bận nên hỏi không kịp: không biết đang ở ứng dụng nào. Giữ tên ứng dụng trước thì danh sách
+        # "luôn gõ tiếng Anh" và chế độ Việt/Anh của nó bị áp nhầm cho cửa sổ mới, nên dùng tên trung tính
+        # (02/01/2027). Riêng cờ "từ xa" vẫn giữ: thà ngừng bỏ dấu một lúc còn hơn chèn chữ sang máy kia.
+        return _REMOTE_CACHE_VAL if _REMOTE_CACHE_VAL[1] else (NEUTRAL_APP_TOKEN, False)
     low = probe.lower()
     result = ("linux-remote", True) if any(m in low for m in REMOTE_MARKERS) else (token, False)
     _REMOTE_CACHE_TS = now
@@ -298,13 +287,18 @@ class HeldKey:
     def __init__(self) -> None:
         self._key = 0
         self._since = 0.0
+        self._taken = True
     def release(self, key: int) -> None:
         if key == self._key:
             self._key = 0
+    def passed_through(self) -> None:
+        """Bộ lõi trả phím đang giữ về ứng dụng (ô mật khẩu, ứng dụng luôn gõ tiếng Anh): nhịp lặp của
+        nó là ý người dùng, như giữ j/k trong vim, không phải lỡ tay giữa một chữ (02/01/2027)."""
+        self._taken = False
     def is_slip(self, key: int, now: float) -> bool:
         if key == self._key:
-            return now - self._since < self.DELIBERATE_HOLD_S
-        self._key, self._since = key, now
+            return self._taken and now - self._since < self.DELIBERATE_HOLD_S
+        self._key, self._since, self._taken = key, now, True
         return False
 BURST_COMMIT_WINDOW_S = 0.08
 def should_commit_after_burst(
@@ -325,6 +319,9 @@ def run_self_test() -> None:
     assert [held.is_slip(5, t) for t in (1.0, 1.25, 1.8)] == [False, True, False]
     held.release(5)
     assert not held.is_slip(5, 1.9), "bấm lại sau khi nhả là phím mới"
+    held.passed_through()
+    assert not held.is_slip(5, 2.0), "phím bộ lõi trả về ứng dụng thì lặp tự do"
+    assert match_reply(3, "#3 PREEDIT|a\n") == ("mine", "PREEDIT|a") and match_reply(3, "#2 OK\n")[0] == "stale"
     assert should_commit_after_burst(10.0, 10.02, " ", False, False)
     assert not should_commit_after_burst(10.0, 10.12, " ", False, False)
     assert not should_commit_after_burst(10.0, 10.01, " ", True, False)
@@ -386,43 +383,59 @@ def run_ibus_engine() -> None:
             self._vn_enabled = True
             self._app_vn: dict[str, bool] = {}
             self._toggle_hotkey = load_toggle_hotkey()
+            self._macro_in_english = load_macro_in_english()
             self._ctrl_shift_armed = False
+            self._seq = 0
+            self._tagged = True
             self._focus_gen = 0
             self._surrounding_fresh = False
             self._last_commit_ts = 0.0
             self._held = HeldKey()
             self._ensure_daemon()
             active_engines.append(self)
+        def _ask(self, line: str) -> str | None:
+            """Gửi một lệnh rồi chờ đúng câu trả lời của nó; `None` khi hết hạn chờ hoặc ống đã đóng.
+            Câu trả lời của lệnh trước (đến sau hạn chờ) bị bỏ qua nhờ mã yêu cầu, nếu không mọi lệnh
+            sau đó đọc lệch một dòng (rà soát 02/01/2027)."""
+            proc = self._proc
+            if not proc or not proc.stdin or not proc.stdout:
+                return None
+            self._seq += 1
+            proc.stdin.write((tag_request(self._seq, line) if self._tagged else line) + "\n")
+            proc.stdin.flush()
+            deadline = time.monotonic() + ANSWER_TIMEOUT_S
+            while True:
+                ready, _, _ = select.select([proc.stdout], [], [], max(0.0, deadline - time.monotonic()))
+                answer = proc.stdout.readline() if ready else ""
+                if not answer:
+                    return None
+                kind, payload = match_reply(self._seq, answer)
+                if kind == "stale":
+                    continue
+                # Bộ lõi bản cũ không hiểu lệnh có mã: từ đây gửi dạng cũ để vẫn gõ được.
+                self._tagged = self._tagged and kind == "mine"
+                return payload
         def _send_boot(self, cmd: str) -> None:
-            if not self._proc or not self._proc.stdin or not self._proc.stdout: return
-            try:
-                self._proc.stdin.write(cmd + "\n"); self._proc.stdin.flush()
-                ready, _, _ = select.select([self._proc.stdout], [], [], ANSWER_TIMEOUT_S)
-                if ready: self._proc.stdout.readline()
+            # Lúc khởi động máy hay bận: trả lời chậm thì thôi, không tắt bộ lõi; dòng đến muộn sẽ bị bỏ.
+            try: self._ask(cmd)
             except Exception: pass
+        def _focus_cmd(self) -> str:
+            return f"FOCUS {self._app_token} {1 if self._is_password else 0} {1 if self._is_remote else 0}"
         def _ensure_daemon(self) -> None:
             if self._proc is None or self._proc.poll() is not None:
                 self._proc = spawn_daemon()
+                self._tagged = True
                 self._send_boot(f"TZ {int(time.localtime().tm_gmtoff)}")
-                self._send_boot(f"FOCUS {self._app_token} {1 if self._is_password else 0} {1 if self._is_remote else 0}")
+                self._send_boot(self._focus_cmd())
         def _send(self, line: str) -> str:
             self._ensure_daemon()
             if not self._proc or not self._proc.stdin or not self._proc.stdout:
                 return "PASS"
             try:
-                self._proc.stdin.write(line + "\n")
-                self._proc.stdin.flush()
-                ready, _, _ = select.select([self._proc.stdout], [], [], ANSWER_TIMEOUT_S)
-                if not ready:
-                    try:
-                        self._proc.terminate()
-                    except Exception:
-                        pass
-                    return self._lost_daemon()
-                answer = self._proc.stdout.readline()
-                return answer.rstrip("\r\n") if answer else self._lost_daemon()
+                answer = self._ask(line)
             except Exception:
-                return self._lost_daemon()
+                answer = None
+            return self._lost_daemon() if answer is None else answer
         def _reap_daemon(self) -> None:
             """Dọn gọn tiến trình con và đóng ống dẫn để không rò tiến trình ma (zombie) hay FD."""
             proc = self._proc
@@ -448,18 +461,27 @@ def run_ibus_engine() -> None:
         def _lost_daemon(self) -> str:
             """Bộ lõi mất thì từ đang gõ chỉ còn ở đây: chốt ra màn hình rồi mới cho phím đi thẳng."""
             self._reap_daemon()
-            if self._preedit:
-                self.commit_text(IBus.Text.new_from_string(self._preedit))
-                self._clear_preedit()
+            self._flush_preedit()
             return "PASS"
         def reload_config(self) -> None:
             self._toggle_hotkey = load_toggle_hotkey()
+            self._macro_in_english = load_macro_in_english()
             self._send("RELOAD")
             self._send(f"TZ {int(time.localtime().tm_gmtoff)}")
         def _clear_preedit(self) -> None:
             if self._preedit:
                 self._preedit = ""
                 self.hide_preedit_text()
+        def _flush_preedit(self) -> None:
+            """Chốt chữ đang gõ dở ra ứng dụng rồi dọn vùng gõ."""
+            if self._preedit:
+                self.commit_text(IBus.Text.new_from_string(self._preedit))
+            self._clear_preedit()
+        def _toggle_vn(self) -> None:
+            self._flush_preedit()
+            self._vn_enabled = not self._vn_enabled
+            self._app_vn[self._app_token] = self._vn_enabled
+            self._send("MODE 1" if self._vn_enabled else "MODE 0")
         def do_focus_in(self) -> None:
             self._clear_preedit()
             self._ctrl_shift_armed = False
@@ -470,9 +492,7 @@ def run_ibus_engine() -> None:
             # Daemon chỉ có một cờ Việt/Anh chung: gửi lại chế độ đã nhớ của app này trước khi báo đổi ô,
             # nếu không cầu nối nghĩ "Việt" mà daemon vẫn trả PASS cho mọi phím (02/01/2027).
             self._send("MODE 1" if self._vn_enabled else "MODE 0")
-            self._send(
-                f"FOCUS {self._app_token} {1 if self._is_password else 0} {1 if self._is_remote else 0}"
-            )
+            self._send(self._focus_cmd())
             # Dò AT-SPI (tên app GNOME Wayland + URL điều khiển từ xa) ở luồng nền, KHÔNG bao giờ chặn luồng IBus.
             def _probe_bg() -> None:
                 atspi_app, atspi_url = read_atspi_context()
@@ -487,13 +507,11 @@ def run_ibus_engine() -> None:
                         self._app_token = "linux-remote"
                         self._is_remote = True
                         changed = True
-                    elif self._app_token == "ibus" and atspi_app:
+                    elif self._app_token == NEUTRAL_APP_TOKEN and atspi_app:
                         self._app_token = window_class("atspi", atspi_app)
                         changed = True
                     if changed:
-                        self._send(
-                            f"FOCUS {self._app_token} {1 if self._is_password else 0} {1 if self._is_remote else 0}"
-                        )
+                        self._send(self._focus_cmd())
                     return False
                 GLib.idle_add(_apply_on_main)
             threading.Thread(target=_probe_bg, name="envi-atspi-probe", daemon=True).start()
@@ -501,7 +519,7 @@ def run_ibus_engine() -> None:
             is_pw = purpose in (IBus.InputPurpose.PASSWORD, IBus.InputPurpose.PIN)
             self._is_password = is_pw
             self._clear_preedit()
-            self._send(f"FOCUS {self._app_token} {1 if is_pw else 0} {1 if self._is_remote else 0}")
+            self._send(self._focus_cmd())
         def do_set_surrounding_text(self, text: object, cursor_pos: int, anchor_pos: int) -> None:
             IBus.Engine.do_set_surrounding_text(self, text, cursor_pos, anchor_pos)
             self._surrounding_fresh = True
@@ -517,6 +535,9 @@ def run_ibus_engine() -> None:
                 surr_text, cursor_pos, anchor_pos = self.get_surrounding_text()
                 if not self._surrounding_fresh:
                     return False
+                # Bản này chỉ dùng một lần: gõ tiếp thì chữ đã khác, ứng dụng phải gửi bản mới rồi mới được
+                # mở lại từ, nếu không `delete_surrounding_text` xóa nhầm chữ khác (02/01/2027).
+                self._surrounding_fresh = False
                 raw = surr_text.get_text() if surr_text else ""
                 word = extract_word_before_caret(raw, cursor_pos, anchor_pos)
                 if not word:
@@ -530,9 +551,7 @@ def run_ibus_engine() -> None:
                 return False
         def do_focus_out(self) -> None:
             # Chốt chữ đang gõ dở trước khi mất tiêu điểm để click sang ô khác không mất chữ.
-            if self._preedit:
-                self.commit_text(IBus.Text.new_from_string(self._preedit))
-            self._clear_preedit()
+            self._flush_preedit()
             self._is_password = False
             self._surrounding_fresh = False
             self._last_commit_ts = 0.0
@@ -540,16 +559,12 @@ def run_ibus_engine() -> None:
             self._focus_gen += 1
             self._send("RESET")
         def do_reset(self) -> None:
-            if self._preedit:
-                self.commit_text(IBus.Text.new_from_string(self._preedit))
-            self._clear_preedit()
+            self._flush_preedit()
             self._last_commit_ts = 0.0
             self._ctrl_shift_armed = False
             self._send("RESET")
         def do_disable(self) -> None:
-            if self._preedit:
-                self.commit_text(IBus.Text.new_from_string(self._preedit))
-            self._clear_preedit()
+            self._flush_preedit()
             self._is_password = False
             self._surrounding_fresh = False
             self._last_commit_ts = 0.0
@@ -574,12 +589,7 @@ def run_ibus_engine() -> None:
                 )
                 if tap_ok and self._ctrl_shift_armed:
                     self._ctrl_shift_armed = False
-                    if self._preedit:
-                        self.commit_text(IBus.Text.new_from_string(self._preedit))
-                        self._clear_preedit()
-                    self._vn_enabled = not self._vn_enabled
-                    self._app_vn[self._app_token] = self._vn_enabled
-                    self._send("MODE 1" if self._vn_enabled else "MODE 0")
+                    self._toggle_vn()
                 return False
             if is_ctrl_key or is_shift_key or is_alt_key:
                 has_ctrl = bool(state & IBus.ModifierType.CONTROL_MASK) or is_ctrl_key
@@ -598,12 +608,7 @@ def run_ibus_engine() -> None:
                 shift = bool(state & IBus.ModifierType.SHIFT_MASK)
                 uni_hk = IBus.keyval_to_unicode(keyval) or ""
                 if uni_hk and matches_toggle_hotkey(self._toggle_hotkey, uni_hk, ctrl, alt, shift):
-                    if self._preedit:
-                        self.commit_text(IBus.Text.new_from_string(self._preedit))
-                        self._clear_preedit()
-                    self._vn_enabled = not self._vn_enabled
-                    self._app_vn[self._app_token] = self._vn_enabled
-                    self._send("MODE 1" if self._vn_enabled else "MODE 0")
+                    self._toggle_vn()
                     return True
                 # Ctrl+Alt+Z: hoàn tác chữ đang gõ về phím gốc ASCII đúng như tài liệu.
                 if ctrl and alt and not shift and uni_hk.lower() == "z" and self._preedit:
@@ -611,12 +616,12 @@ def run_ibus_engine() -> None:
                     if rev.startswith("PREEDIT|"):
                         self._show_preedit(unescape_ipc(rev.split("|", 1)[1]))
                         return True
-                if self._preedit:
-                    self.commit_text(IBus.Text.new_from_string(self._preedit))
-                    self._clear_preedit()
+                self._flush_preedit()
                 self._send("RESET")
                 return False
-            if not self._vn_enabled:
+            # Tắt tiếng Việt thì phím đi thẳng, trừ khi bật "gõ tắt cả khi gõ tiếng Anh": bộ lõi phải thấy
+            # phím mới khớp được gõ tắt (trước 02/01/2027 tùy chọn này vô tác dụng trên Linux).
+            if not self._vn_enabled and not self._macro_in_english:
                 return False
             recalled = False
             if keyval == IBus.KEY_BackSpace:
@@ -627,8 +632,7 @@ def run_ibus_engine() -> None:
                 if self._preedit:
                     resp = self._send("ESCAPE")
                     if not resp.startswith("PREEDIT|"):
-                        self.commit_text(IBus.Text.new_from_string(self._preedit))
-                        self._clear_preedit()
+                        self._flush_preedit()
                         self._send("RESET")
                         return False
                 else:
@@ -643,8 +647,7 @@ def run_ibus_engine() -> None:
                         if final_word:
                             self.commit_text(IBus.Text.new_from_string(final_word))
                     else:
-                        self.commit_text(IBus.Text.new_from_string(self._preedit))
-                        self._clear_preedit()
+                        self._flush_preedit()
                         self._send("RESET")
                 else:
                     self._send("RESET")
@@ -652,17 +655,20 @@ def run_ibus_engine() -> None:
             else:
                 uni = "" if IBus.KEY_KP_0 <= keyval <= IBus.KEY_KP_9 else IBus.keyval_to_unicode(keyval)
                 if not uni or ord(uni) < 0x20:
-                    if self._preedit:
-                        self.commit_text(IBus.Text.new_from_string(self._preedit))
-                        self._clear_preedit()
+                    self._flush_preedit()
                     self._send("RESET")
                     return False
-                if self._held.is_slip(keycode, time.monotonic()) and uni.isalnum() and not self._is_remote:
+                # Chỉ bỏ nhịp lặp khi đang bỏ dấu tiếng Việt. Ô mật khẩu và chế độ tiếng Anh phải lặp như
+                # bàn phím thường (02/01/2027: giữ phím ở đó bị nuốt 0,7 giây).
+                composing = self._vn_enabled and not self._is_password and not self._is_remote
+                if self._held.is_slip(keycode, time.monotonic()) and uni.isalnum() and composing:
                     return True
                 # Chỉ mở lại từ đứng trước con trỏ khi gõ phím ASCII chữ/số (tránh mất từ nếu gặp ký tự lạ).
                 if not self._preedit and uni.isascii() and uni.isalnum():
                     recalled = self._try_recall_surrounding_word()
                 resp = self._send(f"CHAR {uni}")
+                if resp == "PASS":
+                    self._held.passed_through()
             if resp.startswith("PREEDIT|"):
                 text = unescape_ipc(resp.split("|", 1)[1])
                 self._preedit = text
