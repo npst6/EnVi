@@ -56,5 +56,6 @@ mod win32_impl {
     include!("win32_tray/tray_helpers.rs");
     include!("win32_tray/hook_helpers.rs");
     include!("win32_tray/hook.rs");
+    include!("win32_tray/focus_events.rs");
     include!("win32_tray/window.rs");
 }
