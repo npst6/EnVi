@@ -331,11 +331,9 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
             );
             if hwnd_changed || is_remote != st.last_fg_remote {
                 st.last_fg_remote = is_remote;
-                let effective_proc = if is_remote_tab {
-                    "chrome.remotedesktop.exe".to_owned()
-                } else {
-                    st.last_proc_name.clone()
-                };
+                let effective_proc =
+                    crate::win_os::remote_session_process_name(&st.last_proc_name, is_remote_tab)
+                        .to_owned();
                 let class_name = foreground_class_name(fg);
                 let _ = st.session.on_focus_changed(&WinFocusInfo {
                     hwnd: fg_id,

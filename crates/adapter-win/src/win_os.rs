@@ -340,14 +340,18 @@ pub const fn should_check_update_on_open(auto_update: bool, busy: bool, elapsed_
     auto_update && !busy && elapsed_secs >= 60
 }
 
+/// Ranh giới "đang dùng máy" / "máy rảnh". Hai hàm dưới đây dùng chung một mốc vì giữ ấm RAM và ép
+/// trả RAM chống nhau: mốc lệch nhau thì có khoảng thời gian cả hai cùng chạy.
+const IDLE_LIMIT_MS: u32 = 60_000;
+
 /// Chỉ ép trả working set khi người dùng đã rảnh ít nhất 60 giây để tránh page fault lúc đang gõ.
 pub const fn should_trim_working_set(idle_ms: u32) -> bool {
-    idle_ms >= 60_000
+    idle_ms >= IDLE_LIMIT_MS
 }
 
 /// Ngủ các tác vụ bảo trì nền (giữ ấm RAM, quét bộ gõ đối thủ) khi máy đã rảnh >= 60 giây để tiết kiệm pin.
 pub const fn should_run_background_maintenance(idle_ms: u32) -> bool {
-    idle_ms < 60_000
+    idle_ms < IDLE_LIMIT_MS
 }
 
 /// Lùi nhịp cài đặt tự động khi thất bại liên tiếp (10 phút -> 30 phút -> dừng ở lần thứ 3 cho tới khi đổi bản).
@@ -407,6 +411,18 @@ pub const fn is_remote_foreground(
     is_remote_browser_tab: bool,
 ) -> bool {
     is_native_remote_proc || is_remote_browser_tab
+}
+
+/// Tên tiến trình đưa cho `WinSession` khi đổi cửa sổ. Tab điều khiển từ xa trong trình duyệt mang tên
+/// tiến trình của trình duyệt (`chrome.exe`), nên phải đổi sang một tên mà `is_remote_win_process`
+/// nhận ra, nếu không phiên sẽ coi là app thường và bỏ dấu chồng lên bộ gõ của máy kia.
+#[must_use]
+pub fn remote_session_process_name(proc_name: &str, is_remote_browser_tab: bool) -> &str {
+    if is_remote_browser_tab {
+        "chrome.remotedesktop.exe"
+    } else {
+        proc_name
+    }
 }
 
 /// Khi máy điều khiển đã gửi sẵn ký tự Unicode có dấu qua `VK_PACKET` (`ế`, `đ`, `ư`...),
@@ -585,12 +601,26 @@ mod tests {
         ));
     }
 
+    /// Rà soát 02/01/2027: hai ca cũ chỉ chép lại phép so `>= 60_000` của mã nguồn. Điều cần giữ là
+    /// giữ ấm RAM và ép trả RAM không bao giờ cùng chạy, và lúc đang gõ thì không trả RAM.
     #[test]
-    fn working_set_trim_requires_60s_idle() {
+    fn keeping_ram_warm_and_trimming_ram_never_happen_at_the_same_idle_time() {
+        for idle_ms in [0, 1, 5_000, 59_999, 60_000, 60_001, 300_000, u32::MAX] {
+            assert_ne!(
+                super::should_run_background_maintenance(idle_ms),
+                super::should_trim_working_set(idle_ms),
+                "rảnh {idle_ms} ms"
+            );
+        }
+        // Vừa bấm phím: giữ ấm, không trả RAM (phím kế không được dính page fault).
+        assert!(super::should_run_background_maintenance(0));
         assert!(!super::should_trim_working_set(0));
-        assert!(!super::should_trim_working_set(59_999));
+        // Mốc chủ dự án chọn là đúng 60 giây rảnh: trước mốc còn giữ ấm, từ mốc trở đi thì trả RAM.
+        assert!(super::should_run_background_maintenance(59_999));
         assert!(super::should_trim_working_set(60_000));
-        assert!(super::should_trim_working_set(300_000));
+        // Rảnh lâu: ngừng việc nền để tiết kiệm pin và trả RAM.
+        assert!(!super::should_run_background_maintenance(600_000));
+        assert!(super::should_trim_working_set(600_000));
     }
 
     #[test]
@@ -604,13 +634,6 @@ mod tests {
     }
 
     #[test]
-    fn background_maintenance_pauses_when_idle() {
-        assert!(super::should_run_background_maintenance(0));
-        assert!(super::should_run_background_maintenance(59_999));
-        assert!(!super::should_run_background_maintenance(60_000));
-    }
-
-    #[test]
     fn remote_injected_keys_never_trigger_physical_held_repeat() {
         // Phím thật giữ lì (LLKHF_INJECTED = 0) thì báo held repeat;
         // phím bơm từ Remote Desktop (LLKHF_INJECTED = 0x10) tuyệt đối không bị nuốt chữ đúp `ee/dd/oo/aa`.
@@ -620,12 +643,40 @@ mod tests {
         assert!(!super::is_physical_held_repeat(0xE7, 0x00, true));
     }
 
+    /// Rà soát 02/01/2027: ca cũ chỉ kiểm `a || b`. Điều cần giữ: cửa sổ nào bộ bắt phím coi là phiên từ
+    /// xa thì `WinSession` cũng phải coi là phiên từ xa (mặc định nhường hết cho bộ gõ máy kia), kể cả
+    /// tab điều khiển từ xa nằm trong một trình duyệt có tên tiến trình bình thường.
     #[test]
-    fn native_remote_apps_and_remote_tabs_both_mark_remote_foreground() {
-        assert!(super::is_remote_foreground(true, false));
-        assert!(super::is_remote_foreground(false, true));
-        assert!(super::is_remote_foreground(true, true));
-        assert!(!super::is_remote_foreground(false, false));
+    fn what_the_hook_calls_a_remote_window_the_session_also_treats_as_remote() {
+        use ime_protocol::{CommitMode, LayoutConfig};
+        for (proc_name, remote_tab) in [
+            ("mstsc.exe", false),
+            ("rustdesk-1.3.exe", false),
+            ("chrome.exe", true),
+            ("msedge.exe", true),
+            ("chrome.exe", false),
+            ("notepad.exe", false),
+        ] {
+            let hook_says_remote =
+                super::is_remote_foreground(crate::is_remote_win_process(proc_name), remote_tab);
+            let mut session = crate::WinSession::new(LayoutConfig::default());
+            let _ = session.on_focus_changed(&crate::WinFocusInfo {
+                hwnd: 1,
+                process_name: super::remote_session_process_name(proc_name, remote_tab).to_owned(),
+                class_name: "Chrome_WidgetWin_1".to_owned(),
+                tsf_available: false,
+            });
+            let expected = if hook_says_remote {
+                CommitMode::PassThrough
+            } else {
+                CommitMode::LegacyInject
+            };
+            assert_eq!(
+                session.active_commit_mode(),
+                expected,
+                "{proc_name} tab từ xa={remote_tab}"
+            );
+        }
     }
 
     #[test]
