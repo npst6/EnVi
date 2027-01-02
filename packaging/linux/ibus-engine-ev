@@ -62,13 +62,20 @@ REMOTE_URL_MARKERS = (
     "ultraviewer",
     "meshcentral",
 )
+REMOTE_PATH_MARKERS = ("guacamole", "novnc")
+NOT_REMOTE_HOSTS = ("github.com", "gitlab.com", "hub.docker.com", "npmjs.com")
 def is_remote_url(url: str) -> bool:
     """Kiểm tra URL trình duyệt (đọc từ AT-SPI) có phải phiên điều khiển máy từ xa không."""
     low = (url or "").strip().lower()
     if not low.startswith(("http://", "https://")):
         return False
-    host = low.split("://", 1)[1].split("/", 1)[0].split("?", 1)[0]
-    return any(marker in host or marker in low for marker in REMOTE_URL_MARKERS)
+    rest = low.split("://", 1)[1].split("?", 1)[0].split("#", 1)[0]
+    host, _, path = rest.partition("/")
+    if any(marker in host for marker in REMOTE_URL_MARKERS):
+        return True
+    # Bản tự dựng nhận qua đúng tên một thư mục trong đường dẫn; chuỗi truy vấn và trang mã nguồn,
+    # tìm kiếm chỉ nhắc tên công cụ thì không phải phiên từ xa (02/01/2027).
+    return not host.endswith(NOT_REMOTE_HOSTS) and any(part in REMOTE_PATH_MARKERS for part in path.split("/"))
 def read_atspi_context() -> tuple[str, str]:
     """Đọc tên ứng dụng và địa chỉ trang (URL) đang chọn qua AT-SPI trên Linux (GNOME/KDE Wayland & X11).
     Trả về `(app_name, url_or_empty)`; tự trả rỗng nếu máy không bật AT-SPI."""
@@ -460,6 +467,9 @@ def run_ibus_engine() -> None:
             gen = self._focus_gen
             self._app_token, self._is_remote = detect_linux_remote_session()
             self._vn_enabled = self._app_vn.get(self._app_token, True)
+            # Daemon chỉ có một cờ Việt/Anh chung: gửi lại chế độ đã nhớ của app này trước khi báo đổi ô,
+            # nếu không cầu nối nghĩ "Việt" mà daemon vẫn trả PASS cho mọi phím (02/01/2027).
+            self._send("MODE 1" if self._vn_enabled else "MODE 0")
             self._send(
                 f"FOCUS {self._app_token} {1 if self._is_password else 0} {1 if self._is_remote else 0}"
             )

@@ -18,6 +18,9 @@ def main() -> int:
         return 1
 
     checks = [
+        (".github/workflows/release.yml", "needs: [build-windows, build-linux, build-linux-arm64, test-gate, verify-windows-e2e]", "A tag with a failing test or failing Windows E2E can never publish a release"),
+        ("crates/adapter-win/src/win32_tray/hook.rs", "mouse_heartbeat();", "Mouse hook keeps its own heartbeat so it cannot mask a dead keyboard hook"),
+        ("packaging/linux/ibus-engine-ev", 'self._send("MODE 1" if self._vn_enabled else "MODE 0")\n            self._send(', "IBus bridge re-sends the per-app V/E mode to the daemon on every focus"),
         ("crates/adapter-win/src/win32_tray/hook.rs", "leave_vietnamese_layout(fg, hkl as usize)", "Windows switches away from the built-in Vietnamese IME instead of double-composing"),
         ("macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift", "leaveSystemVietnamese()", "macOS switches away from the built-in Vietnamese input source when quitRivals is on"),
         ("crates/adapter-win/src/win32_tray/tray_helpers.rs", "envi_runtime::prune_typing_reports", "Windows deletes saved typing reports after 7 days"),

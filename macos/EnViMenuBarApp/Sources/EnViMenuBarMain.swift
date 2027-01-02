@@ -130,6 +130,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var isMacBuiltinVnCached: Bool = false
     var activeRemoteHostTitle: String = ""
     var knownRemoteTitles: Set<String> = []
+    /// Tab có tên giống công cụ điều khiển từ xa nhưng địa chỉ cho thấy là trang thường (chỉ nhớ trong phiên).
+    var titlesProvenLocal: Set<String> = []
     var lastLocalTab = (key: "", at: Date.distantPast)
     var lastRemoteCheck = Date.distantPast
     /// Hai số đếm này do `engineLock` giữ.

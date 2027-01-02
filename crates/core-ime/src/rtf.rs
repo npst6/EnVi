@@ -112,7 +112,14 @@ pub fn convert_rtf_charset(rtf: &str, mode: u8) -> String {
                         // Bỏ qua `uc_skip` ký tự dự phòng sau `\uN` (thường là `?` hoặc `\'xx`)
                         let mut skipped = 0usize;
                         while skipped < uc_skip && j < bytes.len() {
-                            if bytes[j] == b'\\' && j + 3 < bytes.len() && bytes[j + 1] == b'\'' {
+                            // Chỉ nhảy 4 byte khi đúng dạng nháy thoát + hai chữ số hex; nếu sau nó là
+                            // chữ nhiều byte thì nhảy cố định sẽ cắt giữa ký tự UTF-8 (02/01/2027).
+                            if bytes[j] == b'\\'
+                                && j + 3 < bytes.len()
+                                && bytes[j + 1] == b'\''
+                                && bytes[j + 2].is_ascii_hexdigit()
+                                && bytes[j + 3].is_ascii_hexdigit()
+                            {
                                 j += 4;
                             } else if bytes[j] == b'{' || bytes[j] == b'}' {
                                 break;

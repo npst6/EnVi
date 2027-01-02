@@ -441,3 +441,40 @@ fn vni_windows_backspace_deletes_full_two_char_accented_vowel() {
         "xóa bước dấu `j` phải vẫn là chuỗi mã hóa VNI Windows (không ra Unicode thô)"
     );
 }
+
+#[test]
+fn rtf_hex_fallback_followed_by_multibyte_text_never_panics() {
+    // Rà soát 02/01/2027: sau dấu nháy thoát là chữ nhiều byte chứ không phải hai chữ số hex
+    // thì bước nhảy cố định 4 byte cắt giữa một ký tự UTF-8 và làm panic khi cắt chuỗi.
+    let with_text = [
+        r"{\rtf1\ansi\uc1 \u7871\'ế text}",
+        r"{\rtf1\ansi\uc2 \u7871\'ư\'ơ text}",
+    ];
+    for rtf in with_text {
+        assert!(
+            core_ime::convert_rtf_charset(rtf, 1).contains("text"),
+            "{rtf}"
+        );
+    }
+    let _ = core_ime::convert_rtf_charset(r"{\rtf1\uc1 \u225\'", 1);
+    let _ = core_ime::convert_rtf_charset(r"{\rtf1\uc1 \u225\'é", 1);
+}
+
+#[test]
+fn uppercase_vietnamese_heading_keeps_single_vowel_words() {
+    // Rà soát 02/01/2027: dòng tiêu đề toàn chữ hoa tiếng Việt thì "AS" là "Á" chứ không phải từ tiếng Anh.
+    for (typed, want) in [
+        ("CHAAU AS ", "CHÂU Á "),
+        ("DDOONG NAM AS ", "ĐÔNG NAM Á "),
+        ("dufng US ", "dùng US "),
+        ("US ", "US "),
+        ("heej ddieeuf hafnh OS ", "hệ điều hành OS "),
+    ] {
+        let mut engine = EnViEngine::new(LayoutConfig::default());
+        assert_eq!(
+            type_sequence(&mut engine, typed, CommitMode::LegacyInject),
+            want,
+            "{typed:?}"
+        );
+    }
+}

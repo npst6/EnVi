@@ -75,6 +75,8 @@ impl EnViEngine {
             if self.is_never_accent_word(&self.raw_ascii)
                 || (self.config.smart_restore
                     && may_restore
+                    // "CHÂU Á", "ĐÔNG NAM Á": trong tiêu đề tiếng Việt viết hoa thì "AS" là "Á" (02/01/2027).
+                    && !(self.raw_ascii == "AS" && self.line_is_uppercase_vietnamese())
                     && (is_english_exception_word(&self.raw_ascii, &self.rendered)
                         || (self.prev_word_was_english()
                             && is_english_after_english(&self.raw_ascii))

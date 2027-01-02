@@ -193,8 +193,9 @@ pub extern "C" fn envi_wasm_finalize_word() -> usize {
             }
             _ => fallback,
         };
-        let mut combined = st.committed.clone();
-        combined.push_str(&finalized);
+        // Từ vừa chốt phải vào phần đã chốt, nếu không ký tự xuống dòng ngay sau sẽ ghi đè mất nó.
+        st.committed.push_str(&finalized);
+        let combined = st.committed.clone();
         st.set_output(&combined);
         st.out_buf.len()
     })
@@ -225,6 +226,29 @@ mod tests {
         // SAFETY: `ptr` trỏ vào `out_buf` vừa ghi đủ `len` byte hợp lệ trên cùng luồng.
         let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
         String::from_utf8_lossy(bytes).into_owned()
+    }
+
+    /// Đi đúng vòng lặp của `runRustEngine` trong `docs/index.html`: gặp xuống dòng thì chốt từ rồi đẩy ký tự.
+    fn run_page(raw: &str) -> String {
+        envi_wasm_reset(0, 1);
+        let mut len = 0;
+        for ch in raw.chars() {
+            if ch == '\n' {
+                let _ = envi_wasm_finalize_word();
+            }
+            len = envi_wasm_push_char(ch as u32);
+        }
+        let ptr = envi_wasm_out_ptr();
+        // SAFETY: `ptr` trỏ vào `out_buf` vừa ghi đủ `len` byte hợp lệ trên cùng luồng.
+        let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+
+    #[test]
+    fn wasm_keeps_the_last_word_before_every_newline() {
+        // Rà soát 02/01/2027: từ cuối mỗi dòng biến mất vì chốt từ xong không nối vào phần đã chốt.
+        assert_eq!(run_page("tieengs\nvieetj"), "tiếng\nviệt");
+        assert_eq!(run_page("xin chaof\ncacs banj\n"), "xin chào\ncác bạn\n");
     }
 
     #[test]

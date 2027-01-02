@@ -260,6 +260,25 @@ class TestIBusEngine(unittest.TestCase):
             # Khi timeout phải giữ giá trị cache cũ.
             self.assertEqual(ns["detect_linux_remote_session"](), ("Code", False))
 
+    def test_remote_url_is_decided_by_host_not_by_words_in_the_page_address(self) -> None:
+        # Rà soát 02/01/2027: trang mã nguồn hay trang tìm kiếm có chữ "rustdesk", "anydesk" bị coi là phiên từ xa.
+        is_remote_url = self.ns["is_remote_url"]
+        for url in (
+            "https://remotedesktop.google.com/access/session/1",
+            "https://web.rustdesk.com/",
+            "https://guac.example.com/guacamole/#/client/1",
+            "http://192.168.1.5:6080/novnc/vnc.html",
+        ):
+            self.assertTrue(is_remote_url(url), url)
+        for url in (
+            "https://github.com/rustdesk/rustdesk",
+            "https://www.google.com/search?q=anydesk",
+            "https://github.com/novnc/noVNC",
+            "https://example.com/blog?ref=teamviewer",
+            "https://example.com/a/guacamole-recipe",
+        ):
+            self.assertFalse(is_remote_url(url), url)
+
     def test_atspi_context_probe(self) -> None:
         ns = self.ns
         gi_mod, repo_mod, _FakeIBus, FakeAtspi, _idles = _make_fake_gi()
@@ -358,6 +377,16 @@ class TestIBusEngine(unittest.TestCase):
                 self.assertTrue(eng._is_password)
                 eng.do_focus_in()
                 self.assertTrue(eng._is_password)
+                # Rà soát 02/01/2027: daemon chỉ có một cờ Việt/Anh chung, nên mỗi lần đổi app phải
+                # gửi lại chế độ đã nhớ của app đó, nếu không cầu nối nghĩ "Việt" mà daemon trả PASS.
+                self.assertIn("MODE 1", fake_proc.commands)
+                eng._app_vn[eng._app_token] = False
+                fake_proc.commands.clear()
+                eng.do_focus_in()
+                self.assertIn("MODE 0", fake_proc.commands)
+                self.assertLess(fake_proc.commands.index("MODE 0"), [c.startswith("FOCUS ") for c in fake_proc.commands].index(True))
+                eng._app_vn[eng._app_token] = True
+                eng.do_focus_in()
                 # Chờ luồng AT-SPI đẩy callback vào GLib.idle_add rồi chạy nó.
                 for _ in range(30):
                     if idle_callbacks:

@@ -317,6 +317,16 @@ pub fn hook_looks_dead(last_input_tick: u32, last_hook_tick: u32) -> bool {
     behind > 2_000 && behind < u32::MAX / 2
 }
 
+/// Hook chuột còn sống làm mới nhịp chung nên che mất việc riêng hook bàn phím bị gỡ (02/01/2027).
+/// Chỉ kết luận khi thao tác cuối của hệ thống đến SAU lần cuối hook chuột chạy, tức là một phím:
+/// phím đó mà hook bàn phím không thấy thì hook đã chết. Thao tác cuối là chuột thì chưa biết.
+pub fn keyboard_hook_looks_dead(last_input_tick: u32, keyboard_tick: u32, mouse_tick: u32) -> bool {
+    let since_mouse = last_input_tick.wrapping_sub(mouse_tick);
+    hook_looks_dead(last_input_tick, keyboard_tick)
+        && since_mouse > 50
+        && since_mouse < u32::MAX / 2
+}
+
 /// Phân tích thẻ phiên bản chặt dạng `vX.Y.Z` / `X.Y.Z` (từ chối định dạng lạ để chèn URL an toàn).
 pub fn parse_semver_tag(tag: &str) -> Option<(u32, u32, u32)> {
     let t = tag.trim();

@@ -362,6 +362,15 @@ impl EnViEngine {
         self.committed.iter().any(|w| !w.rendered.is_ascii())
     }
 
+    /// Dòng đang gõ là tiêu đề tiếng Việt viết hoa: có chữ mang dấu và không có chữ thường nào.
+    pub(super) fn line_is_uppercase_vietnamese(&self) -> bool {
+        self.line_has_vietnamese()
+            && !self
+                .committed
+                .iter()
+                .any(|w| w.rendered.chars().any(char::is_lowercase))
+    }
+
     /// Từ ngay trước dấu cách vừa rồi là từ tiếng Anh (chỉ ASCII chữ cái, gồm cả `"I"`/`"a"` hoặc ≥ 2 chữ
     /// có dấu hiệu tiếng Anh như đã hoàn tác/ngoại lệ/chứa phụ âm không phải Việt).
     pub(super) fn prev_word_was_english(&self) -> bool {

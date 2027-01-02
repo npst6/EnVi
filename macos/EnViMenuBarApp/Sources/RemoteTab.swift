@@ -73,6 +73,12 @@ enum RemoteTab {
         return titleMarkers.contains { lower.contains($0) }
     }
 
+    /// Tên tab chỉ là gợi ý lúc trang chưa trả lời. Địa chỉ đã cho biết là trang thường thì tin địa chỉ:
+    /// trang tìm kiếm hay bài viết có chữ "teamviewer" trong tên không phải phiên từ xa (02/01/2027).
+    static func settle(_ byAddress: Kind, titleLooksRemote: Bool) -> Kind {
+        byAddress == .unknown && titleLooksRemote ? .remote : byAddress
+    }
+
     static func kind<Node: PageNode>(window: Node, focused: Node?) -> Kind {
         if let document = window.text("AXDocument") ?? nil, isRemote(url: document) { return .remote }
         var node = focused

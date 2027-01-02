@@ -41,20 +41,14 @@ Nguồn: đọc mã, chưa chạy. Mục có ✔ đã mở mã đối chiếu; m
 
 | Việc | Vì sao | Coi là xong khi |
 |---|---|---|
-| ✔ Chặn phát hành bằng kiểm thử trong `release.yml` | `publish-release` chỉ chờ các job build, không có `cargo test`/clippy; `verify-windows-e2e` không nằm trong `needs`; tự cập nhật mặc định bật nên thẻ lỗi tới máy người dùng | Thẻ có ca kiểm đỏ thì không tạo được release |
 | ✔ `scripts/release_fast.py` phát hành bản chưa kiểm | Dựng exe trước khi nâng phiên bản nên exe mang số cũ, không chạy verify; từ 02/01 chỉ còn là bản thử nên không tới người dùng | Exe mang đúng số phiên bản; có chạy ít nhất `verify.sh --fast` trước khi đẩy thẻ |
 | Xác định khóa Ed25519 nằm ở secret mức repo hay environment `release` | `release.py:109` và `bootstrap-dev.py:45` dò bằng `gh secret list --repo`; nếu ở mức repo thì lớp người duyệt vô tác dụng, mọi thẻ `v*` đều được ký tự động | Khóa chỉ ở environment có người duyệt, tài liệu ghi đúng |
 | ✔ Bản Mac không bật Hardened Runtime | `build_menubar_app.sh:150` bỏ `--options runtime` với chứng chỉ tự ký, tiến trình khác chèn được mã vào app có quyền Trợ năng; script cài tự gỡ kiểm dịch | Có ký Developer ID + notarize (cần secret ở mục Để sau), hoặc ghi rõ rủi ro trong `SECURITY.md` |
 | Guard bài học và lá chắn chỉ dò chuỗi con | `check-lessons-guard.py` có 114 phép `needle in txt`, `autopilot.py:157-185` tương tự; comment cũng thỏa (vd `"macos-15"` khớp `macos-15-intel`) | Guard của lỗi hành vi được thay bằng ca kiểm chạy thật; phần dò chuỗi còn lại khớp theo ngữ cảnh |
 | ✔ Dấu nối sau từ không dấu khóa cả cụm thành chữ thô | `core-ime/src/engine.rs:537,629`: `anh/chij`, `nam/nuwx`, `TP.DDaf`, `Anh-Vieetj` không ra dấu; ca kiểm chỉ có `vieetj/anh` | Các cụm trên ra đúng, `e-sim`, `U-23`, URL, email vẫn giữ nguyên |
-| ✔ Nguyên âm đơn viết hoa bị trả về tiếng Anh | `smart_restore.rs:393`: `AS/OS/US/IS/OF/IF/OR` luôn trả chữ thô nên `CHAAU AS` ra `CHÂU AS` | Dòng toàn chữ hoa tiếng Việt ra `CHÂU Á`; `OS`, `US` trong câu tiếng Anh vẫn giữ |
-| ✔ Bộ chuyển RTF có thể panic | `rtf.rs:115` nhảy `j += 4` sau dấu nháy thoát không kiểm hai byte hex ASCII; đầu vào như `\u7871\'ế` cắt giữa UTF-8 | Có ca đỏ với đầu vào đó, hàm trả kết quả không panic |
 | Từ điển âm tiết hợp lệ là tổ hợp sinh máy | `sync-dictionaries.py:205-228` sinh 21.479 mục, có `bứp`, `thyn`, `đym`; âm tiết vô nghĩa chặn việc trả về tiếng Anh; `test`→`tét`, `list`→`lít` sau từ tiếng Việt | Danh sách lấy từ nguồn có thật; có số đo tỉ lệ từ Anh thường gặp bị đổi trước và sau |
 | Windows ghi "TSF-first" nhưng chưa có TSF | `hook.rs:333` luôn `tsf_available: false`; `EnViTsfDll.cpp` không đăng ký, không được build, bị bộ cài xóa | Hoặc làm TSF chạy thật, hoặc sửa mọi tài liệu thành hook + `SendInput` và bỏ DLL |
 | Hook phím, hook chuột, khay và Cài đặt chung một luồng | `win32_tray/window.rs:557-582`: đọc cấu hình + DPAPI, hộp chọn tệp, chuyển mã clipboard 2 triệu ký tự làm đứng phím toàn máy | Việc chậm chạy ở luồng khác; có số đo thời gian hook khi mở hộp chọn tệp |
-| ✔ Bộ canh hook chết bị chuột che | `hook_helpers.rs:114-119`: hook chuột cũng cập nhật `LAST_HOOK_TICK`; Windows gỡ riêng hook bàn phím thì rê chuột là không cài lại | Nhịp bàn phím và chuột tách riêng, có ca kiểm cho hàm quyết định |
-| ✔ Nhận diện điều khiển từ xa theo tiêu đề và chuỗi con URL | `RemoteTab.swift:39,71` (tiêu đề chứa `teamviewer`, `anydesk`…) và `ibus-engine-ev:37-71` (`github.com/rustdesk`) làm trang thường ra chữ thô | Mọi nền tảng dùng chung `url_is_remote_desktop` của `envi-runtime`; trang tìm kiếm có các từ đó vẫn gõ được dấu |
-| ✔ Linux: nhớ V/E theo app lệch với daemon | `ibus-engine-ev:462-465` khôi phục `_vn_enabled` nhưng chỉ gửi `FOCUS`, không gửi `MODE` | Đổi app xong gõ đúng chế độ đã nhớ, có ca kiểm với daemon thật |
 | Linux: giao thức dòng không có số thứ tự | `ibus-engine-ev:389-400`: daemon khởi động chậm hơn 0,6 giây thì câu trả lời lệch một nhịp (chưa tái hiện) | Mỗi lệnh có mã, trả lời lệch bị bỏ; có ca kiểm daemon chậm |
 
 ### Trung bình
@@ -81,7 +75,6 @@ Nguồn: đọc mã, chưa chạy. Mục có ✔ đã mở mã đối chiếu; m
 | fcitx5 cài tệp cấu hình nhưng thiếu `envi.so` | `install-linux.sh:156-160`; `build_deb.sh:65` tìm sai thư mục so với `ci.yml:204` | Hoặc đóng gói đủ, hoặc không cài tệp cấu hình và bỏ chữ fcitx5 khỏi README |
 | APK Android luôn là bản debug, đường release chưa từng chạy | `build_apk.sh:67-81`; `build.gradle.kts:36-41` bật minify không có luật giữ cho JNI | Có bản release ký ổn định, hoặc ghi rõ là bản thử |
 | iOS và EnViIMK ghi quá thực tế | `packaging/ios/` chỉ 3 tệp, không có dự án Xcode; `EnViIMKController.swift:3-4` nói chạy khi bị khóa bàn phím nhưng `imk_controller.rs:395` vẫn nhường | Tiêu đề tệp và README ghi đúng trạng thái |
-| Bản gõ thử web mất từ cuối trước mỗi lần xuống dòng | `envi-wasm/src/lib.rs:169-201`: `envi_wasm_finalize_word` không nối vào `st.committed` | Có ca kiểm nhiều dòng đạt |
 | Ca kiểm yếu ở chỗ rủi ro nhất | Hook/updater/clipboard Windows và khoảng 2.700 dòng Swift không có ca hành vi; `fuzz_stress_tests.rs:39,61` lệch epoch nên VNI/VIQR không vào lõi; `adversarial_100_cases_tests.rs:411-420,610-615` không khẳng định gì | Fuzz vào tới lõi cho cả ba kiểu gõ; tách hàm quyết định của hook/updater ra để kiểm |
 | Quét đủ `ENVI_QUET_DU` không chạy ở đâu | `delete_retype_tests.rs:232`, `human_typing_tests.rs:273` mặc định chỉ chạy mẫu | Chạy trong job đêm |
 | CI chỉ xét commit cuối, bot đẩy thẳng main | `ci.yml:45` dùng `HEAD~1..HEAD`; `auto-format.yml`, `update-readme.yml` đẩy kèm `[skip ci]`; action ngoài `release.yml` chưa ghim SHA; build phát hành thiếu `--locked` | So với commit đã kiểm gần nhất; mọi action ghim SHA |

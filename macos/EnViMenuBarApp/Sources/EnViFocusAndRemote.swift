@@ -281,7 +281,7 @@ extension EnViMenuBarAppDelegate {
         let title = (extractAXString(winElem, attr: kAXTitleAttribute as String) ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let baseTitle = Self.stripBrowserSuffix(title)
-        if !title.isEmpty && (knownRemoteTitles.contains(title) || knownRemoteTitles.contains(baseTitle) || matchesConfiguredRemoteHost(title) || RemoteTab.isRemote(title: title)) {
+        if !title.isEmpty && (knownRemoteTitles.contains(title) || knownRemoteTitles.contains(baseTitle) || matchesConfiguredRemoteHost(title) || (RemoteTab.isRemote(title: title) && !titlesProvenLocal.contains(baseTitle))) {
             return (true, baseTitle)
         }
         return (false, baseTitle)
@@ -558,13 +558,30 @@ extension EnViMenuBarAppDelegate {
         let key = "\(pid):\(title)"
         // Chỉ nhớ ngắn hạn: tên tab giữ nguyên mà trang bên trong vẫn đổi được.
         if key == lastLocalTab.key, Date().timeIntervalSince(lastLocalTab.at) < 2 { return (.local, "") }
-        let kind = (RemoteTab.isRemote(title: title) || matchesConfiguredRemoteHost(title))
-            ? .remote : RemoteTab.kind(window: window, focused: root.element(kAXFocusedUIElementAttribute))
-        if kind == .remote { rememberRemoteTitle(title) }
+        // Máy do người dùng tự khai thì tin tên tab; còn tên chỉ giống tên công cụ thì phải hỏi địa chỉ.
+        let looksRemote = RemoteTab.isRemote(title: title)
+        let kind: RemoteTab.Kind = matchesConfiguredRemoteHost(title)
+            ? .remote
+            : RemoteTab.settle(
+                RemoteTab.kind(window: window, focused: root.element(kAXFocusedUIElementAttribute)),
+                titleLooksRemote: looksRemote
+            )
+        let base = Self.stripBrowserSuffix(title)
+        if kind == .remote {
+            rememberRemoteTitle(title)
+            DispatchQueue.main.async { [weak self] in self?.titlesProvenLocal.remove(base) }
+        }
         if kind == .local {
             lastLocalTab = (key, Date())
-            let base = Self.stripBrowserSuffix(title)
-            DispatchQueue.main.async { [weak self] in self?.knownRemoteTitles.remove(base) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.knownRemoteTitles.remove(base)
+                // Nhớ lại để lần kiểm nhanh theo tên sau không bật nhầm chế độ từ xa cho tab này nữa.
+                if looksRemote {
+                    if self.titlesProvenLocal.count >= 32 { self.titlesProvenLocal.removeAll() }
+                    self.titlesProvenLocal.insert(base)
+                }
+            }
         }
         return (kind, kind == .remote ? title : "")
     }

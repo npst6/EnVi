@@ -711,7 +711,7 @@ unsafe extern "system" fn hook_watchdog(_: *mut c_void, _: u32, _: usize, _: u32
     };
     // SAFETY: info là con trỏ ra hợp lệ, cb_size đúng kích thước.
     if unsafe { GetLastInputInfo(&mut info) } != 0
-        && envi_runtime::hook_looks_dead(info.dw_time, LAST_HOOK_TICK.load(Ordering::Relaxed))
+        && keyboard_hook_looks_dead(info.dw_time)
     {
         let _ = catch_unwind(AssertUnwindSafe(install_hooks));
     }
@@ -769,7 +769,7 @@ unsafe extern "system" fn on_focus_changed(
 }
 
 unsafe extern "system" fn ll_mouse_proc(code: i32, w_param: usize, l_param: isize) -> isize {
-    hook_heartbeat();
+    mouse_heartbeat();
     if code >= 0
         && (w_param == WM_LBUTTONDOWN || w_param == WM_LBUTTONUP || w_param == WM_RBUTTONDOWN)
     {

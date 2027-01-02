@@ -58,6 +58,11 @@ enum Runner {
         let manyTabs = (0..<220).map { i in Node(["AXRole": "AXButton", "AXTitle": "Tab \(i)"]) }
         let busyChrome = Node(["AXRole": "AXWindow"], [Node(["AXRole": "AXGroup"], manyTabs + [page(session)])])
         check("cửa sổ Chrome nhiều tab", RemoteTab.kind(window: busyChrome, focused: nil), .remote)
+        // Rà soát 02/01/2027: tên tab có chữ "teamviewer" mà địa chỉ là trang thường thì không phải phiên từ xa.
+        check("tên giống mà trang thường", RemoteTab.settle(.local, titleLooksRemote: true), .local)
+        check("tên giống, trang chưa trả lời", RemoteTab.settle(.unknown, titleLooksRemote: true), .remote)
+        check("tên thường, trang chưa trả lời", RemoteTab.settle(.unknown, titleLooksRemote: false), .unknown)
+        check("địa chỉ từ xa", RemoteTab.settle(.remote, titleLooksRemote: false), .remote)
         if failures > 0 { exit(1) }
         print("REMOTE_TAB_OK")
     }

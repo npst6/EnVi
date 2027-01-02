@@ -436,3 +436,23 @@ fn remote_hosts_empty_does_not_resurrect_known_remote_hosts_and_url_handles_fqdn
     assert!(!is_valid_macro_key("c++"));
     assert!(!is_valid_macro_key("a b"));
 }
+
+/// Rà soát 02/01/2027: hook chuột còn sống không được che việc hook bàn phím đã bị Windows gỡ.
+#[test]
+fn mouse_activity_does_not_hide_a_dead_keyboard_hook() {
+    // Thao tác cuối là phím (chuột im từ trước) mà hook bàn phím không thấy: đã chết.
+    assert!(keyboard_hook_looks_dead(10_000, 1_000, 5_000));
+    assert!(keyboard_hook_looks_dead(10_000, 1_000, 1_000));
+    // Thao tác cuối là chuột: chưa biết có phím nào bị lỡ không, không cài lại bừa.
+    assert!(!keyboard_hook_looks_dead(10_000, 1_000, 10_000));
+    assert!(!keyboard_hook_looks_dead(10_000, 1_000, 10_015));
+    assert!(!keyboard_hook_looks_dead(10_000, 1_000, 9_990));
+    // Hook bàn phím vừa chạy: còn sống.
+    assert!(!keyboard_hook_looks_dead(10_000, 9_900, 5_000));
+    // Tick 32-bit quay vòng.
+    assert!(keyboard_hook_looks_dead(
+        5_000,
+        u32::MAX - 100,
+        u32::MAX - 3_000
+    ));
+}

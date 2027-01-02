@@ -148,10 +148,25 @@ fn leave_vietnamese_layout(fg: *mut c_void, hkl: usize) -> bool {
 static KB_HOOK: AtomicUsize = AtomicUsize::new(0);
 static MOUSE_HOOK: AtomicUsize = AtomicUsize::new(0);
 static LAST_HOOK_TICK: AtomicU32 = AtomicU32::new(0);
+/// Nhịp riêng của hook chuột: gộp chung thì rê chuột che mất việc hook bàn phím đã chết.
+static LAST_MOUSE_HOOK_TICK: AtomicU32 = AtomicU32::new(0);
 
 fn hook_heartbeat() {
     // SAFETY: GetTickCount không nhận tham số.
     LAST_HOOK_TICK.store(unsafe { GetTickCount() }, Ordering::Relaxed);
+}
+
+fn mouse_heartbeat() {
+    // SAFETY: GetTickCount không nhận tham số.
+    LAST_MOUSE_HOOK_TICK.store(unsafe { GetTickCount() }, Ordering::Relaxed);
+}
+
+fn keyboard_hook_looks_dead(last_input_tick: u32) -> bool {
+    envi_runtime::keyboard_hook_looks_dead(
+        last_input_tick,
+        LAST_HOOK_TICK.load(Ordering::Relaxed),
+        LAST_MOUSE_HOOK_TICK.load(Ordering::Relaxed),
+    )
 }
 
 /// Gỡ (nếu có) rồi cài lại hai hook; phải chạy trên luồng bơm thông điệp.
@@ -185,4 +200,5 @@ fn install_hooks() {
         }
     });
     hook_heartbeat();
+    mouse_heartbeat();
 }
