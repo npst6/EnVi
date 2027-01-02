@@ -341,6 +341,15 @@ class TestLinuxUpdater(unittest.TestCase):
                 # 02/01/2027: luồng nền phải trao hàm đo thời gian rảnh để kiểm lại ngay trước `ibus restart`.
                 m_upd.assert_called_once_with("v0.2.0", "ev-ime-daemon", idle_seconds=idle_fn)
 
+    def test_fcitx5_source_is_one_whole_file(self) -> None:
+        # 02/01/2027: một lần ghi đè để sót đuôi tệp cũ phía sau, máy Mac không biên dịch C++ này
+        # nên chỉ CI Linux phát hiện. Tệp phải kết thúc đúng ở macro đăng ký và ngoặc phải cân.
+        src = (pathlib.Path(__file__).resolve().parent / "fcitx5" / "envi_fcitx5.cpp").read_text(encoding="utf-8")
+        self.assertEqual(src.count("FCITX_ADDON_FACTORY("), 1)
+        self.assertTrue(src.rstrip().endswith("FCITX_ADDON_FACTORY(envi::EnViEngineFactory);"))
+        self.assertEqual(src.count("class DaemonPipe"), 1)
+        self.assertEqual(src.count("{"), src.count("}"))
+
     def test_learned_words_from_the_core_are_kept_on_disk(self) -> None:
         # Rà soát 02/01/2027: từ tự học chỉ Windows ghi xuống đĩa, Linux quên khi thoát.
         import ev_settings_data as cfg_data
