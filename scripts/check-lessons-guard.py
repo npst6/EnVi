@@ -209,6 +209,12 @@ def main() -> int:
         sys.stderr.write("FAIL: updater.rs must not set ExcludeClipboardContentFromMonitorProcessing (breaks remote clipboard sync)\n")
         return 1
 
+    # macOS 27: chú giải của biểu tượng thanh menu tự nổi giữa màn hình dù không rê chuột (02/01/2027).
+    for swift in sorted((ROOT / "macos/EnViMenuBarApp/Sources").glob("*.swift")):
+        if re.search(r"(btn|button\??)\.toolTip\s*=", swift.read_text(encoding="utf-8")):
+            sys.stderr.write(f"FAIL: {swift.name} sets a status item toolTip (floats around the screen on macOS 27)\n")
+            return 1
+
     print(f"LESSONS_GUARD_OK ({len(checks)} critical past-bug invariants verified)")
     return 0
 

@@ -417,6 +417,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         return img
     }
 
+    /// Không đặt `toolTip` cho biểu tượng: trên macOS 27 khung chú giải tự nổi giữa màn hình dù không rê chuột
+    /// (02/01/2027). Trạng thái đã có trong menu; VoiceOver đọc qua nhãn trợ năng.
     func updateStatusIcon() {
         guard let btn = statusItem?.button else { return }
         btn.title = ""
@@ -425,32 +427,24 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
         if eventTap == nil || !wasTrusted {
             btn.image = makeWarningStatusBadge()
             btn.imagePosition = .imageOnly
-            btn.toolTip = EnViL10n.t(
+            btn.setAccessibilityLabel(EnViL10n.t(
                 lang,
                 vi: "EnVi: Thiếu quyền Trợ năng (bấm để cấp quyền)",
                 en: "EnVi: Missing Accessibility Permission (click to grant)"
-            )
+            ))
             return
         }
         if !keyboardHolder.isEmpty {
             btn.image = makeWarningStatusBadge()
             btn.imagePosition = .imageOnly
-            btn.toolTip = "\(keyboardHeldText) — \(keyboardHeldHint)"
+            btn.setAccessibilityLabel("\(keyboardHeldText) — \(keyboardHeldHint)")
             return
         }
         btn.image = makeStatusBarBadge(vietnamese: config.vietnameseEnabled)
         btn.imagePosition = .imageOnly
-        let hk: String
-        switch config.toggleHotkey {
-        case "opt+z": hk = "Option+Z"
-        case "ctrl+shift+e": hk = "Ctrl+Shift+E"
-        case "cmd+shift+e": hk = "Cmd+Shift+E"
-        case "ctrl+opt+e": hk = "Ctrl+Option+E"
-        default: hk = "Ctrl+Shift"
-        }
-        btn.toolTip = config.vietnameseEnabled
-            ? EnViL10n.t(lang, vi: "EnVi: Tiếng Việt (\(hk) để đổi)", en: "EnVi: Vietnamese (\(hk) to toggle)")
-            : EnViL10n.t(lang, vi: "EnVi: Tiếng Anh (\(hk) để đổi)", en: "EnVi: English (\(hk) to toggle)")
+        btn.setAccessibilityLabel(config.vietnameseEnabled
+            ? EnViL10n.t(lang, vi: "EnVi: Tiếng Việt", en: "EnVi: Vietnamese")
+            : EnViL10n.t(lang, vi: "EnVi: Tiếng Anh", en: "EnVi: English"))
     }
 
     var keyboardHeldText: String {
