@@ -355,6 +355,63 @@ class TestLinuxUpdater(unittest.TestCase):
             self.assertEqual(orig_sealed, after_sealed)
 
 
+class TestPackaging(unittest.TestCase):
+    """Chốt chặn cho phần đóng gói Linux (rà soát 02/01/2027)."""
+
+    ROOT = LINUX_DIR.parent.parent
+
+    def _read(self, rel: str) -> str:
+        return (self.ROOT / rel).read_text(encoding="utf-8")
+
+    def test_fcitx5_is_registered_only_when_the_addon_library_exists(self) -> None:
+        # install-linux.sh từng chép hai tệp .conf của fcitx5 mà không có envi.so: fcitx5 hiện một bộ gõ
+        # "EnVi" chọn vào là không gõ được gì.
+        import re
+        import subprocess
+        script = self._read("scripts/install-linux.sh")
+        found = re.search(r"^find_fcitx5_addon\(\) \{\n.*?^\}\n", script, re.S | re.M)
+        self.assertIsNotNone(found, "install-linux.sh phải có hàm find_fcitx5_addon")
+        with tempfile.TemporaryDirectory() as td:
+            empty, has = pathlib.Path(td) / "trong", pathlib.Path(td) / "co"
+            empty.mkdir()
+            has.mkdir()
+            (has / "envi.so").write_bytes(b"\x7fELF")
+
+            def run(dirs: str) -> subprocess.CompletedProcess:
+                return subprocess.run(
+                    ["bash", "-c", found.group(0) + "find_fcitx5_addon"],
+                    env={"PATH": "/usr/bin:/bin", "ENVI_FCITX5_ADDON_DIRS": dirs},
+                    capture_output=True, text=True, check=False,
+                )
+            missing = run(str(empty))
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertEqual(missing.stdout, "")
+            present = run(f"{empty} {has}")
+            self.assertEqual((present.returncode, present.stdout.strip()), (0, str(has / "envi.so")))
+        self.assertIn("if FCITX5_ADDON=\"$(find_fcitx5_addon)\"; then", script)
+
+    def test_deb_takes_the_fcitx5_addon_from_the_ci_build_directory_too(self) -> None:
+        deb = self._read("packaging/linux/build_deb.sh")
+        self.assertIn("packaging/linux/fcitx5/build/envi.so", deb)
+        self.assertIn("dist/fcitx5-build/envi.so", deb)
+
+    def test_no_installer_ships_the_library_nothing_loads(self) -> None:
+        # libadapter_linux.so không có ký hiệu extern "C" nào và không tiến trình nào nạp nó.
+        for rel in ("scripts/install-linux.sh", "packaging/linux/build_deb.sh", "packaging/linux/PKGBUILD"):
+            installs = [line for line in self._read(rel).splitlines()
+                        if "libadapter_linux.so" in line and line.lstrip().startswith("install ")]
+            self.assertEqual(installs, [], rel)
+        self.assertNotIn("libadapter_linux.so", self._read("packaging/linux/ev_updater.py"))
+
+    def test_descriptions_do_not_claim_fully_offline_while_updates_default_on(self) -> None:
+        # Tự cập nhật bật sẵn và gọi GitHub, nên mô tả gói không được ghi "100% offline";
+        # phải cùng ý với .github/SECURITY.md: lõi gõ ngoại tuyến, tự cập nhật tắt được.
+        for rel in ("ev.xml", "ev.desktop", "io.github.npst6.EV.metainfo.xml", "build_deb.sh", "PKGBUILD",
+                    "snapcraft.yaml", "ibus-engine-ev"):
+            self.assertNotIn("100% offline", self._read(f"packaging/linux/{rel}"), rel)
+        self.assertIn("KHÔNG DÙNG ĐƯỢC", self._read("packaging/linux/snapcraft.yaml"))
+
+
 def run_all() -> None:
     suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
     result = unittest.TextTestRunner(verbosity=1).run(suite)

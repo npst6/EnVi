@@ -73,7 +73,8 @@ class Fcitx5EnViBridge:
             bin_path = find_daemon_binary()
             if not bin_path:
                 return None
-            cmd = [bin_path]
+            # Cho bộ lõi biết khung bộ gõ đang gọi nó (bản cũ bỏ qua tham số lạ).
+            cmd = [bin_path, "--frontend=fcitx5"]
         self._proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,

@@ -16,7 +16,7 @@
       <author>Nguyen Phuc Son Tung</author>
       <layout>us</layout>
       <longname>EnVi (Vietnamese Rust IME)</longname>
-      <description>100% offline Vietnamese Input Method Engine written in Rust</description>
+      <description>Vietnamese Input Method Engine written in Rust; offline typing core, auto-update can be turned off</description>
       <rank>99</rank>
     </engine>
   </engines>

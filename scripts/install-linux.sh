@@ -123,7 +123,8 @@ if ! python3 -c "import gi; gi.require_version('Gtk', '3.0'); from gi.repository
     echo "  Debian, Ubuntu: sudo apt install python3-gi gir1.2-gtk-3.0"
     echo "  Fedora: sudo dnf install python3-gobject gtk3 · Arch: sudo pacman -S python-gobject gtk3"
 fi
-install -m 644 "$TMP_DIR/EnVi-linux/libadapter_linux.so" "$HOME/.local/lib/libadapter_linux.so"
+# Bản trước chép libadapter_linux.so vào đây dù không tiến trình nào nạp nó (rà soát 02/01/2027): dọn đi.
+rm -f "$HOME/.local/lib/libadapter_linux.so"
 install -m 644 "$TMP_DIR/EnVi-linux/io.github.npst6.EV.metainfo.xml" "$HOME/.local/share/metainfo/io.github.npst6.EV.metainfo.xml"
 if [ -f "$TMP_DIR/EnVi-linux/ev.desktop" ]; then
     # Ghi đường dẫn tuyệt đối tới ~/.local/bin/ev-settings để bấm từ app launcher hoạt động ngay cả khi ~/.local/bin chưa vào PATH GUI.
@@ -153,10 +154,32 @@ if command -v ibus >/dev/null 2>&1; then
     sleep 1
     ibus engine ev-telex 2>/dev/null || true
 fi
+# Thư viện phần bổ trợ fcitx5 của EnVi (envi.so), do gói .deb hoặc bản tự biên dịch cài vào hệ thống.
+# In đường dẫn nếu có. ENVI_FCITX5_ADDON_DIRS chỉ để ca kiểm trỏ sang thư mục tạm.
+find_fcitx5_addon() {
+    local dir
+    for dir in ${ENVI_FCITX5_ADDON_DIRS:-/usr/lib/fcitx5 /usr/lib64/fcitx5 /usr/lib/*/fcitx5 /usr/local/lib/fcitx5}; do
+        if [ -f "$dir/envi.so" ]; then
+            printf '%s\n' "$dir/envi.so"
+            return 0
+        fi
+    done
+    return 1
+}
+# Gói tải về không có envi.so. Rà soát 02/01/2027: bản trước vẫn chép hai tệp .conf, nên fcitx5 hiện một
+# bộ gõ "EnVi" không có phần bổ trợ, chọn vào là không gõ được. Nay chỉ đăng ký khi thư viện đã có sẵn.
+# UNVERIFIED_ON_HOST: chưa chạy trên máy Linux có fcitx5.
 if [ -d "$TMP_DIR/EnVi-linux/fcitx5" ] && command -v fcitx5 >/dev/null 2>&1; then
-    mkdir -p "$HOME/.local/share/fcitx5/inputmethod" "$HOME/.local/share/fcitx5/addon"
-    install -m 644 "$TMP_DIR/EnVi-linux/fcitx5/envi.conf" "$HOME/.local/share/fcitx5/inputmethod/envi.conf"
-    install -m 644 "$TMP_DIR/EnVi-linux/fcitx5/envi-addon.conf" "$HOME/.local/share/fcitx5/addon/envi.conf"
+    if FCITX5_ADDON="$(find_fcitx5_addon)"; then
+        mkdir -p "$HOME/.local/share/fcitx5/inputmethod" "$HOME/.local/share/fcitx5/addon"
+        install -m 644 "$TMP_DIR/EnVi-linux/fcitx5/envi.conf" "$HOME/.local/share/fcitx5/inputmethod/envi.conf"
+        install -m 644 "$TMP_DIR/EnVi-linux/fcitx5/envi-addon.conf" "$HOME/.local/share/fcitx5/addon/envi.conf"
+        echo "fcitx5: đã đăng ký EnVi (phần bổ trợ: $FCITX5_ADDON)."
+    else
+        rm -f "$HOME/.local/share/fcitx5/inputmethod/envi.conf" "$HOME/.local/share/fcitx5/addon/envi.conf"
+        echo "fcitx5: chưa có phần bổ trợ envi.so nên không đăng ký EnVi với fcitx5. Hãy dùng IBus,"
+        echo "  hoặc tự biên dịch packaging/linux/fcitx5 (cmake) rồi chạy lại trình cài này."
+    fi
 fi
 # Auto-activate `ev-telex` input source on GNOME desktops so user needs zero manual Settings clicks
 if command -v gsettings >/dev/null 2>&1; then

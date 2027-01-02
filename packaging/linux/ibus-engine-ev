@@ -756,7 +756,7 @@ def run_ibus_engine() -> None:
             IBus.EngineDesc.new(
                 "ev-telex",
                 "EnVi (Vietnamese Rust IME)",
-                "100% offline Vietnamese Input Method Engine written in Rust",
+                "Vietnamese Input Method Engine written in Rust; offline typing core, auto-update can be turned off",
                 "vi",
                 "MIT OR Apache-2.0",
                 "Nguyen Phuc Son Tung",
