@@ -97,6 +97,35 @@ enum Runner {
         lockedOut = true
         check("da phuc hoi thi giu trong cache", bytes(cache.getOrLoad { lockedOut ? nil : recovered }), bytes(recovered))
 
+        // 02/01/2027: quá 200 app thì phải bỏ app được nhớ lâu nhất, không phải app có tên đứng đầu bảng chữ cái.
+        var remembered = PrivateSettings()
+        remembered.appInputStates["zzz.cu-nhat"] = false
+        for index in 0..<199 { remembered.appInputStates["m.app.\(index)"] = true }
+        remembered.appInputStates["aaa.moi-nhat"] = false
+        check("van giu 200 app", remembered.appInputStates.count, 200)
+        check("app moi nhat con du ten dung dau", remembered.appInputStates["aaa.moi-nhat"], false)
+        check("app cu nhat bi bo", remembered.appInputStates["zzz.cu-nhat"], nil)
+        // Đổi trạng thái một app là vừa dùng tới nó: app kế tiếp mới là cũ nhất.
+        remembered.appInputStates["m.app.0"] = false
+        remembered.appInputStates["bbb.them"] = true
+        check("app vua doi khong bi bo", remembered.appInputStates["m.app.0"], false)
+        check("bo app cu ke tiep", remembered.appInputStates["m.app.1"], nil)
+        // Thứ tự phải sống qua lần ghi / đọc tệp.
+        testKey = mine
+        var orderFile = File()
+        orderFile.stored.settings = remembered
+        var reopened = read(write(orderFile)).stored.settings
+        check("doc lai du 200 app", reopened.appInputStates.count, 200)
+        reopened.appInputStates["ccc.sau-khi-mo-lai"] = true
+        check("mo lai van bo dung app cu nhat", reopened.appInputStates["m.app.2"], nil)
+        check("mo lai khong bo app moi", reopened.appInputStates["aaa.moi-nhat"], false)
+        // Tệp của bản trước chưa ghi thứ tự: vẫn đọc đủ, app chưa rõ thứ tự coi là cũ hơn app mới thêm.
+        var legacy = read(Data(#"{"appInputStates":{"b.cu":false,"a.cu":true}}"#.utf8)).stored.settings
+        check("tep cu doc du", legacy.appInputStates, ["b.cu": false, "a.cu": true])
+        for index in 0..<199 { legacy.appInputStates["n.app.\(index)"] = true }
+        check("tep cu: bo app chua ro thu tu truoc", legacy.appInputStates["a.cu"], nil)
+        check("tep cu: app moi them con", legacy.appInputStates["n.app.198"], true)
+
         print(failures == 0 ? "SECRET_OK" : "SECRET_FAILED \(failures)")
         exit(failures == 0 ? 0 : 1)
     }
