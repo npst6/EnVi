@@ -351,6 +351,8 @@ extern "system" {
     fn GetAsyncKeyState(v_key: i32) -> i16;
     fn GetKeyState(n_virt_key: i32) -> i16;
     fn GetKeyboardLayout(id_thread: u32) -> *mut c_void;
+    fn GetKeyboardLayoutList(n_buff: i32, lp_list: *mut *mut c_void) -> i32;
+    fn LoadKeyboardLayoutW(pwsz_klid: *const u16, flags: u32) -> *mut c_void;
     fn ToUnicodeEx(
         w_virt_key: u32,
         w_scan_code: u32,

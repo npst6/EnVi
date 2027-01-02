@@ -79,3 +79,27 @@ fn reloading_the_same_config_keeps_the_word_being_typed() {
         s.typing_report()
     );
 }
+
+/// Tệp đoạn gõ chứa chữ thật: cửa FFI mà app Mac gọi phải xóa đúng tệp quá 7 ngày, chịu được NULL.
+#[test]
+#[allow(unsafe_code)]
+fn ffi_prunes_only_expired_typing_reports() {
+    use adapter_mac::ffi::envi_mac_prune_typing_reports;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let dir = std::env::temp_dir().join(format!("envi-mac-prune-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let old = dir.join(format!("loi-{}.txt", now - 8 * 24 * 3600));
+    let fresh = dir.join(format!("loi-{}.txt", now - 3600));
+    assert!(std::fs::write(&old, "x").is_ok() && std::fs::write(&fresh, "x").is_ok());
+    let c_dir = std::ffi::CString::new(dir.to_string_lossy().as_bytes()).unwrap_or_default();
+    // SAFETY: chuỗi C hợp lệ sống suốt lời gọi; NULL là đầu vào được phép.
+    unsafe {
+        assert_eq!(envi_mac_prune_typing_reports(std::ptr::null()), 0);
+        assert_eq!(envi_mac_prune_typing_reports(c_dir.as_ptr()), 1);
+    }
+    assert!(!old.exists() && fresh.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}

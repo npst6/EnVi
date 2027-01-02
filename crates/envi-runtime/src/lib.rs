@@ -29,7 +29,9 @@ mod interface;
 pub use interface::{Appearance, UiLanguage};
 
 mod recorder;
-pub use recorder::TypingRecorder;
+pub use recorder::{
+    prune_typing_reports, typing_report_expired, TypingRecorder, TYPING_REPORT_MAX_AGE_SECS,
+};
 
 mod screen_audit;
 pub use screen_audit::{compare_screen_word, MismatchKind, ScreenAuditEvent, ScreenMismatchLog};
@@ -385,6 +387,24 @@ const RIVAL_IME_EXES: &[u64] = &[
     0x7682_048d_534c_2b4c,
     0x638c_1165_40f3_f40a,
 ];
+
+/// Bộ gõ và bố cục phím tiếng Việt có sẵn của Windows: mã ngôn ngữ chính `0x2A` ở 10 bit thấp của HKL.
+#[must_use]
+pub fn is_vietnamese_layout(hkl: usize) -> bool {
+    hkl & 0x03FF == 0x2A
+}
+
+/// Bố cục để chuyển sang khi tắt bộ gõ tiếng Việt của Windows (chủ dự án chốt 02/01/2027):
+/// tiếng Anh trước, rồi bố cục khác. Không chọn Trung/Nhật/Hàn vì EnVi nhường các bộ gõ đó.
+#[must_use]
+pub fn pick_replacement_layout(layouts: &[usize]) -> Option<usize> {
+    let usable = |hkl: &&usize| **hkl != 0 && !matches!(**hkl & 0x03FF, 0x2A | 0x04 | 0x11 | 0x12);
+    layouts
+        .iter()
+        .find(|hkl| **hkl & 0x03FF == 0x09)
+        .or_else(|| layouts.iter().find(usable))
+        .copied()
+}
 
 /// Chỉ khớp đúng tên đã biết: Windows không cho biết app nào đang móc bàn phím, đoán thì dễ tắt nhầm.
 pub fn is_rival_ime_exe(exe: &str) -> bool {

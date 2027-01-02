@@ -382,10 +382,10 @@ unsafe extern "system" fn ll_keyboard_proc(code: i32, w_param: usize, l_param: i
                         key_state[VK_CAPITAL as usize] |= 0x01;
                     }
                     // Win+Space đổi layout mà không đổi cửa sổ: hỏi lại mỗi phím và tự nhường
-                    // nếu người dùng đang bật bộ gõ Trung (0x04), Nhật (0x11) hoặc Hàn (0x12).
+                    // nếu đang bật bộ gõ Trung (0x04), Nhật (0x11), Hàn (0x12); bộ gõ Việt của Windows thì xin tắt.
                     let hkl = GetKeyboardLayout(GetWindowThreadProcessId(fg, ptr::null_mut()));
                     let primary_lang = (hkl as usize) & 0x03FF;
-                    if matches!(primary_lang, 0x04 | 0x11 | 0x12) {
+                    if matches!(primary_lang, 0x04 | 0x11 | 0x12) || leave_vietnamese_layout(fg, hkl as usize) {
                         st.session.reset_word();
                         return false;
                     }

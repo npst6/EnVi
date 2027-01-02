@@ -641,18 +641,37 @@ fn quit_rivals() -> Vec<String> {
     quit
 }
 
+/// Tệp đoạn gõ chứa chữ thật: tự xóa sau 7 ngày (chủ dự án chốt 02/01/2027).
+fn prune_typing_reports() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    if let Some(dir) = win_config_path().and_then(|p| Some(p.parent()?.join("loi-go"))) {
+        if now > 0 {
+            let _ = envi_runtime::prune_typing_reports(&dir, now);
+        }
+    }
+}
+
 fn spawn_rival_watch() {
     const WINDOW: std::time::Duration = std::time::Duration::from_secs(600);
+    // Mỗi vòng 10 giây: dọn tệp đoạn gõ ngay lúc mở máy rồi khoảng một giờ một lần.
+    const PRUNE_EVERY: u32 = 360;
     let _ = std::thread::Builder::new()
         .name("envi-rival-watch".to_owned())
         .spawn(|| {
             lower_background_thread_priority();
             let mut recent: Vec<std::time::Instant> = Vec::new();
+            let mut passes = 0_u32;
             loop {
                 if !crate::win_os::should_run_background_maintenance(idle_ms()) {
                     std::thread::sleep(std::time::Duration::from_secs(15));
                     continue;
                 }
+                if passes % PRUNE_EVERY == 0 {
+                    prune_typing_reports();
+                }
+                passes = passes.wrapping_add(1);
                 recent.retain(|at| at.elapsed() < WINDOW);
                 // Bộ gõ kia tự mở lại thì thôi sau 3 lần, không giằng co cả ngày.
                 if QUIT_RIVALS.load(Ordering::Relaxed) && recent.len() < 3 {

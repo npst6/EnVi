@@ -41,6 +41,19 @@ enum RivalInputMethod {
         return nameHints.contains { text.contains($0) }
     }
 
+    /// Bộ gõ và bố cục phím tiếng Việt có sẵn của macOS. Chủ dự án chốt 02/01/2027: tắt luôn thay vì
+    /// nhường, vì người đã cài EnVi mà lỡ bật nguồn nhập này thì chỉ thấy EnVi "không gõ được".
+    static func isSystemVietnamese(sourceId: String) -> Bool {
+        let id = sourceId.lowercased()
+        return id.hasPrefix("com.apple.") && id.contains("vietnamese")
+    }
+
+    /// Nguồn nhập để chuyển sang, chọn trong các bố cục phím Latin đang bật: ABC/US trước.
+    static func replacementSource(enabledLayoutIds: [String]) -> String? {
+        let usable = enabledLayoutIds.filter { !isSystemVietnamese(sourceId: $0) }
+        return usable.first { $0 == "com.apple.keylayout.ABC" || $0 == "com.apple.keylayout.US" } ?? usable.first
+    }
+
     static func digest(_ id: String) -> String {
         SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
     }

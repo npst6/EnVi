@@ -224,6 +224,10 @@ extension EnViMenuBarAppDelegate {
             let isInputMode = (cat == (kTISCategoryKeyboardInputSource as String))
                 && (srcType == (kTISTypeKeyboardInputMode as String))
             builtinVn = sid.localizedCaseInsensitiveContains("Vietnamese") || isInputMode
+            // Đổi được thì macOS báo lại nguồn nhập mới và hàm này chạy lần nữa với bố cục Latin.
+            if config.quitRivals, RivalInputMethod.isSystemVietnamese(sourceId: sid), leaveSystemVietnamese() {
+                return
+            }
         }
         if isMacBuiltinVnCached != builtinVn {
             isMacBuiltinVnCached = builtinVn
@@ -231,6 +235,34 @@ extension EnViMenuBarAppDelegate {
             publishTapState()
             notifyRustFocus(bundleId: activeBundleId, isRemoteBrowser: isRemoteBrowserCached)
         }
+    }
+
+    /// Chuyển khỏi bộ gõ tiếng Việt có sẵn của macOS sang một bố cục Latin đang bật.
+    /// Không bật thêm nguồn nhập nào: máy chỉ có bố cục tiếng Việt thì giữ cách cũ là nhường.
+    /// UNVERIFIED_ON_HOST: máy phát triển chỉ bật bố cục ABC nên chưa thử đổi nguồn nhập thật.
+    func leaveSystemVietnamese() -> Bool {
+        let now = Date()
+        guard RivalInputMethod.mayQuit(previous: systemVnSwitches, now: now) else { return false }
+        let filter: [String: Any] = [
+            kTISPropertyInputSourceCategory as String: kTISCategoryKeyboardInputSource as String,
+            kTISPropertyInputSourceType as String: kTISTypeKeyboardLayout as String,
+            kTISPropertyInputSourceIsASCIICapable as String: true,
+            kTISPropertyInputSourceIsSelectCapable as String: true,
+        ]
+        guard let sources = TISCreateInputSourceList(filter as CFDictionary, false)?.takeRetainedValue() as? [TISInputSource] else {
+            return false
+        }
+        let ids: [String] = sources.map { source in
+            TISGetInputSourceProperty(source, kTISPropertyInputSourceID).map {
+                Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String
+            } ?? ""
+        }
+        guard let wanted = RivalInputMethod.replacementSource(enabledLayoutIds: ids),
+              let index = ids.firstIndex(of: wanted),
+              TISSelectInputSource(sources[index]) == noErr else { return false }
+        systemVnSwitches = systemVnSwitches.suffix(RivalInputMethod.maxQuits) + [now]
+        logEvent("tat-bo-go-macos")
+        return true
     }
 
     /// Kiểm tra siêu nhanh (<0,2 ms) theo tiêu đề cửa sổ để ngay phím đầu tiên sau khi chuyển sang

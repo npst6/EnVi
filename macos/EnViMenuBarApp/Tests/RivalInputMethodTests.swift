@@ -29,6 +29,17 @@ enum Runner {
         check("app chia cua so", rival("com.example.windows", "Window Snap"), false)
         check("khong ro ma app", rival("", "Telex"), false)
 
+        // Chủ dự án chốt 02/01/2027: tắt cả bộ gõ tiếng Việt có sẵn của macOS thay vì nhường.
+        check("bo go Viet cua macOS", RivalInputMethod.isSystemVietnamese(sourceId: "com.apple.inputmethod.VietnameseIM.VietnameseTelex"), true)
+        check("bo cuc Viet cua macOS", RivalInputMethod.isSystemVietnamese(sourceId: "com.apple.keylayout.Vietnamese"), true)
+        check("bo cuc ABC", RivalInputMethod.isSystemVietnamese(sourceId: "com.apple.keylayout.ABC"), false)
+        check("bo go Nhat van nhuong", RivalInputMethod.isSystemVietnamese(sourceId: "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"), false)
+        check("bo go Viet ben ngoai", RivalInputMethod.isSystemVietnamese(sourceId: "org.example.inputmethod.Vietnamese"), false)
+        let abc = "com.apple.keylayout.ABC", french = "com.apple.keylayout.French", viet = "com.apple.keylayout.Vietnamese"
+        check("uu tien ABC", RivalInputMethod.replacementSource(enabledLayoutIds: [viet, french, abc]), abc)
+        check("latin khac", RivalInputMethod.replacementSource(enabledLayoutIds: [viet, french]), french)
+        check("khong con bo cuc nao", RivalInputMethod.replacementSource(enabledLayoutIds: [viet]), nil)
+
         let now = Date()
         let justNow = [now, now, now]
         let longAgo = justNow.map { $0.addingTimeInterval(-RivalInputMethod.quitWindow) }

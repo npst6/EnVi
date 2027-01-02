@@ -116,3 +116,28 @@ pub unsafe extern "C" fn envi_mac_set_never_accent_words(
         unsafe { &*handle }.with_session(|sess| sess.engine_mut().set_never_accent_words(&words));
     }));
 }
+
+/// Xóa các tệp đoạn gõ `loi-<giây>.txt` đã lưu quá 7 ngày trong thư mục `dir_utf8`
+/// (chủ dự án chốt 02/01/2027: tệp chứa chữ thật thì không để lại mãi). Trả về số tệp đã xóa.
+///
+/// # Safety
+/// `dir_utf8` có thể là NULL; nếu khác NULL phải là chuỗi C kết thúc bằng NUL hợp lệ.
+#[no_mangle]
+pub unsafe extern "C" fn envi_mac_prune_typing_reports(dir_utf8: *const c_char) -> u32 {
+    if dir_utf8.is_null() {
+        return 0;
+    }
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `dir_utf8` đã được kiểm tra khác NULL và là chuỗi C kết thúc NUL.
+        let dir = unsafe { CStr::from_ptr(dir_utf8) }.to_string_lossy().into_owned();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        if now == 0 {
+            return 0;
+        }
+        let removed = envi_runtime::prune_typing_reports(std::path::Path::new(&dir), now);
+        u32::try_from(removed).unwrap_or(u32::MAX)
+    }));
+    res.unwrap_or(0)
+}

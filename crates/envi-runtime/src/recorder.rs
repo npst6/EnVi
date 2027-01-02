@@ -6,6 +6,38 @@ use std::collections::VecDeque;
 
 const MAX_STROKES: usize = 400;
 
+/// Tệp đoạn gõ chứa chữ thật nên chỉ giữ 7 ngày rồi tự xóa (chủ dự án chốt 02/01/2027).
+pub const TYPING_REPORT_MAX_AGE_SECS: u64 = 7 * 24 * 3600;
+
+/// Tên tệp `loi-<giây>.txt` tự mang giờ lưu: không dựa vào giờ sửa tệp vì sao chép, đồng bộ làm đổi nó.
+#[must_use]
+pub fn typing_report_expired(file_name: &str, now_secs: u64) -> bool {
+    file_name
+        .strip_prefix("loi-")
+        .and_then(|rest| rest.strip_suffix(".txt"))
+        .and_then(|saved| saved.parse::<u64>().ok())
+        .is_some_and(|saved| now_secs.saturating_sub(saved) > TYPING_REPORT_MAX_AGE_SECS)
+}
+
+/// Xóa tệp đoạn gõ quá hạn nằm ngay trong `dir`, trả về số tệp đã xóa.
+/// Chỉ đụng tệp thường đúng tên do EnVi đặt; thư mục con và liên kết để nguyên.
+pub fn prune_typing_reports(dir: &std::path::Path, now_secs: u64) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter(|entry| {
+            entry.file_type().is_ok_and(|kind| kind.is_file())
+                && entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|name| typing_report_expired(name, now_secs))
+        })
+        .filter(|entry| std::fs::remove_file(entry.path()).is_ok())
+        .count()
+}
+
 /// Xóa trắng toàn bộ dung lượng chuỗi trong RAM (không `unsafe`) để tránh lưu vết phím sau khi hủy.
 fn zeroize_string(s: &mut String) {
     let cap = s.capacity();

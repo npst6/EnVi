@@ -109,6 +109,42 @@ fn flip_vietnamese(st: &mut HostState) {
     }
 }
 
+static LAST_LAYOUT_SWITCH_TICK: AtomicU32 = AtomicU32::new(0);
+
+/// Chủ dự án chốt 02/01/2027: bật "tự tắt bộ gõ khác" thì tắt cả bộ gõ tiếng Việt có sẵn của
+/// Windows, vì hai bộ gõ cùng bỏ dấu sẽ ra chữ lặp. Xin cửa sổ đang gõ đổi sang bố cục Latin.
+/// Trả về `true` khi cửa sổ còn ở bố cục tiếng Việt: phím này để nguyên cho Windows xử lý.
+/// UNVERIFIED_ON_HOST: mới kiểm biên dịch và hàm chọn bố cục, chưa gõ trên máy Windows thật.
+fn leave_vietnamese_layout(fg: *mut c_void, hkl: usize) -> bool {
+    const WM_INPUTLANGCHANGEREQUEST: u32 = 0x0050;
+    // "00000409": bố cục US, nạp khi máy không còn bố cục Latin nào khác.
+    const EN_US: [u16; 9] = [0x30, 0x30, 0x30, 0x30, 0x30, 0x34, 0x30, 0x39, 0];
+    if !envi_runtime::is_vietnamese_layout(hkl) || !QUIT_RIVALS.load(Ordering::Relaxed) {
+        return false;
+    }
+    // SAFETY: bộ đệm 16 phần tử đúng cỡ đã khai; chuỗi KLID kết thúc bằng 0; PostMessageW
+    // không chặn và chịu được cửa sổ đã hủy.
+    unsafe {
+        let now = GetTickCount();
+        // Ứng dụng cần một nhịp để đổi bố cục: không xin lại ở mỗi phím.
+        if now.wrapping_sub(LAST_LAYOUT_SWITCH_TICK.load(Ordering::Relaxed)) < 500 {
+            return true;
+        }
+        LAST_LAYOUT_SWITCH_TICK.store(now, Ordering::Relaxed);
+        let mut list = [ptr::null_mut::<c_void>(); 16];
+        let count = GetKeyboardLayoutList(16, list.as_mut_ptr()).clamp(0, 16) as usize;
+        let handles = list.map(|layout| layout as usize);
+        let target = envi_runtime::pick_replacement_layout(&handles[..count]).or_else(|| {
+            let loaded = LoadKeyboardLayoutW(EN_US.as_ptr(), 0) as usize;
+            (loaded != 0).then_some(loaded)
+        });
+        if let Some(layout) = target {
+            let _ = PostMessageW(fg, WM_INPUTLANGCHANGEREQUEST, 0, layout as isize);
+        }
+    }
+    true
+}
+
 static KB_HOOK: AtomicUsize = AtomicUsize::new(0);
 static MOUSE_HOOK: AtomicUsize = AtomicUsize::new(0);
 static LAST_HOOK_TICK: AtomicU32 = AtomicU32::new(0);

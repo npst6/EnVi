@@ -546,6 +546,14 @@ extension EnViMenuBarAppDelegate {
         }
     }
 
+    /// Tệp đoạn gõ chứa chữ thật nên chỉ giữ 7 ngày (chủ dự án chốt 02/01/2027). Chạy ở luồng nền.
+    func pruneTypingReports() {
+        let dir = EnViMenuConfig.fileURL.deletingLastPathComponent().appendingPathComponent("loi-go").path
+        DispatchQueue.global(qos: .utility).async {
+            _ = dir.withCString { envi_mac_prune_typing_reports($0) }
+        }
+    }
+
     /// Đoạn gõ chỉ nằm trong RAM; đây là chỗ DUY NHẤT ghi nó ra đĩa, khi người dùng chủ động bấm.
     /// Tệp chỉ chủ máy đọc được, không gửi đi đâu.
     @objc func saveTypingReport() {
@@ -557,6 +565,7 @@ extension EnViMenuBarAppDelegate {
         }
         engineLock.unlock()
         var saved = false
+        pruneTypingReports()
         if !report.isEmpty {
             let dir = EnViMenuConfig.fileURL.deletingLastPathComponent().appendingPathComponent("loi-go")
             let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"

@@ -64,6 +64,8 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
     var suggestionHasSelection = false
     var rivals: [NSRunningApplication] = []
     var rivalQuits: [String: [Date]] = [:]
+    /// Những lần đã tự chuyển khỏi bộ gõ tiếng Việt của macOS; người dùng cố bật lại thì thôi.
+    var systemVnSwitches: [Date] = []
     /// Đã bảo thoát, đang chờ: không tính thêm lượt cho cùng một tiến trình.
     var quittingRivals: Set<pid_t> = []
     var watchdogTicks = 0
@@ -270,7 +272,10 @@ final class EnViMenuBarAppDelegate: NSObject, NSApplicationDelegate {
             self.checkForUpdates(silent: true)
         }
         autoUpdateTimer?.invalidate()
+        pruneTypingReports()
         let updTimer = Timer.scheduledTimer(withTimeInterval: 1_800, repeats: true) { [weak self] _ in
+            // Dọn tệp đoạn gõ quá 7 ngày cả khi người dùng tắt tự cập nhật.
+            self?.pruneTypingReports()
             guard let self = self, self.config.autoUpdate else { return }
             self.checkForUpdates(silent: true)
         }

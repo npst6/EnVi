@@ -9,6 +9,7 @@ Chỉ tệp này ghi việc cần làm. Mở phiên: đọc bảng, chọn việ
 | Gõ thử trong Word, Zalo và khởi động lại máy | Máy CI không có hai app này và không khởi động lại được | Gõ đúng câu mẫu, đăng nhập lại là EnVi tự chạy |
 | Thử gợi ý tự điền không ảnh hưởng Google Docs/Notion (`CONTROL_EDIT`) | Thanh địa chỉ Chrome/Edge đã đạt trên máy CI Windows Server 26/12; Docs/Notion cần đăng nhập nên chưa thử | Gõ trong Docs/Notion không mất chữ, không nhân đôi |
 | Nghe thử Cài đặt bằng Narrator và kéo sang màn hình 150% | Cây MSAA trên máy CI đã đúng (nút, nhận phím, tên kèm trạng thái); chưa nghe thật, chưa thử DPI kép | Narrator đọc đúng tên mục, kéo sang màn hình 150% sắc nét không vỡ |
+| Bật bộ gõ tiếng Việt có sẵn của Windows (Telex) rồi gõ trong Notepad, Chrome, Word | `leave_vietnamese_layout` mới kiểm biên dịch và hàm chọn bố cục (02/01/2027), chưa chạy trên máy thật | EnVi tự chuyển sang bố cục Latin, gõ `tieengs vieetj` ra `tiếng việt` không lặp chữ; tắt "Tự tắt bộ gõ khác" thì không chuyển |
 
 ## Điều khiển máy khác
 
@@ -21,6 +22,7 @@ Chỉ tệp này ghi việc cần làm. Mở phiên: đọc bảng, chọn việ
 | Việc | Vì sao | Coi là xong khi |
 |---|---|---|
 | Thu quyền Trợ năng rồi cấp lại lúc app đang chạy | Chưa thử thật, có thể phải mở lại app | Gõ lại được mà không cần mở lại app |
+| Thêm bộ gõ tiếng Việt có sẵn của macOS rồi chọn nó | `leaveSystemVietnamese` chưa thử thật vì máy phát triển chỉ bật bố cục ABC (02/01/2027) | EnVi tự chuyển về ABC và gõ được dấu; chọn lại quá 3 lần trong 10 phút thì EnVi nhường |
 | Bộ gõ đăng ký chính thức với macOS (InputMethodKit) làm đường thứ hai | Khung `macos/EnViIMK/` đã dựng được trên CI; chưa thử thật trên máy Mac khi app khác giữ khóa bàn phím | Thử thật trên máy Mac: app khác giữ khóa mà vẫn gõ được dấu |
 
 ## Gõ trên web (đo bằng phím thật trên Mac, 26/12)
@@ -52,7 +54,6 @@ Nguồn: đọc mã, chưa chạy. Mục có ✔ đã mở mã đối chiếu; m
 | Hook phím, hook chuột, khay và Cài đặt chung một luồng | `win32_tray/window.rs:557-582`: đọc cấu hình + DPAPI, hộp chọn tệp, chuyển mã clipboard 2 triệu ký tự làm đứng phím toàn máy | Việc chậm chạy ở luồng khác; có số đo thời gian hook khi mở hộp chọn tệp |
 | ✔ Bộ canh hook chết bị chuột che | `hook_helpers.rs:114-119`: hook chuột cũng cập nhật `LAST_HOOK_TICK`; Windows gỡ riêng hook bàn phím thì rê chuột là không cài lại | Nhịp bàn phím và chuột tách riêng, có ca kiểm cho hàm quyết định |
 | ✔ Nhận diện điều khiển từ xa theo tiêu đề và chuỗi con URL | `RemoteTab.swift:39,71` (tiêu đề chứa `teamviewer`, `anydesk`…) và `ibus-engine-ev:37-71` (`github.com/rustdesk`) làm trang thường ra chữ thô | Mọi nền tảng dùng chung `url_is_remote_desktop` của `envi-runtime`; trang tìm kiếm có các từ đó vẫn gõ được dấu |
-| ✔ Mặc định tự tắt bộ gõ khác không hỏi | `quitRivals = true` (`EnViConfig.swift:25`, `envi-runtime/src/lib.rs:136`): khớp tên chứa `viet`/`telex`, buộc thoát sau 2 giây | CẦN CHỦ DỰ ÁN QUYẾT: đổi mặc định thành tắt hoặc hỏi trước |
 | ✔ Linux: nhớ V/E theo app lệch với daemon | `ibus-engine-ev:462-465` khôi phục `_vn_enabled` nhưng chỉ gửi `FOCUS`, không gửi `MODE` | Đổi app xong gõ đúng chế độ đã nhớ, có ca kiểm với daemon thật |
 | Linux: giao thức dòng không có số thứ tự | `ibus-engine-ev:389-400`: daemon khởi động chậm hơn 0,6 giây thì câu trả lời lệch một nhịp (chưa tái hiện) | Mỗi lệnh có mã, trả lời lệch bị bỏ; có ca kiểm daemon chậm |
 
@@ -60,7 +61,6 @@ Nguồn: đọc mã, chưa chạy. Mục có ✔ đã mở mã đối chiếu; m
 
 | Việc | Vì sao | Coi là xong khi |
 |---|---|---|
-| Bộ ghi phím Mac lưu chữ thật ở mọi app | `adapter-mac/src/imk_controller.rs:417-451` giữ 400 phím, Ctrl+Opt+L xuất ra `loi-go/` không bao giờ dọn; trái luật che phím mặc định | CẦN CHỦ DỰ ÁN QUYẾT: che mặc định hoặc tự dọn tệp sau N ngày |
 | Windows phát hiện ô mật khẩu muộn và hỏng im lặng | `win32_focus.rs:206-229`: cờ đặt sau 30–150 ms, `CoCreateInstance` lỗi thì luồng thoát không báo | Trong lúc chưa biết thì coi là mật khẩu; lỗi UIA được ghi nhật ký |
 | Chữ "100% Offline" sai với mặc định | Tự cập nhật bật sẵn, gọi GitHub lúc mở app và mỗi 30 phút (README, `ev.xml`, metainfo, màn hình iOS) | Mọi chỗ ghi "lõi gõ offline, cập nhật tắt được" như `SECURITY.md` |
 | Mac xóa bản cũ trước khi bản mới chạy được | `install-macos.sh:193,240-244` xóa `EnVi.app.prev` ngay sau `codesign --verify` | Bản cũ chỉ xóa sau khi bản mới khởi động ổn, hỏng thì tự lùi |

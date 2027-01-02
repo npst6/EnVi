@@ -18,6 +18,10 @@ def main() -> int:
         return 1
 
     checks = [
+        ("crates/adapter-win/src/win32_tray/hook.rs", "leave_vietnamese_layout(fg, hkl as usize)", "Windows switches away from the built-in Vietnamese IME instead of double-composing"),
+        ("macos/EnViMenuBarApp/Sources/EnViFocusAndRemote.swift", "leaveSystemVietnamese()", "macOS switches away from the built-in Vietnamese input source when quitRivals is on"),
+        ("crates/adapter-win/src/win32_tray/tray_helpers.rs", "envi_runtime::prune_typing_reports", "Windows deletes saved typing reports after 7 days"),
+        ("macos/EnViMenuBarApp/Sources/EnViUpdaterAndActions.swift", "envi_mac_prune_typing_reports", "macOS deletes saved typing reports after 7 days"),
         (".github/workflows/release.yml", "prerelease: true", "Tag v* publishes a prerelease; only promote-release.py makes it latest"),
         (".github/workflows/release.yml", 'make_latest: "false"', "CI never marks a fresh tag as latest"),
         ("scripts/release_fast.py", '"--prerelease"', "Fast release is a prerelease so releases/latest never 404s"),

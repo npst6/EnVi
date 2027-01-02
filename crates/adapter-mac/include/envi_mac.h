@@ -63,6 +63,7 @@ EnViMacResult envi_mac_report_conflict(
 
 char *envi_mac_export_diagnostics_json(EnViMacHandle *handle);
 char *envi_mac_take_typing_report(EnViMacHandle *handle);
+uint32_t envi_mac_prune_typing_reports(const char *dir_utf8);
 void envi_mac_set_auto_capitalize(EnViMacHandle *handle, uint8_t enabled);
 void envi_mac_set_quick_typing(EnViMacHandle *handle, uint8_t enabled);
 void envi_mac_set_esc_restore_raw(EnViMacHandle *handle, uint8_t enabled);
